@@ -362,7 +362,7 @@ fun FileRow(file: FileRec, entry: Entry?, last: Boolean = false, open: () -> Uni
                         Muted(reasonText(entry.reason!!), color = if (entry.keep) ink.greenText else ink.muted)
                         if (where != null) Muted(where, maxLines = 2)
                     }
-                    else Muted(listOfNotNull(ago(file.modified).replaceFirstChar { it.uppercase() }, shortPath(file.folder.path, roots).takeIf { it != file.folder.path }).joinToString(" · "), maxLines = 2)
+                    else Muted(listOfNotNull(ago(file.modified).replaceFirstChar { it.uppercase() }, shortPath(file.folder.path, roots).takeIf { it != file.folder.path }).joinToString(" · "), maxLines = if (stacked) 4 else 2)
                 }
                 if (!stacked) Text(sz(file.size), maxLines = 1, style = MaterialTheme.typography.titleSmall)
             }

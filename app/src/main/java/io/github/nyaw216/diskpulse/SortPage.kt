@@ -47,6 +47,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleStartEffect
@@ -165,7 +166,7 @@ private fun Deck(sort: Over.Sort, todo: List<FileRec>, undo: () -> Unit) = Colum
     }
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }, horizontalAlignment = Alignment.CenterHorizontally) {
         Text(sz(file.size) + " · " + date(pulse.found?.library?.media?.get(file.path)?.taken ?: file.modified), style = MaterialTheme.typography.titleSmall)
-        if (sort.at < 3) Muted(t(R.string.swipe_hint)) else Text(file.name, color = ink.muted, maxLines = 1, overflow = TextOverflow.MiddleEllipsis, style = MaterialTheme.typography.bodyMedium)
+        if (sort.at < 3) Muted(t(R.string.swipe_hint), align = TextAlign.Center) else Text(file.name, color = ink.muted, maxLines = 1, overflow = TextOverflow.MiddleEllipsis, style = MaterialTheme.typography.bodyMedium)
     }
     Row(Modifier.align(Alignment.CenterHorizontally).widthIn(max = 560.dp).fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 12.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
         Secondary(t(R.string.delete), Modifier.weight(1f).heightIn(min = 56.dp), R.drawable.ic_trash_2, ink.red) { go(false) }
