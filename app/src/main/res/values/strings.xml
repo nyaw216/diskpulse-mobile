@@ -188,6 +188,7 @@
     <!-- Hasil -->
     <string name="deleting">Deleting…</string>
     <string name="moving">Moving to trash…</string>
+    <string name="restoring">Restoring…</string>
     <string name="stopping">Stopping…</string>
     <string name="stop">Stop</string>
     <string name="gained">%s freed up</string>
@@ -201,6 +202,18 @@
     <string name="cache_declined">The app cache was not cleared.</string>
     <string name="cache_little">There was almost no app cache to clear.</string>
     <string name="undo">Undo</string>
+    <plurals name="left_minutes">
+        <item quantity="one">about %s minute left</item>
+        <item quantity="other">about %s minutes left</item>
+    </plurals>
+    <plurals name="left_seconds">
+        <item quantity="one">about %s second left</item>
+        <item quantity="other">about %s seconds left</item>
+    </plurals>
+    <plurals name="rest_in_trash">
+        <item quantity="one">%s file is still in the trash. Continue from ⋮, History.</item>
+        <item quantity="other">%s files are still in the trash. Continue from ⋮, History.</item>
+    </plurals>
     <plurals name="restored">
         <item quantity="one">%s file is back in place</item>
         <item quantity="other">%s files are back in place</item>
@@ -215,7 +228,7 @@
     <string name="out_refused">It is in a protected place.</string>
     <string name="out_last_copy">This is the last copy left.</string>
     <string name="out_failed">Android refused. Another app may be using it. Try again later.</string>
-    <string name="out_stopped">Not deleted because you stopped.</string>
+    <string name="out_stopped">Not reached yet, so not deleted.</string>
     <string name="out_no_history">The phone is too full to write to History, so nothing was moved to the trash. You can still delete permanently.</string>
 
     <!-- Hapus -->
@@ -347,11 +360,22 @@
     <string name="wa_voice">Voice and video messages</string>
     <string name="wa_audio">Audio</string>
     <string name="wa_sticker">Stickers</string>
-    <string name="wa_note">Messages stay, but the files disappear from the chat too</string>
+    <string name="wa_note">Also disappears from the chat, messages stay</string>
 
     <!-- Pratinjau -->
     <string name="mark">Mark for deletion</string>
     <string name="marked">Marked</string>
+    <string name="swipe_open">Swipe to delete or keep</string>
+    <string name="swipe_hint">Swipe left to delete, right to keep</string>
+    <string name="swipe_done">You’ve been through them all</string>
+    <string name="swipe_marked">%1$s marked for deletion, %2$s</string>
+    <string name="swipe_all_kept">You’ve kept everything here</string>
+    <string name="start_over">Start over</string>
+    <string name="delete">Delete</string>
+    <string name="keep">Keep</string>
+    <string name="delete_some">Delete %s…</string>
+    <string name="show_list">Show the list</string>
+    <string name="hide_list">Hide the list</string>
     <string name="play">Play</string>
     <string name="pause">Pause</string>
     <string name="mute">Mute</string>
@@ -385,6 +409,11 @@
     <string name="slow_unused">Many apps you rarely open</string>
     <string name="slow_unused_text">Uninstall the ones you don’t use to free up space.</string>
     <string name="slow_fine">Your phone is doing fine</string>
+    <string name="stuck">Is an app stuck?</string>
+    <string name="stuck_how">Tap the app, then tap %s.</string>
+    <string name="stuck_list">See all apps</string>
+    <string name="no_ram">Why is there no RAM cleaner?</string>
+    <string name="no_ram_text">Android manages RAM by itself, and since Android 14 regular apps can’t close other apps. Forcing it only makes apps load again, which is slower and uses more battery.</string>
     <string name="open_settings">Open its settings</string>
     <string name="see_apps">See the apps</string>
     <string name="checked_things">What was checked</string>
@@ -447,6 +476,7 @@
     <string name="example_app">Sample app</string>
     <string name="android_storage">Storage</string>
     <string name="android_clear_cache">Clear cache</string>
+    <string name="android_force_stop">Force stop</string>
     <string name="android_clear_data">Clear data</string>
     <string name="not_clear_data">Don’t press %1$s</string>
     <string name="android_allow_restricted">Allow restricted settings</string>
@@ -460,8 +490,9 @@
     <string name="help_disk_2">Delete right from here. You’re always asked first.</string>
     <string name="help_disk_3">Locked items can’t be deleted. Tap the lock to find out why.</string>
     <string name="help_files_1">Tap a picture to view or play it.</string>
-    <string name="help_files_2">Tap the checkbox to select it.</string>
+    <string name="help_files_2">Tap the checkbox to select it. Hold one picture and drag to select many at once.</string>
     <string name="help_files_3">Auto select ticks what you don’t need and keeps the best one.</string>
+    <string name="help_files_5">Lots of photos? Tap Swipe to delete or keep. What you keep won’t be asked again.</string>
     <string name="help_files_4">Tap Delete, then choose Move to trash or Delete permanently.</string>
     <string name="help_apps_1">Tap a name to see the size of the app, its data and its cache.</string>
     <string name="help_apps_2">Uninstall removes the app and its data.</string>

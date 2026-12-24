@@ -97,6 +97,10 @@ fun ago(time: Long): String {
     }
 }
 
+/** Hari yang tertulis di foto: "12 Nov 2026". */
+@Composable
+fun date(time: Long): String = java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM).withLocale(LocalLanguage.current).format(java.time.Instant.ofEpochMilli(time).atZone(java.time.ZoneId.systemDefault()))
+
 @Composable
 fun Glyph(@DrawableRes id: Int, tint: Color = ink.muted, size: Dp = 24.dp, says: String? = null, modifier: Modifier = Modifier) =
     Icon(painterResource(id), says, modifier.size(size), tint)

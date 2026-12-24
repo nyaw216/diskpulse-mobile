@@ -80,10 +80,10 @@ class MainActivity : ComponentActivity() {
         super.onCreate(state)
         setContent {
             // Penampil foto dan video selalu gelap, jadi ikon status di atasnya harus terang.
-            val watching = pulse.nav.over.lastOrNull().let { it is Over.View || it is Over.Compare }
-            val dark = isDark(pulse.theme) || watching
+            val top = pulse.nav.over.lastOrNull()
+            val dark = isDark(pulse.theme) || top.bare
             // HP tetap tegak, kecuali saat melihat foto dan video. Tablet dan HP lipat bebas berputar.
-            val turns = watching || LocalConfiguration.current.smallestScreenWidthDp >= 600
+            val turns = top is Over.View || top is Over.Compare || LocalConfiguration.current.smallestScreenWidthDp >= 600
             LaunchedEffect(turns) { requestedOrientation = if (turns) ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT }
             // Setelah layar diputar, Android memakai lagi warna yang pertama, jadi dipasang ulang.
             LaunchedEffect(dark, LocalConfiguration.current) {
@@ -115,7 +115,7 @@ private fun Root() {
         BackHandler(nav.canGoBack) { pulse.back() }
         val pages = rememberSaveableStateHolder()
         val top = nav.over.lastOrNull()
-        val bare = top is Over.View || top is Over.Compare
+        val bare = top.bare
         // Halaman di bawahnya tetap ada, supaya posisi gulirnya tidak hilang.
         Row(Modifier.fillMaxSize()) {
             if (isWide() && !bare) SideMenu()
@@ -140,6 +140,7 @@ private fun Root() {
                             is Over.Help -> HelpPage(top.topic)
                             is Over.View -> Viewer(top)
                             is Over.Compare -> ComparePage(top.group)
+                            is Over.Sort -> SortPage(top)
                             Over.AppCache -> AppCachePage()
                         }
                     }

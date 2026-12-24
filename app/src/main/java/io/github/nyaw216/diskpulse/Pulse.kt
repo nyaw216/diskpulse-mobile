@@ -19,6 +19,7 @@ import io.github.nyaw216.diskpulse.core.Guard
 import io.github.nyaw216.diskpulse.core.History
 import io.github.nyaw216.diskpulse.core.Item
 import io.github.nyaw216.diskpulse.core.Job
+import io.github.nyaw216.diskpulse.core.Kept
 import io.github.nyaw216.diskpulse.core.Kind
 import io.github.nyaw216.diskpulse.core.Library
 import io.github.nyaw216.diskpulse.core.Look
@@ -88,8 +89,9 @@ class Found(
     val largest: Pair<FilesTab, List<FileRec>>? = listOf(FilesTab.VIDEO to videos, FilesTab.PHOTO to photos).filter { it.second.isNotEmpty() }.maxByOrNull { (_, files) -> files.sumOf { it.size } }
 }
 
-/** Penghapusan yang sedang berjalan. */
-class Working(val mode: Mode, val total: Int) {
+/** Yang sedang dihapus atau dikembalikan. */
+class Working(/** Null saat mengembalikan dari Sampah. */ val mode: Mode?, val total: Int) {
+    val begun = android.os.SystemClock.uptimeMillis()
     var done by mutableIntStateOf(0)
     var stopping by mutableStateOf(false)
 }
@@ -152,6 +154,11 @@ class Pulse(private val app: Application) {
         private set
 
     val nav = Nav()
+    /** Baru saja menghapus dan daftarnya belum dihitung ulang, jadi belum ada yang boleh dihapus lagi. */
+    var settling by mutableStateOf(false)
+        private set
+    /** Yang sudah disimpan di mode geser. */
+    val kept by lazy { Kept(File(app.filesDir, "kept.bin")) }
     /** File yang dicentang di halaman yang sedang dibuka, menurut alamatnya. */
     val picked = mutableStateMapOf<String, FileRec>()
     val cleanOff = mutableStateSetOf<String>()
@@ -211,6 +218,7 @@ class Pulse(private val app: Application) {
         if (!files) {
             checkJob?.cancel()
             checking = false
+            settling = false
             forget()
         }
         if (!started || working != null || askCache) return
@@ -243,6 +251,13 @@ class Pulse(private val app: Application) {
 
     fun clearPicks() = picked.clear()
 
+    fun saveKept() { scope.launch(Dispatchers.IO) { kept.save() } }
+
+    /** Ketukan beruntun jangan sampai membuka konfirmasi kedua untuk file yang sedang dihapus. */
+    private val idle get() = working == null && !askCache && !settling && report == null
+    fun ask(what: Asking) { if (idle) nav.asking = what }
+    fun ask(what: Cleaning) { if (idle) nav.cleaning = what }
+
     fun check() {
         checkJob?.cancel()
         twinsJob?.cancel()
@@ -267,6 +282,7 @@ class Pulse(private val app: Application) {
             val quick = more?.let { withTimeoutOrNull(400) { it.await() } }
             ensureActive()
             checking = false
+            settling = false
             failed = result == null
             if (result == null) return@launch
             found = result
@@ -340,7 +356,7 @@ class Pulse(private val app: Application) {
         catchUp?.join()
         return withContext(Dispatchers.IO) {
             // Folder yang dikunci setelah pemeriksaan pun harus berlaku.
-            Remover(PhoneDisk, PhoneTrash(app), history, { from.free() }).run(from.guard.with(prefs.locked), mode, page, targets, { now.stopping }) { done, _ -> now.done = done }
+            Remover(PhoneDisk, PhoneTrash(app), history, volumes.map { it.root }, { from.free() }, lanes = 4).run(from.guard.with(prefs.locked), mode, page, targets, { now.stopping }) { done, _ -> now.done = done }
         }
     }
 
@@ -396,19 +412,26 @@ class Pulse(private val app: Application) {
         historyVersion++
         clearPicks()
         cleanOn.clear()
+        nav.asking = null
+        nav.cleaning = null
+        settling = true
         report = result
         check()
     }
 
     /** Mengembalikan dari Sampah. `done` menerima jumlah yang kembali dan kegagalan terakhir. */
     fun restore(job: Job, items: List<Item>, done: (Int, Restored?) -> Unit) {
-        if (restoring) return
+        if (restoring || working != null) return
         restoring = true
+        val wanted = items.filter { it.outcome == Outcome.DONE && !it.restored }
+        val now = Working(null, wanted.size)
+        if (wanted.size > 1) working = now
         scope.launch {
-            val remover = Remover(PhoneDisk, PhoneTrash(app), history, { 0 })
-            val results = withContext(Dispatchers.IO) { items.filter { it.outcome == Outcome.DONE && !it.restored }.map { remover.restore(job, it) } }
+            val remover = Remover(PhoneDisk, PhoneTrash(app), history, volumes.map { it.root }, { 0 }, lanes = 4)
+            val results = withContext(Dispatchers.IO) { remover.restore(job, wanted, { now.stopping }) { now.done = it } }
             historyVersion++
             restoring = false
+            working = null
             done(results.count { it is Restored.Back }, results.lastOrNull { it !is Restored.Back })
             check()
         }

@@ -41,7 +41,9 @@ Your whole phone as colored boxes: the bigger the box, the more space it uses. O
 
 ### My files
 
-Nothing is ticked until you tick it.
+Nothing is ticked until you tick it. Hold one picture and drag to select many at once, or tick a whole month.
+
+**Lots of photos? Just swipe.** Left to delete, right to keep, one picture at a time. Swiping left only marks a photo, and nothing is deleted until you confirm at the end. Photos you keep aren’t asked about again, so you can stop and continue whenever you like.
 
 | Tab | What it shows |
 | --- | --- |
@@ -57,7 +59,7 @@ Nothing is ticked until you tick it.
 ### Apps, Speed up, and History
 
 - **Apps:** the real size of each app and when you last opened it, with an Uninstall button on every row.
-- **Speed up:** the one main reason your phone feels slow, and one button to deal with it.
+- **Speed up:** the one main reason your phone feels slow, and one button to deal with it. If an app is stuck, it takes you straight to that app’s Force stop button.
 - **History:** everything you have deleted from here. Items in the trash can be restored for 30 days.
 
 ![Apps by size, the Speed up page, and History](docs/images/en/more.png)

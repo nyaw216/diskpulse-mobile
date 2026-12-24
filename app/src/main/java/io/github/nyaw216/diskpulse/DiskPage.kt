@@ -235,9 +235,9 @@ private fun NodeRow(node: Node, first: Boolean, last: Boolean, open: (Node) -> U
                 when {
                     node.id == "apps" || node.id == "games" || lock == R.string.why_main -> Glyph(R.drawable.ic_chevron_right, size = 20.dp, modifier = Modifier.padding(14.dp))
                     lock != null -> IconTap(R.drawable.ic_lock, t(R.string.why_not, node.name), ink.muted) { explain = !explain }
-                    node.id == "trash" -> IconTap(R.drawable.ic_trash_2, t(R.string.empty_trash)) { pulse.nav.cleaning = Cleaning(pulse.found?.clean.orEmpty().filter { it.rule == Rule.TRASH }, false, null) }
+                    node.id == "trash" -> IconTap(R.drawable.ic_trash_2, t(R.string.empty_trash)) { pulse.ask(Cleaning(pulse.found?.clean.orEmpty().filter { it.rule == Rule.TRASH }, false, null)) }
                     node.app != null -> IconTap(R.drawable.ic_trash_2, t(R.string.uninstall_x, node.name)) { context.uninstall(node.app.pkg) }
-                    else -> IconTap(R.drawable.ic_trash_2, t(R.string.delete_x, node.name)) { pulse.nav.asking = Asking(listOfNotNull(node.file), node.folder, Page.DISK, node.folder?.let { pulse.folderTitle(it.path) }.orEmpty()) }
+                    else -> IconTap(R.drawable.ic_trash_2, t(R.string.delete_x, node.name)) { pulse.ask(Asking(listOfNotNull(node.file), node.folder, Page.DISK, node.folder?.let { pulse.folderTitle(it.path) }.orEmpty())) }
                 }
             },
         )

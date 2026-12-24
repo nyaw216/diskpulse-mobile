@@ -64,7 +64,7 @@ class History(private val file: File) {
         return jobs.values.sortedByDescending { it.id }
     }
 
-    /** `sync` menunggu sampai benar-benar tersimpan. Hasil per file tidak perlu: bila HP mati mendadak, `reconcile` membaca keadaan sebenarnya. */
+    /** `sync` menunggu sampai benar-benar tersimpan. Hasil per file tidak perlu: bila HP mati mendadak, keadaan sebenarnya dibaca dari disk. */
     private fun write(lines: List<String>, append: Boolean = true, to: File = file, sync: Boolean = true): Boolean = try {
         file.parentFile?.mkdirs()
         FileOutputStream(to, append).use { out ->
@@ -90,6 +90,7 @@ class History(private val file: File) {
         return write(plan(job))
     }
 
+    @Synchronized
     fun record(job: Job, item: Item, outcome: Outcome, trashed: String? = null) {
         item.outcome = outcome
         item.trashed = trashed
@@ -102,9 +103,10 @@ class History(private val file: File) {
         write(listOf(line("E", job.id, time, freeAfter)))
     }
 
+    @Synchronized
     fun restored(job: Job, item: Item) {
         item.restored = true
-        write(listOf(line("B", job.id, item.n)))
+        write(listOf(line("B", job.id, item.n)), sync = false)
     }
 
     /** Menulis ulang seluruhnya: dipakai bila ada yang gagal tertulis, dan untuk membuang yang lama. */

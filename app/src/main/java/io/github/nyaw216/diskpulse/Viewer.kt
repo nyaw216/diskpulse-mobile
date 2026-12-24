@@ -56,6 +56,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -73,7 +74,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
-private val Night = Color(0xFF07090B)
+val Night = Color(0xFF07090B)
 
 /** Satu foto atau video per layar. Geser untuk yang berikutnya, tandai yang mau dihapus, lalu konfirmasi sekali di akhir. */
 @Composable
@@ -92,16 +93,16 @@ fun Viewer(view: Over.View) {
         ) {
             CheckMark(on, Color.White, ink.red, Color(0xFFB9C2CB))
             Text(t(if (on) R.string.marked else R.string.mark), color = if (on) ink.onRed else Color.White, style = MaterialTheme.typography.labelLarge)
-        } else Primary(t(R.string.delete_dots), modifier, red = true) { pulse.nav.asking = Asking(listOf(file), null, Page.DISK) }
+        } else Primary(t(R.string.delete_dots), modifier, red = true) { pulse.ask(Asking(listOf(file), null, Page.DISK)) }
     }
     Column(Modifier.fillMaxSize().background(Night).windowInsetsPadding(WindowInsets.safeDrawing)) {
         Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconTap(R.drawable.ic_arrow_left, t(R.string.back), Color.White) { pulse.back() }
             Column(Modifier.weight(1f).padding(start = 4.dp)) {
                 Text(file.name, color = Color.White, maxLines = 1, overflow = TextOverflow.MiddleEllipsis, style = MaterialTheme.typography.titleSmall)
-                Muted(sz(file.size) + " · " + ago(pulse.found?.library?.media?.get(file.path)?.taken ?: file.modified), color = Color(0xFFB9C2CB), maxLines = 1)
+                Muted(sz(file.size) + " · " + date(pulse.found?.library?.media?.get(file.path)?.taken ?: file.modified), color = Color(0xFFB9C2CB), maxLines = 1)
             }
-            if (picking) IconTap(R.drawable.ic_trash_2, t(R.string.delete_x, file.name), Color.White) { pulse.nav.asking = Asking(listOf(file), null, Page.FILES) }
+            if (picking) IconTap(R.drawable.ic_trash_2, t(R.string.delete_x, file.name), Color.White) { pulse.ask(Asking(listOf(file), null, Page.FILES)) }
             if (short) action(Modifier.padding(horizontal = 8.dp))
         }
         HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth(), key = { view.files[it].path }) { page ->
@@ -149,7 +150,7 @@ fun ComparePage(group: Group) {
 }
 
 @Composable
-private fun Photo(file: FileRec) {
+fun Photo(file: FileRec) {
     val config = LocalConfiguration.current
     val side = (maxOf(config.screenWidthDp, config.screenHeightDp) * config.densityDpi / 160).coerceAtMost(2400)
     val image by produceState<Result<androidx.compose.ui.graphics.ImageBitmap?>?>(null, file.path) { value = Result.success(withContext(Dispatchers.IO) { picture(file.path, side)?.asImageBitmap() }) }
@@ -171,7 +172,8 @@ private fun Photo(file: FileRec) {
         }
     }, Alignment.Center) {
         when (val made = image) {
-            null -> CircularProgressIndicator(color = Color.White)
+            // Gambar kecilnya sudah ada di memori, jadi tidak perlu menatap layar kosong.
+            null -> Thumbs.peek(Thumbs.key(file))?.let { Image(it, file.name, Modifier.fillMaxSize(), contentScale = ContentScale.Fit) } ?: CircularProgressIndicator(color = Color.White)
             else -> made.getOrNull()?.let { Image(it, file.name, Modifier.fillMaxSize().graphicsLayer { scaleX = zoom; scaleY = zoom; translationX = shift.x; translationY = shift.y }, contentScale = ContentScale.Fit) } ?: Unshown()
         }
     }
@@ -183,9 +185,18 @@ private fun Unshown() = Column(Modifier.padding(32.dp), Arrangement.spacedBy(10.
     Muted(t(R.string.no_preview), color = Color(0xFFB9C2CB))
 }
 
+/** Gambar sampul video, utuh menurut bentuk aslinya. */
+@Composable
+private fun Poster(file: FileRec) {
+    val context = LocalContext.current
+    val media = LocalPulse.current.found?.library?.media?.get(file.path)
+    val image by produceState(Thumbs.peek(Thumbs.key(file)), file.path) { value = Thumbs.of(context, file, media, 1024) ?: value }
+    image?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit) }
+}
+
 /** Pemutar bawaan Android. Dilepas begitu tidak terlihat, dan sebelum filenya dihapus. */
 @Composable
-private fun Film(file: FileRec, active: Boolean) {
+fun Film(file: FileRec, active: Boolean) {
     val pulse = LocalPulse.current
     var playing by remember { mutableStateOf(false) }
     var started by remember { mutableStateOf(false) }
@@ -230,7 +241,7 @@ private fun Film(file: FileRec, active: Boolean) {
                     override fun onSurfaceTextureUpdated(texture: SurfaceTexture) = Unit
                 }
             }
-        }, Modifier.aspectRatio(ratio)) else Thumb(file, pulse.found?.library?.media?.get(file.path), Modifier.aspectRatio(16f / 9))
+        }, Modifier.aspectRatio(ratio)) else Poster(file)
         val says = t(if (playing) R.string.pause else R.string.play)
         Box(Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, null, role = Role.Button, onClick = press).semantics { contentDescription = says }, Alignment.Center) {
             if (!playing) Box(Modifier.size(72.dp).background(Color(0xB30E1114), CircleShape), Alignment.Center) { Glyph(R.drawable.ic_play, Color.White, 34.dp) }

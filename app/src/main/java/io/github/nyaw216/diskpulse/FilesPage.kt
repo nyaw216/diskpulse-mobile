@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
@@ -68,12 +69,16 @@ import io.github.nyaw216.diskpulse.core.Page
 import io.github.nyaw216.diskpulse.core.Reason
 import io.github.nyaw216.diskpulse.core.WaPart
 import io.github.nyaw216.diskpulse.core.duration
+import java.time.Instant
+import java.time.YearMonth
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 enum class Sort(val label: Int) { BIGGEST(R.string.sort_biggest), NEWEST(R.string.sort_newest), OLDEST(R.string.sort_oldest), LONGEST(R.string.sort_longest), NAME(R.string.sort_name) }
 
-private val FileRec.visual: Boolean get() = kind == Kind.PHOTO || kind == Kind.VIDEO
+val FileRec.visual: Boolean get() = kind == Kind.PHOTO || kind == Kind.VIDEO
 
 fun Pulse.toggle(file: FileRec, on: Boolean) { if (on) picked[file.path] = file else picked.remove(file.path) }
 
@@ -166,10 +171,24 @@ private fun PickBar() {
             }
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Quiet(t(R.string.clear), color = ink.text) { pulse.clearPicks() }
-                Primary(t(R.string.delete_dots), red = true) { pulse.nav.asking = Asking(files, null, Page.FILES) }
+                Primary(t(R.string.delete_dots), red = true, enabled = !pulse.settling) { pulse.ask(Asking(files, null, Page.FILES)) }
             }
         }
     }
+}
+
+private val FileRec.taken: Long @Composable get() = LocalPulse.current.found?.library?.media?.get(path)?.taken ?: modified
+
+@Composable
+private fun month(time: Long): String = DateTimeFormatter.ofPattern("LLLL yyyy", LocalLanguage.current).format(Instant.ofEpochMilli(time).atZone(ZoneId.systemDefault()))
+
+/** Daftar yang sudah diurutkan. `months` hanya bila diurutkan menurut waktu. */
+private class Arranged(val files: List<FileRec>, val sort: Sort, val months: List<List<FileRec>>?)
+
+private fun byMonth(files: List<FileRec>, media: Map<String, Media>, sort: Sort): List<List<FileRec>>? {
+    if (sort != Sort.NEWEST && sort != Sort.OLDEST) return null
+    val zone = ZoneId.systemDefault()
+    return files.groupBy { YearMonth.from(Instant.ofEpochMilli(media[it.path]?.taken ?: it.modified).atZone(zone)) }.values.toList()
 }
 
 private fun arrange(files: List<FileRec>, media: Map<String, Media>, sort: Sort, query: String): List<FileRec> {
@@ -191,33 +210,72 @@ private fun Files(files: List<FileRec>, rows: Boolean = files.none { it.visual }
     val media = pulse.found!!.library.media
     var sort by rememberSaveable { mutableStateOf(Sort.BIGGEST) }
     var query by rememberSaveable { mutableStateOf("") }
-    val shown by produceState(files, files, sort, query) { value = withContext(Dispatchers.Default) { arrange(files, media, sort, query) } }
+    val now by produceState(Arranged(files, Sort.BIGGEST, null), files, sort, query) { value = withContext(Dispatchers.Default) { arrange(files, media, sort, query).let { Arranged(it, sort, byMonth(it, media, sort)) } } }
+    val shown = now.files
+    // Yang disembunyikan pencarian dilepas pilihannya: yang tidak terlihat tidak boleh ikut terhapus.
+    LaunchedEffect(shown) {
+        if (pulse.picked.isEmpty()) return@LaunchedEffect
+        val here = withContext(Dispatchers.Default) { shown.mapTo(HashSet()) { it.path } }
+        pulse.picked.keys.filter { it !in here }.forEach(pulse.picked::remove)
+    }
+    val grid = rememberLazyGridState()
+    val seen = remember { pulse.nav.upwards }
+    LaunchedEffect(pulse.nav.upwards) { if (pulse.nav.upwards != seen) grid.scrollToItem(0) }
     if (files.isEmpty()) return Blank(R.drawable.ic_circle_check, t(R.string.empty_list), tint = ink.greenText)
     val scale = LocalDensity.current.fontScale.coerceIn(1f, 1.4f)
     val view = shown.filter { it.visual }
     LazyVerticalGrid(
-        if (rows) GridCells.Adaptive(340.dp) else GridCells.Adaptive(104.dp * scale), Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
+        if (rows) GridCells.Adaptive(340.dp) else GridCells.Adaptive(104.dp * scale), Modifier.fillMaxSize().sweepToPick(grid, shown, pulse), grid, PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
         horizontalArrangement = Arrangement.spacedBy(if (rows) 16.dp else 6.dp), verticalArrangement = Arrangement.spacedBy(if (rows) 0.dp else 6.dp),
     ) {
-        full { Tools(files, shown, sort, { sort = it }, query, { query = it; pulse.clearPicks() }) }
+        full { Tools(files, shown, sort, { sort = it }, query) { query = it } }
         if (note != null) full { Muted(note, Modifier.padding(bottom = 8.dp)) }
+        if (!rows && view.size > 1) full { Secondary(t(R.string.swipe_open), Modifier.fillMaxWidth().padding(bottom = 6.dp), R.drawable.ic_gallery_horizontal) { pulse.nav.open(Over.Sort(view)) } }
         if (shown.isEmpty()) full { Blank(R.drawable.ic_search, t(R.string.nothing_found, query)) }
-        if (rows) items(shown, { it.path }) { FileRow(it, null) { pulse.nav.open(Over.View(view, view.indexOf(it))) } }
-        else items(shown, { it.path }) { file -> FileTile(file, media[file.path]) { pulse.nav.open(Over.View(shown, shown.indexOf(file))) } }
+        for (month in now.months ?: listOf(shown)) {
+            if (now.months != null) full { MonthHead(month) }
+            if (rows) items(month, { it.path }) { FileRow(it, null) { pulse.nav.open(Over.View(view, view.indexOf(it))) } }
+            else items(month, { it.path }) { file -> FileTile(file, media[file.path]) { pulse.nav.open(Over.View(shown, shown.indexOf(file))) } }
+        }
     }
+    if (shown.size > 90) Grip(grid) { at ->
+        val file = shown[(at * (shown.size - 1)).toInt()]
+        when (now.sort) {
+            Sort.BIGGEST -> sz(file.size)
+            Sort.NEWEST, Sort.OLDEST -> month(file.taken)
+            Sort.LONGEST -> duration(media[file.path]?.durationMs ?: 0)
+            Sort.NAME -> file.name.take(1).uppercase()
+        }
+    }
+}
+
+/** Satu bulan bisa dicentang sekaligus. */
+@Composable
+private fun MonthHead(files: List<FileRec>) {
+    val pulse = LocalPulse.current
+    val name = month(files[0].taken)
+    Heading(name, Modifier.padding(start = 4.dp)) { PickAll(files, name) }
+}
+
+/** Jumlahnya, dan centang untuk semuanya. */
+@Composable
+private fun PickAll(files: List<FileRec>, says: String) {
+    val pulse = LocalPulse.current
+    val all = files.isNotEmpty() && pulse.picked.size >= files.size && files.all { it.path in pulse.picked }
+    if (LocalDensity.current.fontScale < 1.3f) Muted(count(files.size), Modifier.padding(start = 8.dp).clearAndSetSemantics {})
+    Check(all, says, color = ink.red, onColor = ink.onRed) { on -> if (on) pulse.picked.putAll(files.associateBy { it.path }) else files.forEach { pulse.picked.remove(it.path) } }
 }
 
 private fun LazyGridScope.full(content: @Composable () -> Unit) = item(span = { GridItemSpan(maxLineSpan) }) { content() }
 
 @Composable
-private fun Tools(files: List<FileRec>, shown: List<FileRec>, sort: Sort, setSort: (Sort) -> Unit, query: String, setQuery: (String) -> Unit) {
-    val pulse = LocalPulse.current
+private fun Tools(files: List<FileRec>, shown: List<FileRec>, sort: Sort, setSort: (Sort) -> Unit, query: String, setQuery: (String) -> Unit) = Column {
     var searching by rememberSaveable { mutableStateOf(query.isNotEmpty()) }
     if (searching) {
         val focus = remember { FocusRequester() }
         val manager = LocalFocusManager.current
         LaunchedEffect(Unit) { if (query.isEmpty()) focus.requestFocus() }
-        return OutlinedTextField(
+        OutlinedTextField(
             query, setQuery, Modifier.fillMaxWidth().padding(vertical = 6.dp).focusRequester(focus), placeholder = { Text(t(R.string.search_hint)) }, leadingIcon = { Glyph(R.drawable.ic_search) },
             trailingIcon = { IconTap(R.drawable.ic_x, t(R.string.close_search)) { setQuery(""); searching = false } }, singleLine = true, shape = MaterialTheme.shapes.medium,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions { manager.clearFocus() },
@@ -227,10 +285,8 @@ private fun Tools(files: List<FileRec>, shown: List<FileRec>, sort: Sort, setSor
     Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
         SortMenu(choices.map { it.label }, choices.indexOf(sort)) { setSort(choices[it]) }
         Box(Modifier.weight(1f))
-        IconTap(R.drawable.ic_search, t(R.string.search)) { searching = true }
-        val all = shown.isNotEmpty() && pulse.picked.size >= shown.size
-        if (LocalDensity.current.fontScale < 1.3f) Muted(t(R.string.all), Modifier.padding(start = 8.dp).clearAndSetSemantics {})
-        Check(all, t(R.string.select_all), color = ink.red, onColor = ink.onRed) { on -> if (on) pulse.picked.putAll(shown.associateBy { it.path }) else pulse.clearPicks() }
+        if (!searching) IconTap(R.drawable.ic_search, t(R.string.search)) { searching = true }
+        if (shown.isNotEmpty()) PickAll(shown, t(R.string.select_all))
     }
 }
 

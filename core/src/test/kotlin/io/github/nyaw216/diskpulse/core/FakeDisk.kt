@@ -41,17 +41,19 @@ class FakeDisk(vararg roots: String) : Disk {
 /** Sampah seperti Android: file tetap di foldernya, namanya berubah. */
 class FakeTrash(private val disk: FakeDisk) : Trash {
     val refuses = HashSet<String>()
+    /** Filenya berpindah, tetapi Android menjawab seolah gagal. */
+    val mumbles = HashSet<String>()
 
-    override fun put(path: String): String? {
+    override fun put(path: String): String? = synchronized(disk) {
         if (path in refuses) return null
         val there = path.substringBeforeLast('/') + "/.trashed-1800000000-" + path.substringAfterLast('/')
         disk.entries[there] = disk.entries.remove(path) ?: return null
-        return there
+        there.takeIf { path !in mumbles }
     }
 
-    override fun back(trashed: String, path: String): String? {
+    override fun back(trashed: String, path: String): String? = synchronized(disk) {
         disk.entries[path] = disk.entries.remove(trashed) ?: return null
-        return path
+        path
     }
 }
 

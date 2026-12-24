@@ -182,7 +182,7 @@ private fun FilesHelp() {
         }
         Marked(4) { Primary(t(R.string.delete_dots), Modifier.fillMaxWidth(), red = true) {} }
     }
-    Steps(t(R.string.help_files_1), t(R.string.help_files_2), t(R.string.help_files_3), t(R.string.help_files_4))
+    Steps(t(R.string.help_files_1), t(R.string.help_files_2), t(R.string.help_files_5), t(R.string.help_files_3), t(R.string.help_files_4))
 }
 
 @Composable

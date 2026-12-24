@@ -68,19 +68,25 @@ class PhoneTrash(private val context: Context) : Trash {
         null
     }
 
+    /** Alamat lama kadang masih terlihat sesaat setelah filenya dipindah. */
+    private fun stays(path: String): Boolean {
+        repeat(6) { if (PhoneDisk.stat(path) == null) return false; Thread.sleep(50) }
+        return true
+    }
+
     private fun pathOf(id: Long): String? = row(MediaStore.MediaColumns._ID, id.toString(), MediaStore.MediaColumns.DATA) { it.getString(0) }
 
     override fun put(path: String): String? {
         val before = PhoneDisk.stat(path) ?: return null
         val id = mark(path, true)
-        if (PhoneDisk.stat(path) != null) return null
-        id?.let(::pathOf)?.takeIf { PhoneDisk.stat(it) != null }?.let { return it }
+        id?.let(::pathOf)?.takeIf { it != path && PhoneDisk.stat(it) != null }?.let { return it }
+        if (stays(path)) return null
         return InTrash(PhoneDisk, volumes(context).map { it.root }).find(path, before.size, before.modified)
     }
 
     override fun back(trashed: String, path: String): String? {
         val id = mark(trashed, false)
-        if (PhoneDisk.stat(trashed) != null) return null
+        if (stays(trashed)) return null
         return if (PhoneDisk.stat(path) != null) path else id?.let(::pathOf)
     }
 }

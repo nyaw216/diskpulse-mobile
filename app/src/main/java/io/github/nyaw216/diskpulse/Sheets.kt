@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -64,6 +65,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -97,7 +99,7 @@ import kotlinx.coroutines.launch
 /** Lembar dari bawah. `foot` selalu terlihat, isinya yang bergulir. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun BottomSheet(title: String, close: () -> Unit, foot: @Composable ColumnScope.(hide: (() -> Unit) -> Unit) -> Unit, content: @Composable ColumnScope.() -> Unit) {
+fun BottomSheet(title: String, close: () -> Unit, lead: String? = null, main: @Composable (Modifier, hide: (() -> Unit) -> Unit) -> Unit, other: @Composable (Modifier, hide: (() -> Unit) -> Unit) -> Unit, content: @Composable ColumnScope.() -> Unit) {
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
     // Ketukan kedua dari ketuk ganda jatuh di tombol yang baru muncul. Ketukan baru dianggap sungguhan setelah jari berhenti sejenak.
@@ -112,10 +114,27 @@ fun BottomSheet(title: String, close: () -> Unit, foot: @Composable ColumnScope.
     }
     ModalBottomSheet(close, sheetState = state, contentWindowInsets = { BottomSheetDefaults.modalWindowInsets.union(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)) }, containerColor = ink.sheet, contentColor = ink.text, sheetMaxWidth = 600.dp) {
         Column(Modifier.padding(horizontal = 20.dp)) {
-            Text(title, Modifier.semantics { heading() }.padding(bottom = 12.dp), style = MaterialTheme.typography.headlineMedium)
+            Text(title, Modifier.semantics { heading() }.padding(bottom = if (lead == null) 12.dp else 4.dp), style = MaterialTheme.typography.headlineMedium)
+            if (lead != null) Muted(lead, Modifier.padding(bottom = 8.dp))
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), content = content)
-            Column(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 12.dp), Arrangement.spacedBy(4.dp)) { foot(hide) }
+            Foot({ main(it, hide) }, { other(it, hide) })
         }
+    }
+}
+
+/**
+ * Dua tombol lembar. "Batal" selalu muncul di tempat tombol yang baru ditekan, jadi jempol yang mengetuk beruntun mengenai Batal, bukan tombol hapus:
+ * di atas menu bawah tombol halamannya lebih tinggi, tanpa menu bawah tombolnya di dasar layar.
+ */
+@Composable
+private fun Foot(main: @Composable (Modifier) -> Unit, other: @Composable (Modifier) -> Unit) {
+    val padding = Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 12.dp)
+    if (LocalConfiguration.current.screenHeightDp < 480) return Row(padding, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { other(Modifier.weight(1f)); main(Modifier.weight(1.6f)) }
+    val menu = !isWide() && !LocalPulse.current.nav.over.lastOrNull().bare
+    Column(padding, Arrangement.spacedBy(4.dp)) {
+        if (menu) other(Modifier.fillMaxWidth())
+        main(Modifier.fillMaxWidth())
+        if (!menu) other(Modifier.fillMaxWidth())
     }
 }
 
@@ -124,17 +143,15 @@ fun BottomSheet(title: String, close: () -> Unit, foot: @Composable ColumnScope.
 fun CleanSheet(cleaning: Cleaning) {
     val pulse = LocalPulse.current
     val (items, cache) = cleaning.items.sortedByDescending { it.size } to cleaning.cache
-    val label = cleanAmount(items.sumOf { it.size } + if (cache) cleaning.cacheSize ?: 0 else 0, cache && cleaning.cacheSize == null)
+    val label = cleaning.label()
     val close = { pulse.nav.cleaning = null }
     val trash = !cache && items.isNotEmpty() && items.all { it.rule == Rule.TRASH }
     BottomSheet(
         if (trash) t(R.string.empty_trash_ask) else if (label.isEmpty()) t(R.string.clean_ask) else t(R.string.clean_ask_amount, label), close,
-        foot = { hide ->
-            if (items.isNotEmpty()) Muted(t(R.string.clean_forever), Modifier.fillMaxWidth().padding(bottom = 6.dp), align = TextAlign.Center)
-            // Yang ada akibatnya memakai tombol merah.
-            Primary(if (trash) t(R.string.empty_trash_amount, label) else if (label.isEmpty()) t(R.string.clean) else t(R.string.clean_amount, label), Modifier.fillMaxWidth(), red = items.any { !it.rule.safe }) { hide { close(); pulse.clean(cleaning.items, cache) } }
-            Quiet(t(R.string.cancel), Modifier.fillMaxWidth(), ink.text) { hide(close) }
-        },
+        lead = if (items.isNotEmpty()) t(R.string.clean_forever) else null,
+        // Yang ada akibatnya memakai tombol merah.
+        main = { modifier, hide -> Primary(if (trash) t(R.string.empty_trash_amount, label) else if (label.isEmpty()) t(R.string.clean) else t(R.string.clean_amount, label), modifier, red = items.any { !it.rule.safe }) { hide { close(); pulse.clean(cleaning.items, cache) } } },
+        other = { modifier, hide -> Quiet(t(R.string.cancel), modifier, ink.text) { hide(close) } },
     ) {
         if (cache && cleaning.cacheSize != null && items.all { it.size < cleaning.cacheSize }) CacheLine(cleaning.cacheSize)
         for (item in items) Included(item, opened = trash)
@@ -188,7 +205,8 @@ private class Doomed(asking: Asking, guard: Guard, groups: List<Group>) {
     /** Yang tetap tinggal di folder itu, menurut alasannya. */
     val refused: Map<Refusal, Int> = inside.entries.mapNotNull { (why, files) -> why?.let { it to files.size } }.toMap()
     private val keep = spare(groups, all.mapTo(HashSet()) { it.path })
-    val files = all.filter { it.path in keep }.sortedByDescending { it.size }
+    // Video paling sayang kalau salah, jadi paling atas walaupun ukurannya kecil.
+    val files = all.filter { it.path in keep }.sortedWith(compareBy<FileRec> { it.kind != Kind.VIDEO }.thenByDescending { it.size })
     val spared = all.size - files.size
     /** Kembaran lain dari tiap file, supaya satu salinan selalu tinggal. */
     private val twins = HashMap<String, Map<String, Long>>().apply {
@@ -213,21 +231,25 @@ fun DeleteSheet(asking: Asking) {
     val what = things(files.map { it.name })
     BottomSheet(
         if (asking.folder == null) t(R.string.delete_ask, what) else t(R.string.delete_ask_in, what, asking.name), close,
-        foot = { hide ->
-            Primary(t(if (forever) R.string.delete_forever_amount else R.string.move_to_trash_amount, sz(size)), Modifier.fillMaxWidth(), red = true, enabled = files.isNotEmpty()) {
+        main = { modifier, hide ->
+            Primary(t(if (forever) R.string.delete_forever_amount else R.string.move_to_trash_amount, sz(size)), modifier, red = true, enabled = files.isNotEmpty()) {
                 hide {
                     close()
                     val mode = if (forever) Mode.PERMANENT else Mode.TRASH
-                    if (pulse.nav.over.lastOrNull().let { it is Over.View || it is Over.Compare }) pulse.back()
+                    if (pulse.nav.over.lastOrNull().bare) pulse.back()
                     pulse.remove(doomed.targets(mode), mode, asking.page)
                 }
             }
-            Quiet(t(R.string.cancel), Modifier.fillMaxWidth(), ink.text) { hide(close) }
         },
+        other = { modifier, hide -> Quiet(t(R.string.cancel), modifier, ink.text) { hide(close) } },
     ) {
-        if (hasTrash) TrashOrForever(forever) { forever = it } else Muted(t(R.string.no_trash_here))
         // Folder yang sama untuk semua file cukup disebut sekali.
         val one = files.mapTo(HashSet()) { it.folder.path }.singleOrNull()
+        val where = { file: FileRec -> if (one != null && files.size > 1) "" else if (asking.folder == null) shortPath(file.folder.path, roots) else file.folder.path.removePrefix(asking.folder.path).trimStart('/') }
+        // Yang dihapus terlihat lebih dulu, lalu akibatnya. Foto cukup dikenali dari gambarnya; namanya ada di daftar di bawah.
+        val pictures = files.size > 3 && files.take(5).all { it.visual }
+        if (pictures) Pictures(files) else for (file in files.take(3)) Going(file, where(file))
+        Box(Modifier.padding(top = 14.dp)) { if (hasTrash) TrashOrForever(forever) { forever = it } else Muted(t(R.string.no_trash_here)) }
         Column(Modifier.padding(top = 14.dp, bottom = 10.dp), Arrangement.spacedBy(8.dp)) {
             files.groupingBy { it.kind }.eachCount().takeIf { asking.folder != null && it.size > 2 }?.let { kinds -> Note(R.drawable.ic_folder, kinds.entries.sortedByDescending { it.value }.map { (kind, n) -> if (kind == Kind.OTHER) many(R.plurals.others, n) else kindName(kind, n) }.joinToString(" · ")) }
             for ((why, n) in doomed.refused) Note(R.drawable.ic_lock, if (why == Refusal.LATEST_BACKUP) t(R.string.kept_backup) else many(R.plurals.skipped, n))
@@ -237,17 +259,31 @@ fun DeleteSheet(asking: Asking) {
             if (one != null && files.size > 1 && asking.folder == null) Note(R.drawable.ic_folder, shortPath(one, roots))
         }
         var all by rememberSaveable { mutableStateOf(false) }
-        val shown = files.take(if (all) 200 else 4)
-        for (file in shown) Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-            Thumb(file, pulse.found?.library?.media?.get(file.path), Modifier.size(44.dp).clip(RoundedCornerShape(8.dp)), 22.dp)
-            Column(Modifier.weight(1f)) {
-                Text(file.name, maxLines = 1, overflow = TextOverflow.MiddleEllipsis, style = MaterialTheme.typography.bodyMedium)
-                val where = if (asking.folder == null) shortPath(file.folder.path, roots) else file.folder.path.removePrefix(asking.folder.path).trimStart('/')
-                if ((one == null || files.size == 1) && where.isNotEmpty()) Text(where, color = ink.muted, maxLines = 1, overflow = TextOverflow.StartEllipsis, style = MaterialTheme.typography.bodyMedium)
-            }
-            Muted(sz(file.size), maxLines = 1)
+        if (files.size > 3) Quiet(t(if (all) R.string.hide_list else R.string.show_list), Modifier.offset(x = (-12).dp)) { all = !all }
+        if (all) {
+            for (file in files.take(200)) Going(file, where(file))
+            if (files.size > 200) Muted(many(R.plurals.more_items, files.size - 200))
         }
-        if (files.size > shown.size) { if (all) Muted(many(R.plurals.more_items, files.size - shown.size)) else Quiet(many(R.plurals.show_more, files.size - shown.size)) { all = true } }
+    }
+}
+
+@Composable
+private fun Going(file: FileRec, where: String) = Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+    Thumb(file, LocalPulse.current.found?.library?.media?.get(file.path), Modifier.size(44.dp).clip(RoundedCornerShape(8.dp)), 22.dp)
+    Column(Modifier.weight(1f)) {
+        Text(file.name, maxLines = 1, overflow = TextOverflow.MiddleEllipsis, style = MaterialTheme.typography.bodyMedium)
+        if (where.isNotEmpty()) Text(where, color = ink.muted, maxLines = 1, overflow = TextOverflow.StartEllipsis, style = MaterialTheme.typography.bodyMedium)
+    }
+    Muted(sz(file.size), maxLines = 1)
+}
+
+/** Lima gambar pertama, yang terakhir menyebut sisanya. */
+@Composable
+private fun Pictures(files: List<FileRec>) = Row(Modifier.fillMaxWidth().clearAndSetSemantics {}, Arrangement.spacedBy(6.dp)) {
+    val media = LocalPulse.current.found?.library?.media.orEmpty()
+    for ((n, file) in files.take(5).withIndex()) Box(Modifier.weight(1f).aspectRatio(1f).clip(RoundedCornerShape(10.dp)), Alignment.Center) {
+        Thumb(file, media[file.path], Modifier.fillMaxSize())
+        if (n == 4 && files.size > 5) Box(Modifier.fillMaxSize().background(Color(0xA60E1114)), Alignment.Center) { Text("+" + count(files.size - 4), color = Color.White, maxLines = 1, style = MaterialTheme.typography.titleSmall) }
     }
 }
 
@@ -269,6 +305,19 @@ private fun Note(icon: Int, text: String, color: Color = ink.muted) = Row(horizo
     Muted(text, color = color)
 }
 
+/** Baru disebut setelah lajunya terbaca, dan hanya bila masih lama. */
+@Composable
+private fun timeLeft(now: Working): String? {
+    val spent = SystemClock.uptimeMillis() - now.begun
+    if (spent < 3000 || now.done == 0) return null
+    val seconds = (spent * (now.total - now.done) / now.done / 1000).toInt()
+    return when {
+        seconds < 10 -> null
+        seconds < 90 -> many(R.plurals.left_seconds, (seconds + 9) / 10 * 10)
+        else -> many(R.plurals.left_minutes, (seconds + 59) / 60)
+    }
+}
+
 /** Selama menghapus, tidak ada yang bisa ditekan selain Berhenti. */
 @Composable
 fun Progress() {
@@ -277,9 +326,9 @@ fun Progress() {
         BackHandler { now.stopping = true }
         Surface(shape = MaterialTheme.shapes.large, color = ink.sheet, contentColor = ink.text, modifier = Modifier.widthIn(max = 420.dp)) {
             Column(Modifier.padding(24.dp), Arrangement.spacedBy(14.dp)) {
-                Text(t(if (now.stopping) R.string.stopping else if (now.mode == Mode.TRASH) R.string.moving else R.string.deleting), Modifier.semantics { heading(); liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.titleLarge)
+                Text(t(if (now.stopping) R.string.stopping else when (now.mode) { null -> R.string.restoring; Mode.TRASH -> R.string.moving; else -> R.string.deleting }), Modifier.semantics { heading(); liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.titleLarge)
                 LinearProgressIndicator({ now.done.toFloat() / now.total.coerceAtLeast(1) }, Modifier.fillMaxWidth(), ink.text, ink.raised, drawStopIndicator = {})
-                Muted(t(R.string.n_of_m, count(now.done), count(now.total)))
+                Muted(listOfNotNull(t(R.string.n_of_m, count(now.done), count(now.total)), timeLeft(now)).joinToString(" · "))
                 Secondary(t(R.string.stop), Modifier.align(Alignment.End), enabled = !now.stopping) { now.stopping = true }
             }
         }
@@ -328,10 +377,10 @@ fun ReportSheet(report: Report) {
         else -> t(R.string.nothing_removed)
     }
     val good = done.isNotEmpty() || report.cacheAllowed == true
-    BottomSheet(title, close, foot = { hide ->
-        Primary(t(R.string.ok), Modifier.fillMaxWidth()) { hide(close) }
-        if (trashed && done.isNotEmpty() && restored == null) Quiet(t(R.string.undo), Modifier.fillMaxWidth(), ink.text, enabled = !pulse.restoring) { pulse.restore(job, done) { n, why -> restored = n; problem = why } }
-    }) {
+    BottomSheet(
+        title, close, main = { modifier, hide -> Primary(t(R.string.ok), modifier) { hide(close) } },
+        other = { modifier, _ -> if (trashed && done.isNotEmpty() && restored == null) Quiet(t(R.string.undo), modifier, ink.text, enabled = !pulse.restoring) { pulse.restore(job, done) { n, why -> restored = n; problem = why } } },
+    ) {
         Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }, Arrangement.spacedBy(12.dp)) {
             if (report.interrupted) Muted(t(R.string.interrupted))
             // Angka sebelum dan sesudah hanya ditampilkan bila memang berubah.
@@ -343,6 +392,7 @@ fun ReportSheet(report: Report) {
                 }
             }
             if (trashed && done.isNotEmpty() && restored == null) {
+                Text(things(done.map { it.name }), style = MaterialTheme.typography.titleMedium)
                 Muted(t(R.string.trashed_note))
                 // Isi Sampah yang baru diketahui setelah pemeriksaan ulang selesai.
                 val full = if (pulse.checking) emptyList() else pulse.found?.clean.orEmpty().filter { it.rule == Rule.TRASH }
@@ -350,9 +400,10 @@ fun ReportSheet(report: Report) {
             }
             if (report.cacheAllowed == true && report.cache < 1_000_000) Muted(t(R.string.cache_little))
             restoreProblem(problem)?.let { Muted(it, color = ink.warn) }
+            restored?.let { n -> if (problem == null && n < done.size) Muted(many(R.plurals.rest_in_trash, done.size - n)) }
             if (report.cacheAllowed == false) Muted(t(R.string.cache_declined))
             if (!trashed && !pulse.checking) pulse.found?.takeIf { it.tight }?.largest?.let { (tab, files) -> StillFull(files) { close(); pulse.show(tab) } }
-            for ((outcome, items) in left.groupBy { it.outcome }.entries.sortedByDescending { it.value.size }) if (outcome != null) Problem(outcomeText(outcome), items)
+            for ((outcome, items) in left.groupBy { it.outcome }.entries.sortedByDescending { it.value.size }) if (outcome != null) Problem(outcomeText(outcome), items, names = outcome != Outcome.STOPPED)
             Spacer(Modifier.height(4.dp))
         }
     }
@@ -392,13 +443,13 @@ private fun Figure(label: String, value: String, color: Color) = Column {
 }
 
 @Composable
-fun Problem(why: String, items: List<Item>) = Row(Modifier.fillMaxWidth().background(ink.raised, RoundedCornerShape(12.dp)).padding(14.dp), Arrangement.spacedBy(12.dp)) {
+fun Problem(why: String, items: List<Item>, names: Boolean = true) = Row(Modifier.fillMaxWidth().background(ink.raised, RoundedCornerShape(12.dp)).padding(14.dp), Arrangement.spacedBy(12.dp)) {
     Glyph(R.drawable.ic_circle_alert, ink.warn, 22.dp)
     Column {
         Text(many(R.plurals.left_behind, items.size), style = MaterialTheme.typography.titleSmall)
         Muted(why)
-        for (item in items.take(3)) Muted(item.name, maxLines = 1, color = ink.text)
-        if (items.size > 3) Muted(many(R.plurals.more_items, items.size - 3))
+        if (names) for (item in items.take(3)) Muted(item.name, maxLines = 1, color = ink.text)
+        if (names && items.size > 3) Muted(many(R.plurals.more_items, items.size - 3))
     }
 }
 

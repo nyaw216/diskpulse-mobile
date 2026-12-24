@@ -84,17 +84,16 @@ fun CleanPage() {
     val found = pulse.found
     val items = found?.clean.orEmpty()
     val cacheSize = pulse.sharedCache
-    val cacheOn = CACHE !in pulse.cleanOff && cacheSize != 0L && (found?.volumes?.any { it.primary } ?: true)
-    val chosen = items.filter { if (it.rule.safe) it.id !in pulse.cleanOff else it.id in pulse.cleanOn }
-    val total = chosen.sumOf { it.size } + if (cacheOn) cacheSize ?: 0 else 0
-    val label = cleanAmount(total, cacheOn && cacheSize == null)
+    val now = pulse.toClean()
+    val chosen = now.items
+    val label = now.label()
     val ready = pulse.apps != null && (found != null || !pulse.filesAllowed)
 
     // Yang aman sudah habis tetapi HP-nya tetap hampir penuh: antar ke file yang paling banyak memakan tempat.
     val more = found?.takeIf { it.tight && label.isEmpty() }?.largest?.first
     val action: @Composable () -> Unit = {
         if (ready && more != null) Primary(t(R.string.see_largest), Modifier.fillMaxWidth()) { pulse.show(more) }
-        else if (ready && (chosen.isNotEmpty() || cacheOn)) Primary(if (label.isEmpty()) t(R.string.clean) else t(R.string.clean_amount, label), Modifier.fillMaxWidth()) { pulse.nav.cleaning = Cleaning(chosen, cacheOn, cacheSize) }
+        else if (ready && !now.empty) Primary(if (label.isEmpty()) t(R.string.clean) else t(R.string.clean_amount, label), Modifier.fillMaxWidth(), enabled = !pulse.settling) { pulse.ask(now) }
     }
     val primary = found?.volumes?.any { it.primary } ?: true
     val title = when {
@@ -105,7 +104,7 @@ fun CleanPage() {
         chosen.isNotEmpty() -> t(R.string.only_empty)
         else -> t(R.string.all_clean)
     }
-    val head: @Composable () -> Unit = { Head(ready, total, title, found?.volumes ?: pulse.volumes.filter { it.primary }) }
+    val head: @Composable () -> Unit = { Head(ready, now.total, title, found?.volumes ?: pulse.volumes.filter { it.primary }) }
     val list: LazyListScope.() -> Unit = {
         if (ready) {
             if (!pulse.filesAllowed) item { FilesAsk() }
@@ -125,10 +124,19 @@ fun CleanPage() {
             LazyColumn(Modifier.weight(.58f).fillMaxHeight(), contentPadding = padding, content = list)
         } else {
             LazyColumn(Modifier.weight(1f), contentPadding = padding) { item { head() }; list() }
-            if (ready && (more != null || chosen.isNotEmpty() || cacheOn)) BottomBar { action() }
+            if (ready && (more != null || !now.empty)) BottomBar { action() }
         }
     }
 }
+
+/** Yang tercentang di Bersihkan. `own`: ikutkan yang butuh pertimbangan, bila dicentang sendiri. */
+fun Pulse.toClean(own: Boolean = true): Cleaning {
+    val size = sharedCache
+    val cache = CACHE !in cleanOff && size != 0L && (found?.volumes?.any { it.primary } ?: true)
+    return Cleaning(found?.clean.orEmpty().filter { if (it.rule.safe) it.id !in cleanOff else own && it.id in cleanOn }, cache, size)
+}
+
+@Composable fun Cleaning.label(): String = cleanAmount(total, cache && cacheSize == null)
 
 /** "2,4 GB", atau "180 MB + cache" bila ukuran cache baru diketahui setelah dibersihkan. Kosong bila yang dipilih tidak memakan ruang. */
 @Composable

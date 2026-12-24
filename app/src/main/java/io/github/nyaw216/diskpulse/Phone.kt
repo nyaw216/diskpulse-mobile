@@ -121,6 +121,12 @@ private fun lastOpened(context: Context): Map<String, Long> {
 
 const val DAY = 86_400_000L
 
+/** Tiga yang terakhir dibuka: yang paling mungkin sedang macet. Layar utama dan Setelan bukan salah satunya. */
+fun recentApps(context: Context, apps: List<AppInfo>): List<AppInfo> {
+    val homes = context.packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0).mapTo(HashSet()) { it.activityInfo.packageName }
+    return apps.filter { it.launchable && it.lastOpened != null && it.pkg != context.packageName && it.pkg !in homes }.sortedByDescending { it.lastOpened }.take(3)
+}
+
 fun appIcon(context: Context, pkg: String, px: Int): Bitmap? = try {
     context.packageManager.getApplicationIcon(pkg).toBitmap(px, px)
 } catch (_: PackageManager.NameNotFoundException) {
@@ -175,6 +181,7 @@ fun appDetails(pkg: String) = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTING
 fun Context.askFiles() = open(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, self()), Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION), appDetails(packageName))
 fun Context.askUsage() = open(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS, self()), Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS), appDetails(packageName))
 fun Context.openApp(pkg: String) = open(appDetails(pkg), Intent(Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS))
+fun Context.openAppList() = open(Intent(Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS), Intent(Settings.ACTION_SETTINGS))
 fun Context.uninstall(pkg: String) = open(Intent(Intent.ACTION_DELETE, Uri.fromParts("package", pkg, null)), appDetails(pkg))
 fun Context.openBatterySaver() = open(Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS), Intent(Settings.ACTION_SETTINGS))
 fun Context.openPage(url: String) = open(Intent(Intent.ACTION_VIEW, Uri.parse(url)))

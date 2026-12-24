@@ -1,5 +1,9 @@
 package io.github.nyaw216.diskpulse.core
 
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
+import kotlin.concurrent.thread
+
 /** Sampah milik Android. */
 interface Trash {
     /** Alamatnya di Sampah, atau null bila ditolak. */
@@ -32,12 +36,15 @@ sealed interface Restored {
     data object Failed : Restored
 }
 
+/** `lanes`: berapa file dipindahkan sekaligus. Sampah Android lambat bila dikerjakan satu per satu. */
 class Remover(
     private val disk: Disk,
     private val trash: Trash,
     private val history: History,
+    private val roots: List<String>,
     private val free: () -> Long,
     private val clock: () -> Long = System::currentTimeMillis,
+    private val lanes: Int = 1,
 ) {
     fun run(
         guard: Guard,
@@ -51,12 +58,11 @@ class Remover(
         val id = maxOf(now, (history.jobs.firstOrNull()?.id ?: 0) + 1)
         val job = Job(id, now, mode, page, free(), targets.mapIndexed { n, it -> Item(n, it.path, it.size, it.modified, it.folder, it.group) })
         val written = history.begin(job)
+        val (count, twins) = Any() to Any()
+        var done = 0
         var bytes = 0L
-        for ((target, item) in targets.zip(job.items)) {
-            if (cancelled()) {
-                history.record(job, item, Outcome.STOPPED)
-                continue
-            }
+        fun one(target: Target, item: Item) {
+            if (cancelled()) return history.record(job, item, Outcome.STOPPED)
             var trashed: String? = null
             // Tanpa riwayat, file di Sampah tidak bisa dikembalikan dari sini. Hapus permanen tetap jalan, karena justru itu yang melegakan.
             val refusal = if (mode == Mode.TRASH && !written) Outcome.NO_HISTORY else check(guard, target)
@@ -65,12 +71,26 @@ class Remover(
                 if (trashed != null) Outcome.DONE else Outcome.FAILED
             } else if (disk.delete(target.path)) Outcome.DONE else Outcome.FAILED
             history.record(job, item, outcome, trashed)
-            if (outcome == Outcome.DONE) bytes += target.size
-            progress(item.n + 1, bytes)
+            synchronized(count) {
+                if (outcome == Outcome.DONE) bytes += target.size
+                progress(++done, bytes)
+            }
         }
+        // Kembaran diperiksa dan dipindah bergantian: dua jalur yang saling melihat salinannya masih ada bisa membuang dua-duanya.
+        targets.zip(job.items).spread(if (mode == Mode.TRASH) lanes else 1) { (target, item) -> if (target.twins.isEmpty()) one(target, item) else synchronized(twins) { one(target, item) } }
+        settle(job)
         history.finish(job, clock(), free())
         if (!written) history.rewrite()
         return job
+    }
+
+    /** Android kadang menjawab gagal, padahal filenya sudah pindah. Yang menentukan adalah keadaan di disk. */
+    private fun settle(job: Job) {
+        val trash = InTrash(disk, roots)
+        for (item in job.items) if (item.outcome == Outcome.FAILED && disk.stat(item.path) == null) {
+            val there = if (job.mode == Mode.TRASH) trash.find(item.path, item.size, item.modified) else null
+            history.record(job, item, if (job.mode == Mode.PERMANENT || there != null) Outcome.DONE else Outcome.MISSING, there)
+        }
     }
 
     /** Dibaca ulang tepat sebelum dihapus. Null bila boleh dilanjutkan. */
@@ -94,4 +114,24 @@ class Remover(
         history.restored(job, item)
         return Restored.Back(path)
     }
+
+    /** Mengembalikan banyak sekaligus. Yang belum dikerjakan saat dihentikan tetap di Sampah. */
+    fun restore(job: Job, items: List<Item>, cancelled: () -> Boolean = { false }, progress: (done: Int) -> Unit = {}): List<Restored> {
+        val results = ArrayList<Restored>()
+        items.spread(lanes) { item -> if (!cancelled()) restore(job, item).let { synchronized(results) { results += it; progress(results.size) } } }
+        return results
+    }
+}
+
+/** Dikerjakan beberapa jalur. Kegagalan di satu jalur menghentikan semuanya dan diteruskan apa adanya. */
+private fun <T> List<T>.spread(lanes: Int, work: (T) -> Unit) {
+    if (lanes == 1) return forEach(work)
+    val next = AtomicInteger()
+    val failed = AtomicReference<Throwable>()
+    List(lanes) {
+        thread {
+            try { while (failed.get() == null) work(getOrNull(next.getAndIncrement()) ?: break) } catch (e: Throwable) { failed.compareAndSet(null, e) }
+        }
+    }.forEach { it.join() }
+    failed.get()?.let { throw it }
 }

@@ -2,13 +2,16 @@ package io.github.nyaw216.diskpulse
 
 import android.text.format.DateUtils
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -17,8 +20,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
+import io.github.nyaw216.diskpulse.core.FileRec
+import io.github.nyaw216.diskpulse.core.Folder
 import io.github.nyaw216.diskpulse.core.Item
 import io.github.nyaw216.diskpulse.core.Job
 import io.github.nyaw216.diskpulse.core.Mode
@@ -40,7 +47,7 @@ private fun day(time: Long): String = when {
 }
 
 @Composable
-private fun clock(time: Long): String = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(LocalLanguage.current).format(Instant.ofEpochMilli(time).atZone(ZoneId.systemDefault()))
+private fun clock(time: Long): String = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(LocalLanguage.current).format(Instant.ofEpochMilli(time).atZone(ZoneId.systemDefault())).replace(' ', '\u00A0') // Jam dan AM/PM jangan terpisah baris.
 
 private val Job.done: List<Item> get() = items.filter { it.outcome == Outcome.DONE }
 private val Job.amount: Long get() = if (page == Page.APP_CACHE) ((freeAfter ?: freeBefore) - freeBefore).takeIf { it >= 1_000_000 } ?: 0 else removed
@@ -119,8 +126,13 @@ fun PastJobPage(id: Long) {
             // Folder kosong hanya disebut bila memang itu yang dihapus.
             items(job.items.filter { !it.folder }.ifEmpty { job.items }.sortedByDescending { it.size }.take(1000), { it.n }) { item ->
                 Line(
-                    item.name, inset = 0.dp, leading = { Glyph(if (item.folder) R.drawable.ic_folder else iconOf(io.github.nyaw216.diskpulse.core.kindOf(item.name)), size = 26.dp) }, size = if (item.folder) null else sz(item.size),
-                    sub = when {
+                    item.name, inset = 0.dp, leading = {
+                        val kept = item.trashed.takeIf { item.n in there.orEmpty() }?.let { FileRec(Folder(it.substringBeforeLast('/'), null), it.substringAfterLast('/'), item.size, item.modified) }
+                        // Yang masih di Sampah dikenali dari gambarnya, bukan dari nama dari kamera.
+                        if (kept?.visual == true) Thumb(kept, null, Modifier.size(44.dp).clip(RoundedCornerShape(8.dp)), 22.dp)
+                        else Box(Modifier.size(44.dp), Alignment.Center) { Glyph(if (item.folder) R.drawable.ic_folder else iconOf(io.github.nyaw216.diskpulse.core.kindOf(item.name)), size = 26.dp) }
+                    },
+                    sub = (if (item.folder) "" else sz(item.size) + " · ") + when {
                         item.restored -> t(R.string.was_restored)
                         item.outcome != null && item.outcome != Outcome.DONE -> outcomeText(item.outcome!!)
                         else -> shortPath(item.path.substringBeforeLast('/'), roots)
@@ -128,7 +140,7 @@ fun PastJobPage(id: Long) {
                     subColor = if (item.restored) ink.greenText else ink.muted,
                     trailing = if (item.n in there.orEmpty()) ({ IconTap(R.drawable.ic_undo_2, t(R.string.restore_x, item.name), enabled = !pulse.restoring) { pulse.restore(job, listOf(item), answer) } }) else null,
                 )
-                Split(40.dp)
+                Split(58.dp)
             }
         }
         if (there.orEmpty().size > 1) BottomBar { Secondary(t(R.string.restore_all), Modifier.fillMaxWidth(), R.drawable.ic_undo_2, enabled = !pulse.restoring) { pulse.restore(job, job.items.filter { it.n in there.orEmpty() }, answer) } }

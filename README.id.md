@@ -41,7 +41,9 @@ Seluruh isi HP sebagai kotak berwarna: makin besar kotaknya, makin banyak ruangn
 
 ### File saya
 
-Tidak ada yang tercentang sebelum kamu yang memilih.
+Tidak ada yang tercentang sebelum kamu yang memilih. Tahan satu gambar lalu geser untuk memilih banyak sekaligus, atau centang satu bulan penuh.
+
+**Banyak foto? Geser saja.** Kiri untuk hapus, kanan untuk simpan, satu gambar sekali lihat. Yang digeser ke kiri baru ditandai, dan dihapus setelah kamu mengonfirmasinya di akhir. Yang sudah disimpan tidak ditanyakan lagi, jadi bisa dilanjutkan kapan saja.
 
 | Tab | Isinya |
 | --- | --- |
@@ -57,7 +59,7 @@ Tidak ada yang tercentang sebelum kamu yang memilih.
 ### Aplikasi, Percepat, dan Riwayat
 
 - **Aplikasi:** ukuran sebenarnya dan kapan terakhir dibuka, dengan tombol Uninstall di tiap baris.
-- **Percepat:** satu penyebab utama kalau HP terasa lambat, dan satu tombol untuk mengatasinya.
+- **Percepat:** satu penyebab utama kalau HP terasa lambat, dan satu tombol untuk mengatasinya. Kalau ada aplikasi yang macet, dari sini kamu langsung diantar ke tombol Paksa berhenti miliknya.
 - **Riwayat:** semua yang pernah kamu hapus dari sini. Yang ada di Sampah bisa dikembalikan selama 30 hari.
 
 ![Daftar aplikasi menurut ukuran, halaman Percepat, dan Riwayat](docs/images/id/more.png)

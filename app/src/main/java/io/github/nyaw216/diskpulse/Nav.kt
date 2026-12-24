@@ -3,6 +3,7 @@ package io.github.nyaw216.diskpulse
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -38,14 +39,26 @@ sealed interface Over {
     data class Help(val topic: Topic?) : Over
     class View(val files: List<FileRec>, val start: Int) : Over
     class Compare(val group: Group) : Over
+    /** Mode geser. `todo` yang belum pernah dipilah, null selama dihitung; `from` sisi asal kartu yang baru diurungkan. */
+    class Sort(val files: List<FileRec>) : Over {
+        var todo by mutableStateOf<List<FileRec>?>(null)
+        var at by mutableIntStateOf(0)
+        var from = 0f
+    }
     data object AppCache : Over
 }
+
+/** Foto dan video memenuhi layar: selalu gelap dan tanpa menu. */
+val Over?.bare: Boolean get() = this is Over.View || this is Over.Compare || this is Over.Sort
 
 /** Yang ditanyakan sebelum menghapus: file pilihan, atau satu folder. */
 class Asking(val files: List<FileRec>, val folder: Folder?, val page: Page, val name: String = folder?.name.orEmpty())
 
 /** Yang akan dibersihkan, dibekukan saat tombolnya ditekan: yang dihapus persis yang tertulis di lembarnya. */
-class Cleaning(val items: List<CleanItem>, val cache: Boolean, val cacheSize: Long?)
+class Cleaning(val items: List<CleanItem>, val cache: Boolean, val cacheSize: Long?) {
+    val total: Long get() = items.sumOf { it.size } + if (cache) cacheSize ?: 0 else 0
+    val empty: Boolean get() = items.isEmpty() && !cache
+}
 
 class Nav {
     var tab by mutableStateOf(Tab.CLEAN)
@@ -53,6 +66,8 @@ class Nav {
     /** Tempat yang dilihat di Isi HP: kosong, "apps", "games", atau alamat folder. */
     var diskAt by mutableStateOf("")
     var files by mutableStateOf(FilesTab.VIDEO)
+    /** Naik bila tab yang sedang dibuka ditekan lagi: daftarnya kembali ke atas. */
+    var upwards by mutableIntStateOf(0)
     var whatsApp by mutableStateOf<Pair<String, WaPart>?>(null)
     var asking by mutableStateOf<Asking?>(null)
     var cleaning by mutableStateOf<Cleaning?>(null)
@@ -74,13 +89,13 @@ fun Pulse.back() = with(nav) {
 }
 
 fun Pulse.show(tab: Tab) {
-    if (nav.tab != tab) clearPicks() else if (tab == Tab.DISK) nav.diskAt = "" else if (tab == Tab.FILES) { nav.whatsApp = null; clearPicks() }
+    if (nav.tab != tab) clearPicks() else if (tab == Tab.DISK) nav.diskAt = "" else if (tab == Tab.FILES) { if (nav.whatsApp != null) { nav.whatsApp = null; clearPicks() } else nav.upwards++ }
     nav.over.clear()
     nav.tab = tab
 }
 
 fun Pulse.show(tab: FilesTab) {
-    if (nav.files != tab || nav.tab != Tab.FILES) clearPicks()
+    if (nav.files != tab || nav.tab != Tab.FILES) clearPicks() else nav.upwards++
     nav.over.clear()
     nav.whatsApp = null
     nav.files = tab

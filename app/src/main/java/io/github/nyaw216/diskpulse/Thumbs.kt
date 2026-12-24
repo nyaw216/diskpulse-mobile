@@ -50,8 +50,8 @@ object Thumbs {
 
     fun key(file: FileRec) = file.path + ":" + file.modified
 
-    suspend fun of(context: Context, file: FileRec, media: Media?): ImageBitmap? = keep(key(file)) { signal ->
-        val size = Size(320, 320)
+    suspend fun of(context: Context, file: FileRec, media: Media?, side: Int = 320): ImageBitmap? = keep(if (side == 320) key(file) else key(file) + "@$side") { signal ->
+        val size = Size(side, side)
         when {
             file.kind != Kind.PHOTO && file.kind != Kind.VIDEO -> null
             media != null -> {

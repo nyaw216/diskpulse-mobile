@@ -17,7 +17,7 @@ class RemoverTest {
     private val log: File by lazy { File(temp.root, "history.txt") }
     private val history by lazy { History(log) }
     private var free = 1000L
-    private val remover by lazy { Remover(disk, trash, history, free = { free }, clock = { 5000 }) }
+    private val remover by lazy { Remover(disk, trash, history, listOf(ROOT), free = { free }, clock = { 5000 }) }
     private val guard = Guard(listOf(ROOT))
 
     private fun target(path: String, size: Long = 1000, modified: Long = 0, automatic: Boolean = false, twins: Map<String, Long> = emptyMap()) = Target("$ROOT/$path", size, modified, automatic = automatic, twins = twins)
@@ -82,6 +82,44 @@ class RemoverTest {
         assertEquals(listOf(Outcome.FAILED), outcomes(remover.run(guard, Mode.TRASH, Page.FILES, listOf(target("b")))))
     }
 
+    @Test fun `yang ternyata sudah pindah dilaporkan pindah dan bisa dikembalikan`() {
+        disk.file("$ROOT/DCIM/a.jpg", 700, 42).file("$ROOT/DCIM/b.jpg")
+        trash.mumbles += "$ROOT/DCIM/a.jpg"
+        var stop = false
+        val job = remover.run(guard, Mode.TRASH, Page.FILES, listOf(target("DCIM/a.jpg", 700, 42), target("DCIM/b.jpg")), cancelled = { stop }) { _, _ -> stop = true }
+        assertEquals(listOf(Outcome.DONE, Outcome.STOPPED), outcomes(job))
+        assertEquals(700, job.removed)
+        assertTrue(remover.restore(History(log).jobs.single(), job.items[0]) is Restored.Back)
+        assertEquals(42, disk.stat("$ROOT/DCIM/a.jpg")!!.modified)
+    }
+
+    @Test fun `empat jalur sekaligus - semua tercatat, dan satu salinan tetap tinggal`() {
+        val plain = (1..200).map { target("DCIM/$it.jpg") }
+        val copies = (1..40).map { "$ROOT/Salinan/$it.jpg" }
+        val same = copies.map { path -> Target(path, 1000, 0, twins = copies.filter { it != path }.associateWith { 0L }) }
+        (plain + same).forEach { disk.file(it.path) }
+        val counted = ArrayList<Int>()
+        val fast = Remover(disk, trash, history, listOf(ROOT), { free }, { 5000 }, lanes = 4)
+        val job = fast.run(guard, Mode.TRASH, Page.FILES, plain + same) { done, _ -> counted += done }
+        assertEquals(1, job.items.count { it.outcome == Outcome.LAST_COPY })
+        assertEquals(239, job.items.count { it.outcome == Outcome.DONE })
+        assertEquals((1..240).toList(), counted)
+        val saved = History(log).jobs.single()
+        assertEquals(239, saved.items.count { it.outcome == Outcome.DONE && it.trashed != null })
+        assertTrue(fast.restore(saved, saved.items.filter { it.outcome == Outcome.DONE }).all { it is Restored.Back })
+        assertEquals(240, (plain + same).count { disk.stat(it.path) != null })
+        assertEquals(239, History(log).jobs.single().items.count { it.restored })
+    }
+
+    @Test fun `mengembalikan bisa dihentikan, sisanya tetap di Sampah`() {
+        listOf("a", "b", "c").forEach { disk.file("$ROOT/$it") }
+        val job = remover.run(guard, Mode.TRASH, Page.FILES, listOf(target("a"), target("b"), target("c")))
+        var seen = 0
+        val back = remover.restore(job, job.items, cancelled = { seen >= 1 }) { seen = it }
+        assertEquals(1, back.size)
+        assertEquals(2, job.items.count { !it.restored && disk.stat(it.trashed!!) != null })
+    }
+
     @Test fun `riwayat ditulis sebelum file pertama disentuh`() {
         disk.file("$ROOT/a")
         val spy = object : Trash {
@@ -93,14 +131,14 @@ class RemoverTest {
             }
             override fun back(trashed: String, path: String) = trash.back(trashed, path)
         }
-        val job = Remover(disk, spy, history, { free }, { 5000 }).run(guard, Mode.TRASH, Page.FILES, listOf(target("a")))
+        val job = Remover(disk, spy, history, listOf(ROOT), { free }, { 5000 }).run(guard, Mode.TRASH, Page.FILES, listOf(target("a")))
         assertEquals(listOf(Outcome.DONE), outcomes(job))
     }
 
     @Test fun `riwayat tidak bisa ditulis - Sampah ditolak, hapus permanen tetap jalan`() {
         disk.file("$ROOT/a").file("$ROOT/b")
         val blocked = History(File(temp.newFile("bukan-folder"), "history.txt"))
-        val stuck = Remover(disk, trash, blocked, { free }, { 5000 })
+        val stuck = Remover(disk, trash, blocked, listOf(ROOT), { free }, { 5000 })
         assertEquals(listOf(Outcome.NO_HISTORY), outcomes(stuck.run(guard, Mode.TRASH, Page.FILES, listOf(target("a")))))
         assertNotNull(disk.stat("$ROOT/a"))
         assertEquals(listOf(Outcome.DONE), outcomes(stuck.run(guard, Mode.PERMANENT, Page.FILES, listOf(target("b")))))
@@ -112,7 +150,7 @@ class RemoverTest {
             override fun put(path: String): String? { trash.put(path); if (path.endsWith("b")) error("mati"); return "$ROOT/.trashed-1800000000-a" }
             override fun back(trashed: String, path: String) = null
         }
-        try { Remover(disk, dying, history, { free }, { 5000 }).run(guard, Mode.TRASH, Page.FILES, listOf(target("a"), target("b"), target("c"))) } catch (_: IllegalStateException) {}
+        try { Remover(disk, dying, history, listOf(ROOT), { free }, { 5000 }).run(guard, Mode.TRASH, Page.FILES, listOf(target("a"), target("b"), target("c"))) } catch (_: IllegalStateException) {}
         val again = History(log)
         assertFalse(again.jobs.single().finished)
         assertEquals(again.jobs, again.reconcile(disk, listOf(ROOT), 9000))
@@ -125,7 +163,7 @@ class RemoverTest {
 
     @Test fun `ruang sebelum dan sesudah diukur`() {
         disk.file("$ROOT/a")
-        val measuring = Remover(disk, trash, history, free = { if (disk.stat("$ROOT/a") == null) 2000 else 1000 }, clock = { 5000 })
+        val measuring = Remover(disk, trash, history, listOf(ROOT), free = { if (disk.stat("$ROOT/a") == null) 2000 else 1000 }, clock = { 5000 })
         val job = measuring.run(guard, Mode.PERMANENT, Page.FILES, listOf(target("a")))
         assertEquals(1000, job.freeBefore)
         assertEquals(2000L, job.freeAfter)

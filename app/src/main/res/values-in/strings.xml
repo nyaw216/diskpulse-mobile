@@ -172,6 +172,7 @@
     <!-- Hasil -->
     <string name="deleting">Menghapus…</string>
     <string name="moving">Memindahkan ke Sampah…</string>
+    <string name="restoring">Mengembalikan…</string>
     <string name="stopping">Menghentikan…</string>
     <string name="stop">Berhenti</string>
     <string name="gained">%s lega</string>
@@ -185,6 +186,15 @@
     <string name="cache_declined">Cache aplikasi tidak jadi dibersihkan.</string>
     <string name="cache_little">Cache aplikasinya ternyata hampir kosong.</string>
     <string name="undo">Urungkan</string>
+    <plurals name="left_minutes">
+        <item quantity="other">sisa sekitar %s menit</item>
+    </plurals>
+    <plurals name="left_seconds">
+        <item quantity="other">sisa sekitar %s detik</item>
+    </plurals>
+    <plurals name="rest_in_trash">
+        <item quantity="other">%s file lagi masih di Sampah. Lanjutkan lewat ⋮, Riwayat.</item>
+    </plurals>
     <plurals name="restored">
         <item quantity="other">%s file kembali ke tempatnya</item>
     </plurals>
@@ -197,7 +207,7 @@
     <string name="out_refused">Ada di tempat yang dilindungi.</string>
     <string name="out_last_copy">Ini salinan terakhir yang tersisa.</string>
     <string name="out_failed">Ditolak Android. Mungkin sedang dipakai aplikasi lain. Coba lagi nanti.</string>
-    <string name="out_stopped">Belum dihapus karena dihentikan.</string>
+    <string name="out_stopped">Belum sempat dihapus.</string>
     <string name="out_no_history">HP terlalu penuh untuk mencatat Riwayat, jadi tidak dipindahkan ke Sampah. Hapus permanen tetap bisa.</string>
 
     <!-- Hapus -->
@@ -323,11 +333,22 @@
     <string name="wa_voice">Pesan suara dan video singkat</string>
     <string name="wa_audio">Audio</string>
     <string name="wa_sticker">Stiker</string>
-    <string name="wa_note">Pesannya tetap ada, filenya hilang juga dari chat</string>
+    <string name="wa_note">Hilang juga dari chat, pesannya tetap ada</string>
 
     <!-- Pratinjau -->
     <string name="mark">Tandai untuk dihapus</string>
     <string name="marked">Ditandai</string>
+    <string name="swipe_open">Geser untuk hapus atau simpan</string>
+    <string name="swipe_hint">Geser kiri untuk hapus, kanan untuk simpan</string>
+    <string name="swipe_done">Semuanya sudah dipilah</string>
+    <string name="swipe_marked">%1$s ditandai untuk dihapus, %2$s</string>
+    <string name="swipe_all_kept">Semuanya sudah kamu simpan</string>
+    <string name="start_over">Ulangi dari awal</string>
+    <string name="delete">Hapus</string>
+    <string name="keep">Simpan</string>
+    <string name="delete_some">Hapus %s…</string>
+    <string name="show_list">Lihat daftarnya</string>
+    <string name="hide_list">Tutup daftarnya</string>
     <string name="play">Putar</string>
     <string name="pause">Jeda</string>
     <string name="mute">Matikan suara</string>
@@ -361,6 +382,11 @@
     <string name="slow_unused">Banyak aplikasi yang jarang dibuka</string>
     <string name="slow_unused_text">Uninstall yang tidak dipakai supaya ruangnya lega.</string>
     <string name="slow_fine">HP-mu baik-baik saja</string>
+    <string name="stuck">Ada aplikasi yang macet?</string>
+    <string name="stuck_how">Tekan aplikasinya, lalu tekan %s.</string>
+    <string name="stuck_list">Lihat semua aplikasi</string>
+    <string name="no_ram">Kenapa tidak ada pembersih RAM?</string>
+    <string name="no_ram_text">Android sudah mengatur RAM sendiri, dan sejak Android 14 aplikasi biasa tidak bisa lagi menutup aplikasi lain. Memaksanya hanya membuat aplikasi dimuat ulang: HP lebih lambat, baterai lebih boros.</string>
     <string name="open_settings">Buka setelannya</string>
     <string name="see_apps">Lihat aplikasinya</string>
     <string name="checked_things">Yang diperiksa</string>
@@ -423,6 +449,7 @@
     <string name="example_app">Aplikasi contoh</string>
     <string name="android_storage">Penyimpanan</string>
     <string name="android_clear_cache">Hapus cache</string>
+    <string name="android_force_stop">Paksa berhenti</string>
     <string name="android_clear_data">Hapus data</string>
     <string name="not_clear_data">Jangan tekan %1$s</string>
     <string name="android_allow_restricted">Izinkan setelan terbatas</string>
@@ -436,8 +463,9 @@
     <string name="help_disk_2">Hapus langsung dari sini. Kamu ditanya dulu.</string>
     <string name="help_disk_3">Yang bergembok tidak bisa dihapus. Tekan gemboknya untuk tahu alasannya.</string>
     <string name="help_files_1">Tekan gambarnya untuk melihat atau memutarnya.</string>
-    <string name="help_files_2">Tekan centangnya untuk memilih.</string>
+    <string name="help_files_2">Tekan centangnya untuk memilih. Tahan satu gambar lalu geser untuk memilih banyak sekaligus.</string>
     <string name="help_files_3">Pilih otomatis mencentang yang tidak perlu dan menyisakan yang terbaik.</string>
+    <string name="help_files_5">Banyak foto? Tekan Geser untuk hapus atau simpan. Yang sudah disimpan tidak ditanyakan lagi.</string>
     <string name="help_files_4">Tekan Hapus, lalu pilih Ke Sampah atau Hapus permanen.</string>
     <string name="help_apps_1">Tekan namanya untuk melihat ukuran aplikasi, data, dan cache-nya.</string>
     <string name="help_apps_2">Uninstall menghapus aplikasi beserta datanya.</string>
