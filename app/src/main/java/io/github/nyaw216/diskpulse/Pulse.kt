@@ -289,11 +289,18 @@ class Pulse(private val app: Application) {
             found = result
             moments = quick
             twins = null
-            // Kembarannya belum dihitung ulang, jadi belum ada yang menjamin satu salinan tinggal.
-            if (nav.files == FilesTab.TWINS) clearPicks()
-            // Yang sudah tidak ada atau berubah tidak boleh tetap terpilih.
-            val still = result.library.files.associateBy { it.path }
-            for ((path, old) in picked.toMap()) still[path].let { if (it == null || it.size != old.size) picked.remove(path) else picked[path] = it }
+            if (picked.isNotEmpty()) {
+                // Yang tidak tampil lagi di kelompoknya tidak boleh tetap terpilih. Kembaran belum dihitung ulang, jadi belum ada yang menjamin satu salinan tinggal.
+                val shown = when (nav.files) {
+                    FilesTab.TWINS -> emptyList()
+                    FilesTab.MOMENTS -> quick?.let { it.moments.flatten() + it.shortClips }.orEmpty().map { it.file }
+                    FilesTab.DOWNLOADS -> result.downloads.flatten().map { it.file }
+                    else -> result.library.files
+                }
+                // Begitu juga yang sudah tidak ada atau berubah.
+                val still = shown.associateBy { it.path }
+                for ((path, old) in picked.toMap()) still[path].let { if (it == null || it.size != old.size) picked.remove(path) else picked[path] = it }
+            }
             if (quick == null) moments = more?.await()
         }
     }

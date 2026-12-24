@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -100,8 +101,9 @@ fun SpeedPage() {
                     Line(t(R.string.stuck_list), leading = { Tile(R.drawable.ic_layout_grid) }, trailing = { Glyph(R.drawable.ic_external_link, size = 20.dp, modifier = Modifier.padding(end = 12.dp)) }) { context.openAppList() }
                     Split()
                     var why by rememberSaveable { mutableStateOf(false) }
-                    Line(t(R.string.no_ram), trailing = { Glyph(if (why) R.drawable.ic_chevron_up else R.drawable.ic_chevron_down, size = 20.dp, modifier = Modifier.padding(end = 12.dp)) }) { why = !why }
-                    if (why) Muted(t(R.string.no_ram_text) + if (Build.VERSION.SDK_INT >= 34) " " + t(R.string.no_ram_14) else "", Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp))
+                    val reveal = rememberReveal()
+                    Line(t(R.string.no_ram), trailing = { Glyph(if (why) R.drawable.ic_chevron_up else R.drawable.ic_chevron_down, size = 20.dp, modifier = Modifier.padding(end = 12.dp)) }) { why = !why; if (why) reveal.soon() }
+                    if (why) Muted(t(R.string.no_ram_text) + if (Build.VERSION.SDK_INT >= 34) " " + t(R.string.no_ram_14) else "", Modifier.bringIntoViewRequester(reveal.into).padding(start = 16.dp, end = 16.dp, bottom = 16.dp))
                 }
             }
             Column {

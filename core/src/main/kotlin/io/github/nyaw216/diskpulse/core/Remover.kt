@@ -1,5 +1,6 @@
 package io.github.nyaw216.diskpulse.core
 
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.concurrent.thread
@@ -59,17 +60,20 @@ class Remover(
         val job = Job(id, now, mode, page, free(), targets.mapIndexed { n, it -> Item(n, it.path, it.size, it.modified, it.folder, it.group) })
         val written = history.begin(job)
         val (count, twins) = Any() to Any()
+        // Alamat lama kadang masih terlihat sesaat setelah dipindah, jadi yang sudah dibuang dicatat sendiri.
+        val gone = ConcurrentHashMap.newKeySet<String>()
         var done = 0
         var bytes = 0L
         fun one(target: Target, item: Item) {
             if (cancelled()) return history.record(job, item, Outcome.STOPPED)
             var trashed: String? = null
             // Tanpa riwayat, file di Sampah tidak bisa dikembalikan dari sini. Hapus permanen tetap jalan, karena justru itu yang melegakan.
-            val refusal = if (mode == Mode.TRASH && !written) Outcome.NO_HISTORY else check(guard, target)
+            val refusal = if (mode == Mode.TRASH && !written) Outcome.NO_HISTORY else check(guard, target, gone)
             val outcome = refusal ?: if (mode == Mode.TRASH) {
                 trashed = trash.put(target.path)
                 if (trashed != null) Outcome.DONE else Outcome.FAILED
             } else if (disk.delete(target.path)) Outcome.DONE else Outcome.FAILED
+            if (outcome == Outcome.DONE) gone += target.path
             history.record(job, item, outcome, trashed)
             synchronized(count) {
                 if (outcome == Outcome.DONE) bytes += target.size
@@ -87,14 +91,16 @@ class Remover(
     /** Android kadang menjawab gagal, padahal filenya sudah pindah. Yang menentukan adalah keadaan di disk. */
     private fun settle(job: Job) {
         val trash = InTrash(disk, roots)
-        for (item in job.items) if (item.outcome == Outcome.FAILED && disk.stat(item.path) == null) {
+        // Kartu yang terlepas membuat semua isinya tampak hilang, padahal filenya masih di sana.
+        val here = roots.filter { disk.stat(it) != null }
+        for (item in job.items) if (item.outcome == Outcome.FAILED && here.any { item.path.startsWith("$it/") } && disk.stat(item.path) == null) {
             val there = if (job.mode == Mode.TRASH) trash.find(item.path, item.size, item.modified) else null
             history.record(job, item, if (job.mode == Mode.PERMANENT || there != null) Outcome.DONE else Outcome.MISSING, there)
         }
     }
 
     /** Dibaca ulang tepat sebelum dihapus. Null bila boleh dilanjutkan. */
-    private fun check(guard: Guard, target: Target): Outcome? {
+    private fun check(guard: Guard, target: Target, gone: Set<String>): Outcome? {
         if (guard.refuses(target.path, target.automatic) != null) return Outcome.REFUSED
         val stat = disk.stat(target.path) ?: return Outcome.MISSING
         if (target.folder) {
@@ -102,7 +108,7 @@ class Remover(
             return if (empty) null else Outcome.CHANGED
         }
         if (stat.type != Type.FILE || stat.size != target.size || stat.modified != target.modified) return Outcome.CHANGED
-        if (target.twins.isNotEmpty() && target.twins.none { (path, modified) -> disk.stat(path)?.let { it.type == Type.FILE && it.size == target.size && it.modified == modified } == true }) return Outcome.LAST_COPY
+        if (target.twins.isNotEmpty() && target.twins.none { (path, modified) -> path !in gone && disk.stat(path)?.let { it.type == Type.FILE && it.size == target.size && it.modified == modified } == true }) return Outcome.LAST_COPY
         return null
     }
 

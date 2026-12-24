@@ -93,6 +93,26 @@ class RemoverTest {
         assertEquals(42, disk.stat("$ROOT/DCIM/a.jpg")!!.modified)
     }
 
+    @Test fun `salinan yang baru dipindah tidak dihitung masih ada walaupun alamat lamanya masih terlihat`() {
+        val paths = listOf("$ROOT/A/x.jpg", "$ROOT/B/x.jpg")
+        paths.forEach { disk.file(it) }
+        // Android kadang masih menjawab alamat lama sesaat setelah filenya dipindah.
+        val moved = HashMap<String, Stat>()
+        val late = object : Disk by disk { override fun stat(path: String) = disk.stat(path) ?: moved[path] }
+        val noting = object : Trash by trash { override fun put(path: String): String? { moved[path] = disk.stat(path)!!; return trash.put(path) } }
+        val job = Remover(late, noting, history, listOf(ROOT), { free }).run(guard, Mode.TRASH, Page.FILES, paths.map { path -> Target(path, 1000, 0, twins = (paths - path).associateWith { 0L }) })
+        assertEquals(listOf(Outcome.DONE, Outcome.LAST_COPY), outcomes(job))
+    }
+
+    @Test fun `kartu yang terlepas saat gagal menghapus tidak dilaporkan terhapus`() {
+        val card = "/storage/1A2B-3C4D"
+        val both = FakeDisk(ROOT, card).file("$card/DCIM/a.jpg")
+        both.stuck += "$card/DCIM/a.jpg"
+        val job = Remover(both, FakeTrash(both), history, listOf(ROOT, card), { free }).run(Guard(listOf(ROOT, card)), Mode.PERMANENT, Page.FILES, listOf(Target("$card/DCIM/a.jpg", 1000, 0))) { _, _ -> both.entries.keys.removeIf { it.startsWith(card) } }
+        assertEquals(listOf(Outcome.FAILED), outcomes(job))
+        assertEquals(0, job.removed)
+    }
+
     @Test fun `empat jalur sekaligus - semua tercatat, dan satu salinan tetap tinggal`() {
         val plain = (1..200).map { target("DCIM/$it.jpg") }
         val copies = (1..40).map { "$ROOT/Salinan/$it.jpg" }

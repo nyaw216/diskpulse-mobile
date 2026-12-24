@@ -365,7 +365,7 @@ fun ReportSheet(report: Report) {
     val measured = report.after - report.before
     val removed = job?.removed ?: 0
     // Tanpa cache, angkanya sama dengan yang tadi disetujui selama ruang kosongnya memang bertambah sebanyak itu.
-    val gained = if (report.cacheAllowed != true && abs(measured - removed) < maxOf(4_000_000, removed / 20)) removed else measured
+    val gained = if (measured >= 1_000_000 && report.cacheAllowed != true && abs(measured - removed) < maxOf(4_000_000, removed / 20)) removed else measured
     val left = job?.items.orEmpty().filter { it.outcome != Outcome.DONE }
     val done = job?.items.orEmpty().filter { it.outcome == Outcome.DONE }
     val trashed = job?.mode == Mode.TRASH
@@ -387,7 +387,7 @@ fun ReportSheet(report: Report) {
         Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }, Arrangement.spacedBy(12.dp)) {
             if (report.interrupted) Muted(t(R.string.interrupted))
             // Angka sebelum dan sesudah hanya ditampilkan bila memang berubah.
-            if (!trashed && gained >= 1_000_000) {
+            if (!trashed && gained >= 1_000_000 && sz(report.before) != sz(report.after)) {
                 Freed(report, gained)
                 FlowRow(Modifier.fillMaxWidth(), Arrangement.spacedBy(28.dp), Arrangement.spacedBy(8.dp)) {
                     Figure(t(R.string.free_before), sz(report.before), ink.muted)

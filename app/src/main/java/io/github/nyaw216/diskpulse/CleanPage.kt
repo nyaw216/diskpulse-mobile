@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -44,8 +45,10 @@ import androidx.compose.ui.unit.dp
 import io.github.nyaw216.diskpulse.core.CleanItem
 import io.github.nyaw216.diskpulse.core.FileRec
 import io.github.nyaw216.diskpulse.core.Folder
+import io.github.nyaw216.diskpulse.core.Kind
 import io.github.nyaw216.diskpulse.core.Rule
 import io.github.nyaw216.diskpulse.core.WaPart
+import io.github.nyaw216.diskpulse.core.kindOf
 
 const val CACHE = "cache"
 
@@ -219,17 +222,18 @@ private fun OwnChoice(items: List<CleanItem>) {
 @Composable
 private fun Row(id: String, name: String, size: String?, icon: Int, checked: Boolean, set: (Boolean) -> Unit, sub: String?, details: @Composable () -> Unit) {
     var open by rememberSaveable(id) { mutableStateOf(false) }
+    val reveal = rememberReveal()
     val state = t(if (open) R.string.expanded else R.string.collapsed)
     Column {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Check(checked, name, Modifier.padding(start = 6.dp), change = set)
-            Row(Modifier.weight(1f).clickable(onClickLabel = t(R.string.details)) { open = !open }.semantics { stateDescription = state }.heightIn(min = 64.dp).padding(start = 6.dp, end = 12.dp, top = 10.dp, bottom = 10.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+            Row(Modifier.weight(1f).clickable(onClickLabel = t(R.string.details)) { open = !open; if (open) reveal.soon() }.semantics { stateDescription = state }.heightIn(min = 64.dp).padding(start = 6.dp, end = 12.dp, top = 10.dp, bottom = 10.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                 if (LocalDensity.current.fontScale < 1.6f && LocalConfiguration.current.screenWidthDp >= 380) Tile(icon) // Di layar sempit dan huruf terbesar, ruangnya dipakai untuk tulisan.
                 Words(name, sub, size)
                 Glyph(if (open) R.drawable.ic_chevron_up else R.drawable.ic_chevron_down, size = 20.dp)
             }
         }
-        AnimatedVisibility(open) { Column(Modifier.fillMaxWidth().padding(start = 60.dp, end = 16.dp, bottom = 14.dp), Arrangement.spacedBy(6.dp)) { details() } }
+        AnimatedVisibility(open) { Column(Modifier.bringIntoViewRequester(reveal.into).fillMaxWidth().padding(start = 60.dp, end = 16.dp, bottom = 14.dp), Arrangement.spacedBy(6.dp)) { details() } }
     }
 }
 
@@ -279,10 +283,11 @@ fun Names(item: CleanItem, limit: Int = 5) {
     val roots = LocalPulse.current.volumes.map { it.root }
     // Ribuan baris dalam satu butir membuat layar tersendat; sisanya cukup disebut jumlahnya.
     val shown = rows.take(if (all) 200 else limit)
+    val pictures = item.rule != Rule.EMPTY && shown.any { kindOf(it.path) == Kind.PHOTO || kindOf(it.path) == Kind.VIDEO }
     Column {
         for (it in shown) Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
             val seen = remember(it) { FileRec(Folder(it.path.substringBeforeLast('/'), null), it.path.substringAfterLast('/'), it.size, it.modified) }
-            if (!it.folder && seen.visual) Thumb(seen, null, Modifier.size(36.dp).clip(RoundedCornerShape(6.dp)), 18.dp)
+            if (pictures) Thumb(seen, null, Modifier.size(36.dp).clip(RoundedCornerShape(6.dp)), 18.dp)
             val name = io.github.nyaw216.diskpulse.core.trashedName(it.path.substringAfterLast('/'))?.first ?: if (it.folder) shortPath(it.path, roots) else it.path.substringAfterLast('/')
             Muted(name, Modifier.weight(1f), maxLines = 1, color = ink.text)
             if (!it.folder) Muted(sz(it.size), maxLines = 1)

@@ -56,6 +56,10 @@ private class Sweep(private val state: LazyGridState, private val files: List<Fi
     private var from = -1
     private var to = -1
     private var on = true
+    private var held = Offset.Zero
+    /** Jari yang diam di tepi hanya memilih satu; daftarnya baru bergulir setelah jarinya digeser. */
+    var moving = false
+        private set
     var finger by mutableStateOf<Offset?>(null)
 
     private fun under(at: Offset): Int? = state.layoutInfo.visibleItemsInfo.firstOrNull { at.y.toInt() - it.offset.y in 0 until it.size.height && (at.x - inset).toInt() - it.offset.x in 0 until it.size.width }?.key?.let { places[it] }
@@ -67,8 +71,16 @@ private class Sweep(private val state: LazyGridState, private val files: List<Fi
         from = n
         to = n
         pulse.toggle(files[n], on)
+        held = at
+        moving = false
         finger = at
         return true
+    }
+
+    fun move(at: Offset, slop: Float) {
+        finger = at
+        if ((at - held).getDistance() > slop) moving = true
+        if (moving) follow()
     }
 
     fun follow() {
@@ -93,7 +105,7 @@ fun Modifier.sweepToPick(state: LazyGridState, files: List<FileRec>, pulse: Puls
             val y = sweep.finger?.y ?: break
             val bottom = state.layoutInfo.viewportSize.height - edge
             val by = if (y < edge) (y - edge) / 5 else if (y > bottom) (y - bottom) / 5 else 0f
-            if (by != 0f) { state.scrollBy(by); sweep.follow() }
+            if (by != 0f && sweep.moving) { state.scrollBy(by); sweep.follow() }
         }
     }
     pointerInput(sweep) {
@@ -111,8 +123,7 @@ fun Modifier.sweepToPick(state: LazyGridState, files: List<FileRec>, pulse: Puls
             do {
                 val event = awaitPointerEvent(PointerEventPass.Initial)
                 event.changes.forEach { it.consume() }
-                sweep.finger = event.changes[0].position
-                sweep.follow()
+                sweep.move(event.changes[0].position, viewConfiguration.touchSlop)
             } while (event.changes.any { it.pressed })
             sweep.finger = null
         }

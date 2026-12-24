@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -40,6 +41,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -70,6 +72,9 @@ import io.github.nyaw216.diskpulse.core.FileRec
 import io.github.nyaw216.diskpulse.core.Kind
 import io.github.nyaw216.diskpulse.core.Media
 import java.text.NumberFormat
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /** Tanpa isian, teksnya dibaca apa adanya, jadi "10%" tidak dikira penanda isian. */
 @Composable fun t(@StringRes id: Int, vararg args: Any) = if (args.isEmpty()) stringResource(id) else stringResource(id, *args)
@@ -223,6 +228,13 @@ fun Blank(@DrawableRes icon: Int, title: String, text: String? = null, modifier:
         if (text != null) Text(text, Modifier.widthIn(max = 420.dp), ink.muted, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyLarge)
         action?.let { Box(Modifier.padding(top = 8.dp)) { it() } }
     }
+
+/** Rincian yang baru dibuka digulir sampai terbaca. Hanya saat ditekan, supaya daftar tidak melompat ketika digulir. */
+class Reveal(private val scope: CoroutineScope) {
+    val into = BringIntoViewRequester()
+    fun soon() { scope.launch { delay(320); into.bringIntoView() } }
+}
+@Composable fun rememberReveal(): Reveal { val scope = rememberCoroutineScope(); return remember { Reveal(scope) } }
 
 fun iconOf(kind: Kind): Int = when (kind) {
     Kind.VIDEO -> R.drawable.ic_file_video
