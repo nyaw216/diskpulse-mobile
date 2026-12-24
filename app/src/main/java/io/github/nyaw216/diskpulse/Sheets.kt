@@ -49,6 +49,10 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -314,12 +318,14 @@ fun VolumeTabs() {
     }
 }
 
-/** `follow`: di deretan yang bisa digeser, yang terpilih digeser sampai terlihat utuh. */
+/** `follow`: di deretan yang bisa digeser, yang terpilih digeser sampai terlihat utuh, dan tetangganya mengintip supaya jelas masih ada lanjutannya. */
 @Composable
 fun Chip(label: String, value: String?, on: Boolean, follow: Boolean = false, onClick: () -> Unit) {
     val view = remember { BringIntoViewRequester() }
-    if (follow) LaunchedEffect(on) { if (on) view.bringIntoView() }
-    ChipBody(label, value, on, Modifier.bringIntoViewRequester(view), onClick)
+    var size by remember { mutableStateOf(IntSize.Zero) }
+    val peek = with(LocalDensity.current) { 56.dp.toPx() }
+    if (follow) LaunchedEffect(on, size) { if (on && size != IntSize.Zero) view.bringIntoView(Rect(-peek, 0f, size.width + peek, size.height.toFloat())) }
+    ChipBody(label, value, on, Modifier.bringIntoViewRequester(view).onSizeChanged { size = it }, onClick)
 }
 
 @Composable
