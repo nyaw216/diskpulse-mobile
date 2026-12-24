@@ -12,7 +12,7 @@ private const val WA = "Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Image
 
 private fun blob(seed: Int, size: Int = 1_100_000) = ByteArray(size) { (seed + it / 251 + it).toByte() }
 
-private class Disk : Bytes {
+private class Contents : Bytes {
     val tree = Tree()
     val content = HashMap<String, ByteArray>()
     val claims = Claims()
@@ -35,7 +35,7 @@ class DuplicatesTest {
     @Test
     fun emptyInputReportsAFinishedZero() {
         val seen = ArrayList<Pair<Long, Long>>()
-        val disk = Disk()
+        val disk = Contents()
         assertEquals(emptyList<Group>(), disk.find())
         duplicates(disk.tree.library(), disk.claims, disk, progress = { done, total -> seen += done to total })
         assertEquals(0L to 0L, seen.last())
@@ -54,7 +54,7 @@ class DuplicatesTest {
             "Download/a.jpg" to "$WA/Sent/a.jpg",
         )
         for ((keep, lose) in pairs) {
-            val disk = Disk()
+            val disk = Contents()
             disk.put(lose)
             disk.put(keep)
             assertEquals("$keep vs $lose", keep, disk.find().single().keeper())
@@ -63,7 +63,7 @@ class DuplicatesTest {
 
     @Test
     fun onlyStrayCopiesAreTicked() {
-        val disk = Disk()
+        val disk = Contents()
         disk.put("DCIM/Camera/a.jpg")
         for (path in listOf("Pictures/a.jpg", "Documents/Kuliah/a.jpg", "$WA/a.jpg", "Download/a.jpg", "$WA/Sent/a.jpg", "a.jpg")) disk.put(path)
         val group = disk.find().single()
@@ -75,7 +75,7 @@ class DuplicatesTest {
 
     @Test
     fun aFolderThatOnlySoundsLikeWhatsAppIsInUse() {
-        val disk = Disk()
+        val disk = Contents()
         disk.put("DCIM/Camera/a.jpg")
         disk.put("Documents/WhatsApp skripsi/a.jpg")
         assertEquals(emptySet<String>(), disk.find().ticked())
@@ -84,7 +84,7 @@ class DuplicatesTest {
     @Test
     fun aCopyNameLosesAndIsTicked() {
         for (name in listOf("x (1).jpg", "x - Copy.jpg", "x - Salinan.jpg", "x copy.jpg", "x - Copy (3).jpg")) {
-            val disk = Disk()
+            val disk = Contents()
             disk.put("Pictures/$name")
             disk.put("Pictures/album yang namanya panjang/x.jpg")
             assertEquals(name, setOf("Pictures/$name"), disk.find().ticked())
@@ -93,7 +93,7 @@ class DuplicatesTest {
 
     @Test
     fun aYearInBracketsIsNotACopyMark() {
-        val disk = Disk()
+        val disk = Contents()
         disk.put("Pictures/x (2023).jpg")
         disk.put("Pictures/Liburan/x (2023) asli.jpg")
         assertEquals("Pictures/x (2023).jpg", disk.find().single().keeper())
@@ -102,7 +102,7 @@ class DuplicatesTest {
 
     @Test
     fun aCopyMarkSharedWithTheKeeperMeansNothing() {
-        val disk = Disk()
+        val disk = Contents()
         disk.put("Documents/TIK/slide (1).pdf")
         disk.put("Documents/TIK/UTS/slide (1).pdf")
         assertEquals(emptySet<String>(), disk.find().ticked())
@@ -110,7 +110,7 @@ class DuplicatesTest {
 
     @Test
     fun aCopyOnAnotherStorageIsNeverTicked() {
-        val disk = Disk()
+        val disk = Contents()
         disk.put("Download/a.jpg")
         disk.put("DCIM/Camera/a.jpg", storage = 1)
         val group = disk.find().single()
@@ -122,14 +122,14 @@ class DuplicatesTest {
 
     @Test
     fun aProtectedFileStaysAndIsNotTicked() {
-        val disk = Disk()
+        val disk = Contents()
         disk.put("DCIM/Camera/a.jpg")
         val promised = disk.put("Download/a.jpg")
         disk.claims.kept += promised.path
         val group = disk.find().single()
         assertEquals("Download/a.jpg", group.keeper())
         assertEquals(emptySet<String>(), group.ticked())
-        val both = Disk()
+        val both = Contents()
         both.claims.kept += both.put("DCIM/Camera/a.jpg").path
         both.claims.kept += both.put("Download/a.jpg").path
         assertEquals(emptySet<String>(), both.find().ticked())
@@ -137,7 +137,7 @@ class DuplicatesTest {
 
     @Test
     fun theResultIsRecordedSoLaterListsKeepOneCopy() {
-        val disk = Disk()
+        val disk = Contents()
         val kept = disk.put("DCIM/Camera/a.jpg")
         val gone = disk.put("Download/a.jpg")
         disk.find()
@@ -147,7 +147,7 @@ class DuplicatesTest {
 
     @Test
     fun filesAlreadyPromisedAwayAreNotCountedAsCopies() {
-        val disk = Disk()
+        val disk = Contents()
         disk.claims.gone += disk.put("DCIM/Camera/a.jpg").path
         disk.put("Download/a.jpg")
         assertEquals(emptyList<Group>(), disk.find())
@@ -166,7 +166,7 @@ class DuplicatesTest {
 
     @Test
     fun sameSizeIsNotEnough() {
-        val disk = Disk()
+        val disk = Contents()
         disk.put("Pictures/a.jpg", blob(1))
         disk.put("Pictures/b.jpg", blob(2))
         // Sama di awal dan akhir, beda satu byte di tengah.
@@ -177,7 +177,7 @@ class DuplicatesTest {
 
     @Test
     fun sizeFloorsAndUnknownTypes() {
-        val disk = Disk()
+        val disk = Contents()
         for (n in 1..2) {
             disk.put("Pictures/kecil$n.jpg", blob(1, 999_999))
             disk.put("Documents/kecil$n.pdf", blob(2, 99_999))
@@ -198,12 +198,12 @@ class DuplicatesTest {
             "Android/media/com.x/cache/a.jpg", "Android/media/com.whatsapp/WhatsApp/Backups/a.jpg", "Android/media/com.whatsapp/WhatsApp/Media/.Statuses/a.jpg",
         )
         for (path in skipped) {
-            val disk = Disk()
+            val disk = Contents()
             disk.put("DCIM/Camera/a.jpg")
             disk.put(path)
             assertEquals(path, emptyList<Group>(), disk.find())
         }
-        val disk = Disk()
+        val disk = Contents()
         disk.put("Pictures/Rahasia/a.jpg")
         disk.put("Pictures/Rahasia/.nomedia", ByteArray(0))
         disk.put("Android/media/com.whatsapp.w4b/WhatsApp Business/Media/WhatsApp Business Images/a.jpg")
@@ -219,7 +219,7 @@ class DuplicatesTest {
             { ByteArrayInputStream(blob(1) + byteArrayOf(9)) }, // membesar setelah dipindai
         )
         for (fail in broken) {
-            val disk = Disk()
+            val disk = Contents()
             disk.put("DCIM/Camera/a.jpg")
             disk.put("Download/a.jpg")
             disk.wrap = { file, input -> if ("Download" in file.path) fail(input) else input }
@@ -242,7 +242,7 @@ class DuplicatesTest {
             } },
         )
         for (stream in cannot) {
-            val disk = Disk()
+            val disk = Contents()
             disk.put("DCIM/Camera/a.jpg")
             disk.put("Download/a.jpg")
             disk.put("Download/b.jpg", blob(2))
@@ -253,7 +253,7 @@ class DuplicatesTest {
 
     @Test
     fun progressNeverGoesBackAndEndsAtTheTotal() {
-        val disk = Disk()
+        val disk = Contents()
         disk.put("DCIM/Camera/a.jpg")
         disk.put("Download/a.jpg")
         disk.put("Download/b.jpg", blob(2))
@@ -268,7 +268,7 @@ class DuplicatesTest {
 
     @Test
     fun cancellingReturnsNothingAndClaimsNothing() {
-        val disk = Disk()
+        val disk = Contents()
         disk.put("DCIM/Camera/a.jpg")
         disk.put("Download/a.jpg")
         var reads = 0
@@ -280,7 +280,7 @@ class DuplicatesTest {
 
     @Test
     fun neverMoreThanFourFilesOpenAtOnce() {
-        val disk = Disk()
+        val disk = Contents()
         repeat(24) { disk.put("Download/$it.jpg") }
         val open = AtomicInteger()
         val most = AtomicInteger()
@@ -300,7 +300,7 @@ class DuplicatesTest {
 
     @Test
     fun theGroupWithMostSpaceComesFirst() {
-        val disk = Disk()
+        val disk = Contents()
         for (path in listOf("Pictures/kecil.jpg", "Download/kecil.jpg")) disk.put(path, blob(1, 1_100_000))
         for (path in listOf("Pictures/besar.jpg", "Download/besar.jpg")) disk.put(path, blob(2, 3_000_000))
         assertEquals(listOf("Pictures/besar.jpg", "Pictures/kecil.jpg"), disk.find().map { it.keeper() })
