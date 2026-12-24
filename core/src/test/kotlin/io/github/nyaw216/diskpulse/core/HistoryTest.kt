@@ -12,7 +12,7 @@ class HistoryTest {
     private val log: File by lazy { File(temp.root, "history.txt") }
 
     private fun History.add(id: Long, time: Long, vararg paths: String): Job {
-        val job = Job(id, time, Mode.TRASH, Source.FILES, 1, paths.mapIndexed { n, path -> Item(n, path, 10, 20, false, "") })
+        val job = Job(id, time, Mode.TRASH, Page.FILES, 1, paths.mapIndexed { n, path -> Item(n, path, 10, 20, false, "") })
         assertTrue(begin(job))
         job.items.forEach { record(job, it, Outcome.DONE, "${it.path}.t") }
         finish(job, time + 1, 2)

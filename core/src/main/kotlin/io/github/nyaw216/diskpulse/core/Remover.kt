@@ -42,7 +42,7 @@ class Remover(
     fun run(
         guard: Guard,
         mode: Mode,
-        source: Source,
+        source: Page,
         targets: List<Target>,
         cancelled: () -> Boolean = { false },
         progress: (done: Int, bytes: Long) -> Unit = { _, _ -> },

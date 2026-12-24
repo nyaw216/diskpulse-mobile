@@ -9,7 +9,7 @@ import java.nio.file.StandardCopyOption
 enum class Mode { TRASH, PERMANENT }
 
 /** Halaman tempat penghapusan dimulai. */
-enum class Source { CLEAN, DISK, FILES, TRASH, APP_CACHE }
+enum class Page { CLEAN, DISK, FILES, TRASH, APP_CACHE }
 
 enum class Outcome { DONE, MISSING, CHANGED, REFUSED, LAST_COPY, FAILED, STOPPED, NO_HISTORY }
 
@@ -23,7 +23,7 @@ class Item(val n: Int, val path: String, val size: Long, val modified: Long, val
     val name: String get() = path.substringAfterLast('/')
 }
 
-class Job(val id: Long, val time: Long, val mode: Mode, val source: Source, val freeBefore: Long, val items: List<Item>) {
+class Job(val id: Long, val time: Long, val mode: Mode, val source: Page, val freeBefore: Long, val items: List<Item>) {
     var finished = false
     /** Null bila tidak sempat diukur. */
     var freeAfter: Long? = null
@@ -49,7 +49,7 @@ class History(private val file: File) {
             try {
                 val id = f[1].toLong()
                 when (f[0]) {
-                    "J" -> drafts[id] = Draft { Job(id, f[2].toLong(), Mode.valueOf(f[3]), Source.valueOf(f[4]), f[5].toLong(), it) }.also { it.job(emptyList()) }
+                    "J" -> drafts[id] = Draft { Job(id, f[2].toLong(), Mode.valueOf(f[3]), Page.valueOf(f[4]), f[5].toLong(), it) }.also { it.job(emptyList()) }
                     "I" -> drafts.getValue(id).items += Item(f[2].toInt(), f[7], f[3].toLong(), f[4].toLong(), f[5] == "1", f[6])
                     "D" -> { val outcome = Outcome.valueOf(f[3]); later += id to { job -> job.items[f[2].toInt()].let { it.outcome = outcome; it.trashed = f[4].ifEmpty { null } } } }
                     "E" -> { val free = f[3].toLongOrNull(); later += id to { job -> job.finished = true; job.freeAfter = free } }

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The mark without its tile. Colours read on both light and dark backgrounds. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <path
+        android:fillColor="#FF0F7A4A"
+        android:pathData="M43.82,24.68A20.5,20.5 0,1 1,23.32,4.18L23.32,15.18A9.5,9.5 0,1 0,32.82,24.68Z" />
+    <path
+        android:fillColor="#FF34C481"
+        android:pathData="M30.427,2.806A23,23 0,0 1,45.194,17.573L38.537,19.736A16,16 0,0 0,28.264,9.463Z" />
+</vector>
