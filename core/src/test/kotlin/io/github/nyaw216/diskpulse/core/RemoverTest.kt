@@ -99,7 +99,9 @@ class RemoverTest {
         val same = copies.map { path -> Target(path, 1000, 0, twins = copies.filter { it != path }.associateWith { 0L }) }
         (plain + same).forEach { disk.file(it.path) }
         val counted = ArrayList<Int>()
-        val fast = Remover(disk, trash, history, listOf(ROOT), { free }, { 5000 }, lanes = 4)
+        // Jeda seperti Sampah sungguhan, supaya dua jalur benar-benar sempat saling melihat.
+        val slow = object : Trash by trash { override fun put(path: String): String? { Thread.sleep(2); return trash.put(path) } }
+        val fast = Remover(disk, slow, history, listOf(ROOT), { free }, { 5000 }, lanes = 4)
         val job = fast.run(guard, Mode.TRASH, Page.FILES, plain + same) { done, _ -> counted += done }
         assertEquals(1, job.items.count { it.outcome == Outcome.LAST_COPY })
         assertEquals(239, job.items.count { it.outcome == Outcome.DONE })
