@@ -59,6 +59,9 @@ class PhoneTrash(private val context: Context) : Trash {
         idOf(path)
     }
 
+    /** Alamat yang boleh dibaca aplikasi lain, hanya untuk file ini. */
+    fun uri(path: String): Uri? = try { find(path)?.let { ContentUris.withAppendedId(FILES, it) } } catch (_: RuntimeException) { null }
+
     private fun mark(path: String, trashed: Boolean): Long? = try {
         find(path)?.takeIf { id ->
             resolver.update(ContentUris.withAppendedId(FILES, id), ContentValues().apply { put(MediaStore.MediaColumns.IS_TRASHED, if (trashed) 1 else 0) }, null, null) > 0

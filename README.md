@@ -54,7 +54,7 @@ Nothing is ticked until you tick it. Hold one picture and drag to select many at
 | Duplicates | Files that are exactly the same. One copy always stays |
 | Old downloads | Archives you already extracted, old installers, and forgotten downloads |
 
-![Similar shots with the best one marked, duplicate files, and WhatsApp contents](docs/images/en/files.png)
+![Swiping to delete or keep, similar shots with the best one marked, and WhatsApp contents](docs/images/en/files.png)
 
 ### Apps, Speed up, and History
 

@@ -381,6 +381,7 @@
     <string name="mute">Mute</string>
     <string name="unmute">Unmute</string>
     <string name="position">Video position</string>
+    <string name="no_viewer">No app on this phone can open it.</string>
     <string name="no_preview">Can’t be displayed</string>
 
     <!-- Aplikasi -->
@@ -489,7 +490,7 @@
     <string name="help_disk_1">The bigger the box, the more space it takes. Tap it to look inside.</string>
     <string name="help_disk_2">Delete right from here. You’re always asked first.</string>
     <string name="help_disk_3">Locked items can’t be deleted. Tap the lock to find out why.</string>
-    <string name="help_files_1">Tap a picture to view or play it.</string>
+    <string name="help_files_1">Tap a picture or document to look inside first.</string>
     <string name="help_files_2">Tap the checkbox to select it. Hold one picture and drag to select many at once.</string>
     <string name="help_files_3">Auto select ticks what you don’t need and keeps the best one.</string>
     <string name="help_files_5">Lots of photos? Tap Swipe to delete or keep. What you keep won’t be asked again.</string>

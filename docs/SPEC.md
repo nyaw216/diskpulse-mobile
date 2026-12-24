@@ -13,10 +13,12 @@
 6. Seluruh aplikasi tersedia dalam bahasa Indonesia dan Inggris, dan tetap terbaca di huruf 200%.
 7. Tidak ada izin internet di aplikasi yang dirilis.
 8. Angka di judul, tombol, dan konfirmasi selalu sama, dan hanya menghitung yang benar-benar bisa dihapus tombol itu.
+9. Ketukan beruntun pada tombol hapus mana pun tidak menghapus apa pun tanpa konfirmasi yang terbaca.
+10. Tetap lancar dengan 25.000 foto: membuka, mencari, memilih semua, memindahkan ke Sampah, dan menghentikannya di tengah jalan.
 
 **Tidak termasuk.** RAM booster, antivirus, pendingin, pembersihan terjadwal, unggah ke cloud, fitur root, izin aksesibilitas.
 
-**Data.** Setelan, folder terkunci, dan riwayat, hanya di HP itu. Bila hilang, file pengguna tidak terpengaruh.
+**Data.** Setelan, folder terkunci, riwayat, dan sidik foto yang sudah disimpan di mode geser, hanya di HP itu. Bila hilang, file pengguna tidak terpengaruh.
 
 **Risiko terbesar.** Salah hapus. Setiap penghapusan lewat satu penjaga (`Guard`), dibaca ulang tepat sebelum dihapus, dan ditulis ke riwayat sebelum dimulai.
 

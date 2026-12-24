@@ -354,6 +354,7 @@
     <string name="mute">Matikan suara</string>
     <string name="unmute">Nyalakan suara</string>
     <string name="position">Posisi video</string>
+    <string name="no_viewer">Tidak ada aplikasi di HP ini yang bisa membukanya.</string>
     <string name="no_preview">Tidak bisa ditampilkan</string>
 
     <!-- Aplikasi -->
@@ -462,7 +463,7 @@
     <string name="help_disk_1">Makin besar kotaknya, makin banyak ruangnya. Tekan untuk melihat isinya.</string>
     <string name="help_disk_2">Hapus langsung dari sini. Kamu ditanya dulu.</string>
     <string name="help_disk_3">Yang bergembok tidak bisa dihapus. Tekan gemboknya untuk tahu alasannya.</string>
-    <string name="help_files_1">Tekan gambarnya untuk melihat atau memutarnya.</string>
+    <string name="help_files_1">Tekan gambar atau dokumennya untuk melihat isinya dulu.</string>
     <string name="help_files_2">Tekan centangnya untuk memilih. Tahan satu gambar lalu geser untuk memilih banyak sekaligus.</string>
     <string name="help_files_3">Pilih otomatis mencentang yang tidak perlu dan menyisakan yang terbaik.</string>
     <string name="help_files_5">Banyak foto? Tekan Geser untuk hapus atau simpan. Yang sudah disimpan tidak ditanyakan lagi.</string>

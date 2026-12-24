@@ -41,6 +41,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
@@ -50,6 +51,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
@@ -74,6 +76,7 @@ import java.time.YearMonth
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 enum class Sort(val label: Int) { BIGGEST(R.string.sort_biggest), NEWEST(R.string.sort_newest), OLDEST(R.string.sort_oldest), LONGEST(R.string.sort_longest), NAME(R.string.sort_name) }
@@ -339,12 +342,14 @@ fun FileRow(file: FileRec, entry: Entry?, last: Boolean = false, open: () -> Uni
     val on = file.path in pulse.picked
     val roots = pulse.volumes.map { it.root }
     val stacked = LocalDensity.current.fontScale >= 1.3f
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val where = if (entry?.reason?.copy == true) shortPath(file.folder.path, roots) else null
     Column {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Check(on, listOfNotNull(file.name, sz(file.size), where).joinToString(), color = ink.red, onColor = ink.onRed) { pulse.toggle(file, it) }
             Row(
-                Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).clickable(onClickLabel = t(if (file.visual) R.string.preview else R.string.select)) { if (file.visual) open() else pulse.toggle(file, !on) }.heightIn(min = 64.dp).padding(vertical = 8.dp),
+                Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).clickable(onClickLabel = t(if (file.visual || file.readable) R.string.preview else R.string.select)) { if (file.visual) open() else if (file.readable) scope.launch { context.read(file) } else pulse.toggle(file, !on) }.heightIn(min = 64.dp).padding(vertical = 8.dp),
                 Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
             ) {
                 Thumb(file, pulse.found?.library?.media?.get(file.path), Modifier.size(48.dp).clip(RoundedCornerShape(10.dp)), 24.dp)

@@ -21,12 +21,16 @@ import android.os.SystemClock
 import android.os.storage.StorageManager
 import android.provider.MediaStore
 import android.provider.Settings
+import android.widget.Toast
 import androidx.core.graphics.drawable.toBitmap
 import io.github.nyaw216.diskpulse.core.ApkInfo
 import io.github.nyaw216.diskpulse.core.Archives
 import io.github.nyaw216.diskpulse.core.FileRec
+import io.github.nyaw216.diskpulse.core.Kind
 import java.io.IOException
 import java.util.zip.ZipFile
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** Satu penyimpanan: memori internal, kartu SD, atau flashdisk. `id` nomornya, supaya kartu yang ditukar tidak tertukar. */
 class Volume(val id: String, val root: String, val name: String, val primary: Boolean, val total: Long, val free: Long, /** False bila Android tidak menyediakan Sampah di sini. */ val hasTrash: Boolean)
@@ -120,6 +124,14 @@ private fun lastOpened(context: Context): Map<String, Long> {
 }
 
 const val DAY = 86_400_000L
+
+/** Dokumen, suara, dan arsip dilihat lewat aplikasi yang biasa membukanya. File pemasang tidak: menekannya akan memasang aplikasi. */
+val FileRec.readable: Boolean get() = kind == Kind.DOCUMENT || kind == Kind.AUDIO || kind == Kind.ARCHIVE
+
+suspend fun Context.read(file: FileRec) {
+    val uri = withContext(Dispatchers.IO) { PhoneTrash(this@read).uri(file.path) }
+    if (uri == null || !open(Intent(Intent.ACTION_VIEW).setDataAndType(uri, contentResolver.getType(uri)).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))) Toast.makeText(this, R.string.no_viewer, Toast.LENGTH_LONG).show()
+}
 
 /** Tiga yang terakhir dibuka: yang paling mungkin sedang macet. Layar utama dan Setelan bukan salah satunya. */
 fun recentApps(context: Context, apps: List<AppInfo>): List<AppInfo> {

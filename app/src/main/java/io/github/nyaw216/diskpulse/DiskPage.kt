@@ -29,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -54,6 +55,7 @@ import io.github.nyaw216.diskpulse.core.refuses
 import io.github.nyaw216.diskpulse.core.relative
 import io.github.nyaw216.diskpulse.core.squarify
 import io.github.nyaw216.diskpulse.core.withoutShared
+import kotlinx.coroutines.launch
 
 /** Satu kotak dan satu baris di Isi HP. `opens`: tempat yang dibuka bila ditekan. `lock`: alasan tidak bisa dihapus, bila sudah pasti. */
 class Node(
@@ -166,7 +168,9 @@ private fun Contents(at: String) {
     val nodes = remember(at, pulse.found, pulse.apps) { nodesAt(at, pulse.found!!, pulse.apps.orEmpty(), pulse.usageAllowed, words) }
     val total = nodes.sumOf { it.size }
     if (nodes.isEmpty()) return Blank(R.drawable.ic_folder_open, t(R.string.folder_empty))
-    val open = { node: Node -> pulse.open(node, nodes) }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val open: (Node) -> Unit = { node -> if (node.file?.readable == true) scope.launch { context.read(node.file) } else pulse.open(node, nodes) }
     val head: @Composable () -> Unit = {
         Column(Modifier.fillMaxWidth().padding(bottom = 12.dp), Arrangement.spacedBy(10.dp)) {
             if (at.isEmpty()) {
@@ -193,13 +197,13 @@ private fun trail(at: String): String? {
 
 private fun Pulse.open(node: Node, among: List<Node>) {
     if (node.opens != null) nav.diskAt = node.opens
-    else if (node.file != null && (node.file.kind == Kind.PHOTO || node.file.kind == Kind.VIDEO)) {
-        val media = among.mapNotNull { it.file }.filter { it.kind == Kind.PHOTO || it.kind == Kind.VIDEO }
+    else if (node.file?.visual == true) {
+        val media = among.mapNotNull { it.file }.filter { it.visual }
         nav.open(Over.View(media, media.indexOf(node.file)))
     }
 }
 
-private val Node.pressable: Boolean get() = opens != null || file?.kind == Kind.PHOTO || file?.kind == Kind.VIDEO
+private val Node.pressable: Boolean get() = opens != null || file?.visual == true || file?.readable == true
 
 @Composable
 private fun NodeRow(node: Node, first: Boolean, last: Boolean, open: (Node) -> Unit) {

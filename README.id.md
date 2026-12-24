@@ -54,7 +54,7 @@ Tidak ada yang tercentang sebelum kamu yang memilih. Tahan satu gambar lalu gese
 | File kembar | File yang isinya sama persis. Satu salinan selalu dibiarkan |
 | Unduhan lama | Arsip yang sudah diekstrak, file pemasang lama, dan unduhan yang terlupakan |
 
-![Foto beruntun dengan yang terbaik ditandai, file kembar, dan isi WhatsApp](docs/images/id/files.png)
+![Mode geser untuk hapus atau simpan, foto beruntun dengan yang terbaik ditandai, dan isi WhatsApp](docs/images/id/files.png)
 
 ### Aplikasi, Percepat, dan Riwayat
 
