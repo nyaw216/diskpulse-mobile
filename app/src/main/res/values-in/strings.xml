@@ -105,6 +105,7 @@
     <string name="checking">Memeriksa…</string>
     <string name="can_clean">%s bisa dibersihkan</string>
     <string name="all_clean">Sudah bersih</string>
+    <string name="not_checked">Belum diperiksa</string>
     <string name="clean_what">Hanya cache (simpanan sementara) dan sisa aplikasi.</string>
     <string name="amount_plus_cache">%s + cache</string>
     <string name="cache_word">Cache</string>
@@ -228,7 +229,7 @@
     <string name="why_preinstalled">Bawaan HP, jadi tidak bisa di-uninstall.</string>
     <string name="why_unreadable">Android tidak mengizinkan isinya dilihat.</string>
     <string name="why_downloading">Sedang diunduh aplikasi lain.</string>
-    <string name="why_trash">Dikosongkan dari halaman Bersihkan.</string>
+    <string name="empty_trash">Kosongkan Sampah</string>
 
     <!-- File saya -->
     <string name="files_video">Semua video</string>
@@ -326,6 +327,7 @@
     <string name="no_apps">Belum ada aplikasi yang kamu pasang</string>
     <string name="no_rare_apps">Semua aplikasimu masih sering dibuka</string>
     <string name="app_info">Info aplikasi</string>
+    <string name="app_info_x">Info aplikasi %s</string>
     <string name="archive">Arsipkan</string>
     <string name="archive_note">Arsipkan melepas aplikasinya, tetapi datanya tetap ada.</string>
     <string name="size_app">Aplikasi</string>

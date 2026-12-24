@@ -35,7 +35,7 @@ fun SpeedPage() {
     val pulse = LocalPulse.current
     val context = LocalContext.current
     var now by remember { mutableStateOf(condition(context)) }
-    LifecycleResumeEffect(Unit) { now = condition(context); onPauseOrDispose { } }
+    LifecycleResumeEffect(Unit) { now = condition(context); pulse.measure(); onPauseOrDispose { } }
     val volume = pulse.volumes.firstOrNull { it.primary }
     val unused = pulse.apps.orEmpty().filter { it.rare() }
     val cause = slowCause(volume?.free ?: 0, volume?.total ?: 0, now.thermal, now.saver, now.uptimeDays, if (pulse.usageAllowed) unused.sumOf { it.size?.total ?: 0 } else 0)

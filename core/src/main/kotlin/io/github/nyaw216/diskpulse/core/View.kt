@@ -81,3 +81,6 @@ fun slowCause(free: Long, total: Long, thermal: Int, saver: Boolean, uptimeDays:
 /** Yang boleh dihapus dari pilihan: bila satu kelompok kembar terpilih semuanya, salinan utamanya ditinggal. */
 fun spare(twins: List<Group>, picked: Set<String>): Set<String> =
     picked - twins.filter { group -> group.all { it.file.path in picked } }.mapNotNull { group -> group.firstOrNull { it.keep }?.file?.path }.toSet()
+
+/** Data milik penyimpan media Android. Di Android lama, jumlahnya ikut memuat semua file pribadi, sehingga terhitung dua kali. */
+fun withoutShared(data: Long, shared: Long): Long = if (data > shared / 10 * 8) (data - shared).coerceAtLeast(0) else data

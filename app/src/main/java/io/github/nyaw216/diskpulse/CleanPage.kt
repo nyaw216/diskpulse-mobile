@@ -141,7 +141,7 @@ private fun Head(ready: Boolean, total: Long, label: String, volumes: List<Volum
             return@Column
         }
         Column {
-            Text(if (label.isEmpty()) t(R.string.all_clean) else t(R.string.can_clean, label), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineLarge)
+            Text(if (label.isEmpty()) t(if (pulse.filesAllowed && !pulse.failed) R.string.all_clean else R.string.not_checked) else t(R.string.can_clean, label), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineLarge)
             if (label.isNotEmpty()) Muted(t(R.string.clean_what), Modifier.padding(top = 2.dp))
         }
         val (all, free) = volumes.sumOf { it.total } to volumes.sumOf { it.free }

@@ -46,10 +46,12 @@ import io.github.nyaw216.diskpulse.core.Folder
 import io.github.nyaw216.diskpulse.core.Kind
 import io.github.nyaw216.diskpulse.core.Page
 import io.github.nyaw216.diskpulse.core.Refusal
+import io.github.nyaw216.diskpulse.core.Rule
 import io.github.nyaw216.diskpulse.core.downloading
 import io.github.nyaw216.diskpulse.core.find
 import io.github.nyaw216.diskpulse.core.relative
 import io.github.nyaw216.diskpulse.core.squarify
+import io.github.nyaw216.diskpulse.core.withoutShared
 
 /** Satu kotak dan satu baris di Isi HP. `opens`: tempat yang dibuka bila ditekan. `lock`: alasan tidak bisa dihapus, bila sudah pasti. */
 class Node(
@@ -69,6 +71,7 @@ private fun refusalText(refusal: Refusal): Int = when (refusal) {
 @StringRes
 private fun Pulse.lockOf(node: Node): Int? = when {
     node.lock != null -> node.lock
+    node.id == "trash" -> null
     node.app != null -> if (node.app.system) R.string.why_preinstalled else null
     node.file?.downloading == true -> R.string.why_downloading
     node.folder?.readable == false -> R.string.why_unreadable
@@ -89,7 +92,8 @@ private fun node(app: AppInfo) = Node("app:${app.pkg}", app.label, app.size?.tot
 
 /** Isi satu tempat, dari yang terbesar. Jumlahnya selalu sama dengan ukuran tempat itu. */
 private fun nodesAt(at: String, found: Found, apps: List<AppInfo>, usage: Boolean, words: Resources): List<Node> {
-    val sized = apps.filter { it.size != null }
+    val shared = found.volumes.firstOrNull { it.primary }?.root.let { root -> found.library.roots.filter { it.path == root }.sumOf { it.size } + found.trash.filter { root != null && it.path.startsWith("$root/") }.sumOf { it.size } }
+    val sized = apps.filter { it.size != null }.map { if (it.pkg.endsWith(".providers.media.module")) it.withData(withoutShared(it.size!!.data, shared)) else it }
     if (at == "apps" || at == "games") return sized.filter { it.game == (at == "games") }.map(::node).sortedByDescending { it.size }
     if (at.isNotEmpty()) {
         val root = found.library.roots.firstOrNull { at.startsWith(it.path + "/") } ?: return emptyList()
@@ -111,7 +115,7 @@ private fun nodesAt(at: String, found: Found, apps: List<AppInfo>, usage: Boolea
         nodes += root.files.map { node(it, Zone.MINE) }
     }
     val trash = found.trash.sumOf { it.size }
-    if (trash > 0) nodes += Node("trash", words.getString(R.string.clean_trash), trash, Zone.MINE, lock = R.string.why_trash, count = found.trash.size)
+    if (trash > 0) nodes += Node("trash", words.getString(R.string.clean_trash), trash, Zone.MINE, count = found.trash.size)
     val primary = found.volumes.any { it.primary }
     if (primary) for ((id, name, zone) in listOf(Triple("apps", R.string.zone_app, Zone.APP), Triple("games", R.string.zone_game, Zone.GAME))) {
         val mine = sized.filter { it.game == (zone == Zone.GAME) }.map(::node).sortedByDescending { it.size }
@@ -195,6 +199,7 @@ private fun NodeRow(node: Node, first: Boolean, last: Boolean, open: (Node) -> U
     val pulse = LocalPulse.current
     val context = LocalContext.current
     var explain by remember { mutableStateOf(false) }
+    var emptying by remember { mutableStateOf(false) }
     val lock = remember(node, pulse.found) { pulse.lockOf(node) }
     val sub = when {
         explain && lock != null -> t(lock)
@@ -206,6 +211,7 @@ private fun NodeRow(node: Node, first: Boolean, last: Boolean, open: (Node) -> U
         else -> null
     }
     val shape = RoundedCornerShape(topStart = if (first) 16.dp else 0.dp, topEnd = if (first) 16.dp else 0.dp, bottomStart = if (last) 16.dp else 0.dp, bottomEnd = if (last) 16.dp else 0.dp)
+    if (emptying) pulse.found?.clean?.filter { it.rule == Rule.TRASH }?.let { trash -> CleanSheet(trash, false, null, sz(trash.sumOf { it.size }), { emptying = false }) { emptying = false; pulse.clean(trash, false) } }
     Column(Modifier.clip(shape).background(ink.sheet)) {
         if (!first) Split(70.dp)
         Line(
@@ -224,6 +230,7 @@ private fun NodeRow(node: Node, first: Boolean, last: Boolean, open: (Node) -> U
                 when {
                     node.id == "apps" || node.id == "games" || lock == R.string.why_main -> Glyph(R.drawable.ic_chevron_right, size = 20.dp, modifier = Modifier.padding(14.dp))
                     lock != null -> IconTap(R.drawable.ic_lock, t(R.string.why_not, node.name), ink.muted) { explain = !explain }
+                    node.id == "trash" -> IconTap(R.drawable.ic_trash_2, t(R.string.empty_trash)) { emptying = true }
                     node.app != null -> IconTap(R.drawable.ic_trash_2, t(R.string.uninstall_x, node.name)) { context.uninstall(node.app.pkg) }
                     else -> IconTap(R.drawable.ic_trash_2, t(R.string.delete_x, node.name)) { pulse.nav.asking = Asking(listOfNotNull(node.file), node.folder, Page.DISK) }
                 }

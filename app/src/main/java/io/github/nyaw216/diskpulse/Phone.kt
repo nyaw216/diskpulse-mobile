@@ -34,6 +34,7 @@ class Volume(val id: String, val root: String, val name: String, val primary: Bo
 fun volumes(context: Context): List<Volume> {
     val stats = context.getSystemService(StorageStatsManager::class.java)
     val indexed = MediaStore.getExternalVolumeNames(context)
+    val words = context.inLanguage(Prefs(context).locale)
     return context.getSystemService(StorageManager::class.java).storageVolumes
         .filter { it.state == Environment.MEDIA_MOUNTED && it.directory != null }
         .mapNotNull {
@@ -42,7 +43,7 @@ fun volumes(context: Context): List<Volume> {
                 val space = StatFs(root)
                 // Kapasitas yang tertulis di dusnya, seperti di Setelan. Yang bukan memori internal dibaca apa adanya.
                 val total = if (it.isPrimary) stats.getTotalBytes(StorageManager.UUID_DEFAULT) else space.totalBytes
-                Volume(it.uuid ?: "internal", root, if (it.isPrimary) context.getString(R.string.internal) else it.getDescription(context), it.isPrimary, total, space.availableBytes, it.mediaStoreVolumeName in indexed)
+                Volume(it.uuid ?: "internal", root, if (it.isPrimary) words.getString(R.string.internal) else it.getDescription(context), it.isPrimary, total, space.availableBytes, it.mediaStoreVolumeName in indexed)
             } catch (_: Exception) {
                 null // Dicabut tepat saat dibaca.
             }
@@ -71,7 +72,9 @@ class AppInfo(
     val size: AppSize?,
     /** Null bila Android tidak punya catatannya. */
     val lastOpened: Long?,
-)
+) {
+    fun withData(data: Long) = AppInfo(pkg, label, system, game, launchable, installed, size?.let { AppSize(it.app, data, it.cache, it.sharedCache) }, lastOpened)
+}
 
 /** Nama paket ke nomor versinya. `kept`: termasuk yang diarsipkan atau dilepas tetapi datanya disimpan. */
 fun packages(context: Context, kept: Boolean = false): Map<String, Long> =

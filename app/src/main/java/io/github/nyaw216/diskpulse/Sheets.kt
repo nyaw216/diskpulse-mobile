@@ -307,7 +307,7 @@ fun VolumeTabs() {
             IconTap(R.drawable.ic_x, t(R.string.close)) { pulse.unplugged = null }
         }
     }
-    if (pulse.volumes.size < 2) return
+    if (pulse.volumes.size < 2 || !pulse.filesAllowed) return
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup().padding(horizontal = 16.dp, vertical = 2.dp), Arrangement.spacedBy(8.dp)) {
         for (volume in pulse.volumes) Chip(volume.name, null, pulse.chosen == volume.id, follow = true) { if (pulse.chosen != volume.id) pulse.choose(volume.id) }
         Chip(t(R.string.all), null, pulse.chosen == null) { if (pulse.chosen != null) pulse.choose(null) }

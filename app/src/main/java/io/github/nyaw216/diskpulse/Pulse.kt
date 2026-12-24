@@ -197,10 +197,14 @@ class Pulse(private val app: Application) {
 
     fun clearPicks() = picked.clear()
 
+    /** Ruang kosong berubah setiap ada yang dihapus, juga oleh aplikasi lain. */
+    fun measure() { volumes = volumes(app) }
+
     fun check() {
         checkJob?.cancel()
         twinsJob?.cancel()
         twinsProgress = null
+        measure()
         loadApps()
         if (!filesAllowed) return
         val look = volumes.filter { chosen == null || it.id == chosen }

@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -37,6 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
@@ -58,10 +60,12 @@ fun AppsPage() {
     var query by rememberSaveable { mutableStateOf("") }
     val usage = pulse.usageAllowed
     val mine = pulse.apps?.filter { !it.system && it.pkg != context.packageName }
+    // Yang bawaan HP tidak bisa di-uninstall, jadi baru muncul saat dicari.
+    val listed = if (query.isBlank()) mine else pulse.apps?.filter { it.launchable && it.pkg != context.packageName }
     Column(Modifier.fillMaxSize()) {
         TitleBar(t(R.string.tab_apps), help = Topic.APPS)
-        if (mine == null) return@Column LinearProgressIndicator(Modifier.fillMaxWidth().padding(16.dp), ink.green, ink.raised)
-        val shown = mine.filter { (!rare || it.rare()) && it.label.contains(query.trim(), ignoreCase = true) }.sortedWith(
+        if (mine == null || listed == null) return@Column LinearProgressIndicator(Modifier.fillMaxWidth().padding(16.dp), ink.green, ink.raised)
+        val shown = listed.filter { (!rare || it.rare()) && it.label.contains(query.trim(), ignoreCase = true) }.sortedWith(
             when (if (usage) sort else AppSort.NAME) {
                 AppSort.BIGGEST -> compareByDescending { it.size?.total ?: 0 }
                 AppSort.UNUSED -> compareBy({ it.lastOpened ?: 0 }, { it.label.lowercase() })
@@ -111,7 +115,8 @@ private fun AppRow(app: AppInfo) {
                     Muted(listOfNotNull(app.size?.let { sz(it.total) }, opened).joinToString(" · "))
                 }
             }
-            Secondary(t(R.string.uninstall)) { context.uninstall(app.pkg) }
+            val says = t(if (app.system) R.string.app_info_x else R.string.uninstall_x, app.label)
+            Secondary(t(if (app.system) R.string.app_info else R.string.uninstall), Modifier.semantics { contentDescription = says }) { if (app.system) context.openApp(app.pkg) else context.uninstall(app.pkg) }
         }
         AnimatedVisibility(open) {
             Column(Modifier.fillMaxWidth().padding(start = 56.dp, bottom = 10.dp)) {
@@ -121,8 +126,8 @@ private fun AppRow(app: AppInfo) {
                         Text(sz(bytes), style = MaterialTheme.typography.bodyMedium)
                     }
                 }
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Quiet(t(R.string.app_info)) { context.openApp(app.pkg) }
+                FlowRow(Modifier.offset((-12).dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (!app.system) Quiet(t(R.string.app_info)) { context.openApp(app.pkg) }
                     if (remember(app.pkg) { canArchive(context, app.pkg) }) Quiet(t(R.string.archive)) { archive(context, app.pkg) }
                 }
                 if (remember(app.pkg) { canArchive(context, app.pkg) }) Muted(t(R.string.archive_note))

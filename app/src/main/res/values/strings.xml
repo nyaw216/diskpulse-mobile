@@ -119,6 +119,7 @@
     <string name="checking">Checking…</string>
     <string name="can_clean">%s can be cleaned up</string>
     <string name="all_clean">All clean</string>
+    <string name="not_checked">Not checked yet</string>
     <string name="clean_what">Only cache (temporary files) and app leftovers.</string>
     <string name="amount_plus_cache">%s + cache</string>
     <string name="cache_word">Cache</string>
@@ -246,7 +247,7 @@
     <string name="why_preinstalled">Came with the phone, so it can’t be uninstalled.</string>
     <string name="why_unreadable">Android doesn’t allow a look inside.</string>
     <string name="why_downloading">Another app is still downloading it.</string>
-    <string name="why_trash">Empty it from the Clean up page.</string>
+    <string name="empty_trash">Empty the trash</string>
 
     <!-- File saya -->
     <string name="files_video">All videos</string>
@@ -348,6 +349,7 @@
     <string name="no_apps">You haven’t installed any apps yet</string>
     <string name="no_rare_apps">You still use all of your apps</string>
     <string name="app_info">App info</string>
+    <string name="app_info_x">App info for %s</string>
     <string name="archive">Archive</string>
     <string name="archive_note">Archiving removes the app but keeps its data.</string>
     <string name="size_app">App</string>

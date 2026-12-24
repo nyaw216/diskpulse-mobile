@@ -57,4 +57,11 @@ class ViewTest {
         assertEquals(setOf("$ROOT/b", "$ROOT/c", "$ROOT/z"), spare(listOf(twins), setOf("$ROOT/a", "$ROOT/b", "$ROOT/c", "$ROOT/z")))
         assertEquals(setOf("$ROOT/a", "$ROOT/b"), spare(listOf(twins), setOf("$ROOT/a", "$ROOT/b")))
     }
+
+    @Test fun `file pribadi tidak dihitung lagi sebagai data milik Media Storage`() {
+        assertEquals(47_000_000L, withoutShared(1_720_000_000, 1_673_000_000))  // Android 11 menghitung semua file bersama
+        assertEquals(0L, withoutShared(1_600_000_000, 1_673_000_000))           // file berlubang terhitung lebih kecil
+        assertEquals(10_880_000L, withoutShared(10_880_000, 1_673_000_000))     // Android 17 sudah memisahkannya
+        assertEquals(10_880_000L, withoutShared(10_880_000, 0))
+    }
 }
