@@ -29,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
@@ -198,7 +199,7 @@ private fun Row(id: String, name: String, size: String?, icon: Int, checked: Boo
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Check(checked, name, Modifier.padding(start = 6.dp), change = set)
             Row(Modifier.weight(1f).clickable(onClickLabel = t(R.string.details)) { open = !open }.semantics { stateDescription = state }.heightIn(min = 64.dp).padding(start = 6.dp, end = 12.dp, top = 10.dp, bottom = 10.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-                Tile(icon)
+                if (LocalDensity.current.fontScale < 1.6f) Tile(icon) // Di huruf terbesar, ruangnya dipakai untuk tulisan.
                 Words(name, sub, size)
                 Glyph(if (open) R.drawable.ic_chevron_up else R.drawable.ic_chevron_down, size = 20.dp)
             }

@@ -127,7 +127,7 @@ fun RowScope.Words(title: String, sub: String?, size: String?, subColor: Color =
     Column(Modifier.weight(1f)) {
         Text(title, maxLines = titleLines, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge)
         if (stacked && size != null) Text(size, style = MaterialTheme.typography.titleMedium)
-        if (sub != null) Muted(sub, color = subColor, maxLines = 3)
+        if (sub != null) Muted(sub, color = subColor, maxLines = if (stacked) Int.MAX_VALUE else 3)
     }
     if (!stacked && size != null) Text(size, maxLines = 1, style = MaterialTheme.typography.titleMedium)
 }

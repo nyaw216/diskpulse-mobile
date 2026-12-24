@@ -43,6 +43,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -173,7 +174,7 @@ private fun FilesHelp() {
     Picture {
         Marked(3) { Secondary(t(R.string.auto_pick) + "  " + sz(980_000_000), icon = R.drawable.ic_list_checks, tint = ink.red) {} }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Marked(1, Modifier.weight(1f), Alignment.TopEnd) { tile(ink.of(Zone.SYSTEM), false, Modifier.fillMaxWidth()) }
+            Marked(1, Modifier.weight(1f), Alignment.Center) { tile(ink.of(Zone.SYSTEM), false, Modifier.fillMaxWidth()) }
             Marked(2, Modifier.weight(1f)) { tile(ink.of(Zone.GAME), true, Modifier.fillMaxWidth()) }
         }
         Marked(4) { Primary(t(R.string.delete_dots), Modifier.fillMaxWidth(), red = true) {} }
@@ -238,7 +239,8 @@ fun Welcome() {
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing), horizontalAlignment = Alignment.CenterHorizontally) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), Arrangement.End) { Quiet(if (english) "Bahasa Indonesia" else "English", color = ink.muted) { setLanguage(activity, pulse.prefs, if (english) "in" else "en") } }
         Column(Modifier.weight(1f).widthIn(max = 560.dp).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp), Arrangement.spacedBy(20.dp)) {
-            Image(painterResource(R.drawable.ic_mark), null, Modifier.padding(top = 24.dp).size(72.dp))
+            // Di layar pendek, gambar izinnya lebih penting daripada logo.
+            if (!asking || LocalConfiguration.current.screenHeightDp >= 700) Image(painterResource(R.drawable.ic_mark), null, Modifier.padding(top = 24.dp).size(72.dp))
             Text(t(if (asking) R.string.welcome_ask_title else R.string.welcome_title), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineLarge)
             if (asking) {
                 Text(t(R.string.welcome_ask_text), color = ink.muted, style = MaterialTheme.typography.bodyLarge)

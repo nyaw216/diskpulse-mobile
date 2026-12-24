@@ -190,7 +190,7 @@ private fun Files(files: List<FileRec>, rows: Boolean = files.none { it.visual }
     var query by rememberSaveable { mutableStateOf("") }
     val shown by produceState(files, files, sort, query) { value = withContext(Dispatchers.Default) { arrange(files, media, sort, query) } }
     if (files.isEmpty()) return Blank(R.drawable.ic_circle_check, t(R.string.empty_list), tint = ink.greenText)
-    val scale = LocalDensity.current.fontScale.coerceIn(1f, 1.6f)
+    val scale = LocalDensity.current.fontScale.coerceIn(1f, 1.4f)
     val view = shown.filter { it.visual }
     LazyVerticalGrid(
         if (rows) GridCells.Adaptive(340.dp) else GridCells.Adaptive(104.dp * scale), Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
@@ -273,6 +273,7 @@ fun FileRow(file: FileRec, entry: Entry?, last: Boolean = false, open: () -> Uni
     val pulse = LocalPulse.current
     val on = file.path in pulse.picked
     val roots = pulse.volumes.map { it.root }
+    val stacked = LocalDensity.current.fontScale >= 1.3f
     Column {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Check(on, file.name + ", " + sz(file.size), color = ink.red, onColor = ink.onRed) { pulse.toggle(file, it) }
@@ -282,14 +283,15 @@ fun FileRow(file: FileRec, entry: Entry?, last: Boolean = false, open: () -> Uni
             ) {
                 Thumb(file, pulse.found?.library?.media?.get(file.path), Modifier.size(48.dp).clip(RoundedCornerShape(10.dp)), 24.dp)
                 Column(Modifier.weight(1f)) {
-                    Text(file.name, maxLines = 2, overflow = TextOverflow.MiddleEllipsis, style = MaterialTheme.typography.bodyLarge)
+                    Text(file.name, maxLines = if (stacked) 4 else 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge)
+                    if (stacked) Text(sz(file.size), style = MaterialTheme.typography.titleSmall)
                     if (entry?.reason != null) {
                         Muted(reasonText(entry.reason!!), color = if (entry.keep) ink.greenText else ink.muted)
                         if (entry.reason!!.copy) Muted(shortPath(file.folder.path, roots), maxLines = 2)
                     }
                     else Muted(listOf(shortPath(file.folder.path, roots).takeIf { it != file.folder.path }, ago(file.modified)).filterNotNull().joinToString(" · "), maxLines = 2)
                 }
-                Text(sz(file.size), maxLines = 1, style = MaterialTheme.typography.titleSmall)
+                if (!stacked) Text(sz(file.size), maxLines = 1, style = MaterialTheme.typography.titleSmall)
             }
         }
         if (!last) Split(48.dp)

@@ -54,4 +54,5 @@ class Prefs(context: Context) {
     }
 }
 
-fun Context.inLanguage(locale: Locale): Context = createConfigurationContext(Configuration(resources.configuration).apply { setLocale(locale) })
+/** Hanya bahasanya yang ditimpa. Konfigurasi yang disalin utuh akan membekukan ukuran layar, sehingga HP yang diputar atau dilipat tidak terbaca. */
+fun Context.inLanguage(locale: Locale): Context = createConfigurationContext(Configuration().apply { setLocale(locale) })

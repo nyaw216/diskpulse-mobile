@@ -113,7 +113,9 @@ private fun Root() {
         // Halaman di bawahnya tetap ada, supaya posisi gulirnya tidak hilang.
         Row(Modifier.fillMaxSize()) {
             if (isWide() && !bare) SideMenu()
-            Column(Modifier.weight(1f).fillMaxHeight()) {
+            // Di posisi mendatar, tombol navigasi dan lubang kamera bisa ada di sisi kanan.
+            val edges = if (isWide()) WindowInsetsSides.End + WindowInsetsSides.Bottom else WindowInsetsSides.End
+            Column(Modifier.weight(1f).fillMaxHeight().then(if (bare) Modifier else Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(edges)))) {
                 Box(Modifier.weight(1f).fillMaxWidth().then(if (isWide() || bare) Modifier else Modifier.consumeWindowInsets(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)))) {
                     pages.SaveableStateProvider(if (top == null) nav.tab else "$top") {
                         when (top) {
