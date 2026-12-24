@@ -1,0 +1,129 @@
+package io.github.nyaw216.diskpulse
+
+import android.text.format.DateUtils
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import io.github.nyaw216.diskpulse.core.Item
+import io.github.nyaw216.diskpulse.core.Job
+import io.github.nyaw216.diskpulse.core.Mode
+import io.github.nyaw216.diskpulse.core.Outcome
+import io.github.nyaw216.diskpulse.core.Page
+import io.github.nyaw216.diskpulse.core.Restored
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+@Composable
+private fun day(time: Long): String = when {
+    DateUtils.isToday(time) -> t(R.string.today_title)
+    DateUtils.isToday(time + DAY) -> t(R.string.yesterday_title)
+    else -> DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(LocalLanguage.current).format(Instant.ofEpochMilli(time).atZone(ZoneId.systemDefault()).toLocalDate())
+}
+
+@Composable
+private fun clock(time: Long): String = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(LocalLanguage.current).format(Instant.ofEpochMilli(time).atZone(ZoneId.systemDefault()))
+
+private val Job.done: List<Item> get() = items.filter { it.outcome == Outcome.DONE }
+private val Job.amount: Long get() = if (page == Page.APP_CACHE) ((freeAfter ?: freeBefore) - freeBefore).coerceAtLeast(0) else removed
+
+@Composable
+private fun name(job: Job): String = when (job.page) {
+    Page.APP_CACHE -> t(R.string.app_cache)
+    Page.CLEAN -> t(R.string.tab_clean)
+    else -> things((job.done.ifEmpty { job.items }).filter { !it.folder }.map { it.name })
+}
+
+@Composable
+private fun state(job: Job): String = when {
+    job.page != Page.APP_CACHE && job.done.isEmpty() -> t(R.string.nothing_removed)
+    job.mode == Mode.PERMANENT -> t(R.string.was_deleted)
+    job.done.all { it.restored } -> t(R.string.was_restored)
+    job.done.any { it.restored } -> t(R.string.partly_restored)
+    else -> t(R.string.was_trashed)
+}
+
+@Composable
+fun PastPage() {
+    val pulse = LocalPulse.current
+    val jobs = remember(pulse.historyVersion) { pulse.history.jobs }
+    Column(Modifier.fillMaxSize()) {
+        TitleBar(t(R.string.history), back = true)
+        if (jobs.isEmpty()) return@Column Blank(R.drawable.ic_history, t(R.string.empty_history), t(R.string.empty_history_text))
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
+            for ((_, same) in jobs.groupBy { LocalDate.ofInstant(Instant.ofEpochMilli(it.time), ZoneId.systemDefault()) }) {
+                item { Heading(day(same[0].time), Modifier.padding(start = 4.dp, top = 8.dp)) }
+                item {
+                    Sheet {
+                        same.forEachIndexed { n, job ->
+                            if (n > 0) Split(70.dp)
+                            val open: (() -> Unit)? = if (job.items.isEmpty()) null else ({ pulse.nav.open(Over.PastJob(job.id)) })
+                            Line(
+                                name(job), sub = state(job) + " · " + clock(job.time), size = if (job.amount > 0) sz(job.amount) else null, onClick = open, onClickLabel = t(R.string.details),
+                                leading = { Tile(if (job.page == Page.CLEAN || job.page == Page.APP_CACHE) R.drawable.ic_sparkles else R.drawable.ic_trash_2) },
+                                trailing = if (open != null) ({ Glyph(R.drawable.ic_chevron_right, size = 20.dp, modifier = Modifier.padding(end = 12.dp)) }) else null,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun PastJobPage(id: Long) {
+    val pulse = LocalPulse.current
+    val job = remember(pulse.historyVersion) { pulse.history.jobs.firstOrNull { it.id == id } } ?: return
+    // Sampah bisa dikosongkan dari Galeri atau oleh Android, jadi keadaannya dibaca dari disk.
+    val there by produceState(emptySet<Int>(), pulse.historyVersion) { value = withContext(Dispatchers.IO) { job.items.filter { !it.restored && it.trashed?.let(PhoneDisk::stat) != null }.mapTo(HashSet()) { it.n } } }
+    var problem by remember { mutableStateOf<Restored?>(null) }
+    val answer = { _: Int, why: Restored? -> problem = why }
+    val roots = pulse.volumes.map { it.root }
+    Column(Modifier.fillMaxSize()) {
+        TitleBar(name(job), back = true)
+        LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
+            item {
+                Column(Modifier.padding(bottom = 12.dp), Arrangement.spacedBy(6.dp)) {
+                    if (job.removed > 0) Text(sz(job.removed), style = MaterialTheme.typography.headlineMedium)
+                    Muted(state(job) + " · " + day(job.time) + ", " + clock(job.time))
+                    restoreProblem(problem)?.let { Muted(it, color = ink.warn) }
+                }
+            }
+            items(job.items.filter { !it.folder }.sortedByDescending { it.size }.take(1000), { it.n }) { item ->
+                Line(
+                    item.name, inset = 0.dp, leading = { Glyph(iconOf(io.github.nyaw216.diskpulse.core.kindOf(item.name)), size = 26.dp) }, size = sz(item.size),
+                    sub = when {
+                        item.restored -> t(R.string.was_restored)
+                        item.outcome != null && item.outcome != Outcome.DONE -> outcomeText(item.outcome!!)
+                        else -> shortPath(item.path.substringBeforeLast('/'), roots)
+                    },
+                    subColor = if (item.restored) ink.greenText else ink.muted,
+                    trailing = if (item.n in there) ({ IconTap(R.drawable.ic_undo_2, t(R.string.restore_x, item.name)) { pulse.restore(job, listOf(item), answer) } }) else null,
+                )
+                Split(40.dp)
+            }
+        }
+        if (there.size > 1) BottomBar { Secondary(t(R.string.restore_all), Modifier.fillMaxWidth(), R.drawable.ic_undo_2) { pulse.restore(job, job.items.filter { it.n in there }, answer) } }
+    }
+}

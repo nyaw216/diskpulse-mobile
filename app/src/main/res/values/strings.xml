@@ -1,0 +1,453 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>    <string name="app_name" translatable="false">DiskPulse</string>
+
+    <!-- Menu -->
+    <string name="tab_clean">Clean up</string>
+    <string name="tab_disk">Storage</string>
+    <string name="tab_files">My files</string>
+    <string name="tab_apps">Apps</string>
+    <string name="tab_speed">Speed up</string>
+    <string name="history">History</string>
+    <string name="settings">Settings</string>
+    <string name="guide">Guide</string>
+    <string name="more">More options</string>
+    <string name="back">Back</string>
+    <string name="close">Close</string>
+    <string name="cancel">Cancel</string>
+    <string name="ok">OK</string>
+    <string name="all">All</string>
+    <string name="open">Open</string>
+    <string name="details">Show details</string>
+    <string name="expanded">Expanded</string>
+    <string name="collapsed">Collapsed</string>
+    <string name="allow">Allow</string>
+    <string name="try_again">Try again</string>
+    <string name="check_again">Check again</string>
+    <string name="none">None</string>
+    <string name="on">On</string>
+    <string name="off">Off</string>
+    <string name="two">%1$s and %2$s</string>
+    <string name="n_of_m">%1$s of %2$s</string>
+
+    <!-- Waktu -->
+    <string name="today">today</string>
+    <string name="yesterday">yesterday</string>
+    <string name="today_title">Today</string>
+    <string name="yesterday_title">Yesterday</string>
+    <plurals name="days_ago">
+        <item quantity="one">%s day ago</item>
+        <item quantity="other">%s days ago</item>
+    </plurals>
+    <plurals name="months_ago">
+        <item quantity="one">%s month ago</item>
+        <item quantity="other">%s months ago</item>
+    </plurals>
+    <plurals name="years_ago">
+        <item quantity="one">%s year ago</item>
+        <item quantity="other">%s years ago</item>
+    </plurals>
+    <string name="opened">opened %s</string>
+    <string name="installed_when">installed %s</string>
+    <string name="never_opened">no record of being opened</string>
+
+    <!-- Jumlah -->
+    <plurals name="files">
+        <item quantity="one">%s file</item>
+        <item quantity="other">%s files</item>
+    </plurals>
+    <plurals name="videos">
+        <item quantity="one">%s video</item>
+        <item quantity="other">%s videos</item>
+    </plurals>
+    <plurals name="photos">
+        <item quantity="one">%s photo</item>
+        <item quantity="other">%s photos</item>
+    </plurals>
+    <plurals name="audios">
+        <item quantity="one">%s audio file</item>
+        <item quantity="other">%s audio files</item>
+    </plurals>
+    <plurals name="documents">
+        <item quantity="one">%s document</item>
+        <item quantity="other">%s documents</item>
+    </plurals>
+    <plurals name="archives">
+        <item quantity="one">%s archive</item>
+        <item quantity="other">%s archives</item>
+    </plurals>
+    <plurals name="apks">
+        <item quantity="one">%s APK file</item>
+        <item quantity="other">%s APK files</item>
+    </plurals>
+    <plurals name="apps">
+        <item quantity="one">%s app</item>
+        <item quantity="other">%s apps</item>
+    </plurals>
+    <plurals name="show_more">
+        <item quantity="one">Show %s more</item>
+        <item quantity="other">Show %s more</item>
+    </plurals>
+    <plurals name="more_items">
+        <item quantity="one">and %s more</item>
+        <item quantity="other">and %s more</item>
+    </plurals>
+
+    <!-- Izin -->
+    <string name="need_files_title">Allow file access</string>
+    <string name="need_files_text">Without it, DiskPulse can’t see what is filling up your phone.</string>
+    <string name="need_usage_title">See the size of each app</string>
+    <string name="need_usage_text">With usage access, you can see each app’s size, its cache, and when you last opened it.</string>
+    <string name="show_how">Show me how</string>
+    <string name="allowed">Allowed</string>
+    <string name="not_allowed">Not allowed yet</string>
+    <string name="files_access">All files access</string>
+    <string name="usage_access">Usage access</string>
+
+    <!-- Layar pertama -->
+    <string name="welcome_title">See what fills up your phone, then delete what you don’t need</string>
+    <string name="welcome_1">Nothing is deleted without asking you.</string>
+    <string name="welcome_2">Files moved to the trash can be restored for 30 days.</string>
+    <string name="welcome_3">No internet access, so nothing ever leaves your phone.</string>
+    <string name="start">Start checking</string>
+    <string name="welcome_ask_title">Turn on one permission</string>
+    <string name="welcome_ask_text">On the next screen, turn on the switch shown below. Then come back to DiskPulse.</string>
+    <string name="android_all_files">Allow access to manage all files</string>
+    <string name="open_permission">Open permission</string>
+    <string name="later">Not now</string>
+
+    <!-- Bersihkan -->
+    <string name="checking">Checking…</string>
+    <string name="can_clean">%s can be cleaned up</string>
+    <string name="all_clean">All clean</string>
+    <string name="clean_what">Only cache (temporary files) and app leftovers.</string>
+    <string name="amount_plus_cache">%s + cache</string>
+    <string name="cache_word">Cache</string>
+    <string name="used">Used</string>
+    <string name="cleanable">Can be cleaned up</string>
+    <string name="free">Free</string>
+    <string name="safe_to_clean">Safe to clean up</string>
+    <string name="your_choice">Your call</string>
+    <string name="select_all">Select all</string>
+    <string name="clean">Clean up</string>
+    <string name="clean_amount">Clean up %s</string>
+    <string name="clean_ask">Clean up the selected items?</string>
+    <string name="clean_ask_amount">Clean up %s?</string>
+    <string name="clean_forever">Deleted permanently.</string>
+    <string name="contents">What it is</string>
+    <string name="effect">What happens</string>
+    <string name="app_cache">App cache</string>
+    <string name="app_cache_unknown">You’ll see the size after cleaning up</string>
+    <string name="app_cache_asks">Android will ask you to confirm</string>
+    <string name="app_cache_what">Temporary files from all your apps, such as images they have already loaded.</string>
+    <string name="app_cache_effect">Apps create it again when they need it. Logins and content stay as they are.</string>
+    <string name="see_size">See the size</string>
+    <string name="clean_apk">APKs already installed</string>
+    <string name="clean_apk_what">Installers of apps already on this phone, in the same or an older version.</string>
+    <string name="clean_apk_effect">The apps stay. To reinstall one, you would need to download its APK again.</string>
+    <string name="clean_failed">Failed downloads</string>
+    <string name="clean_failed_what">Partial files from downloads that stopped more than two days ago.</string>
+    <string name="clean_failed_effect">If you still need them, those downloads start over.</string>
+    <string name="clean_status">Viewed %s statuses</string>
+    <string name="clean_status_what">Photos and videos from other people’s statuses, kept on this phone for a while.</string>
+    <string name="clean_status_effect">Statuses that are still active download again when you open them.</string>
+    <string name="clean_empty">Empty folders</string>
+    <string name="clean_empty_what">Folders with nothing in them at all.</string>
+    <string name="clean_empty_effect">This frees no space, it only tidies up.</string>
+    <string name="clean_backup">Old %s chat backups</string>
+    <string name="clean_backup_short">Fills up again within days</string>
+    <string name="clean_backup_what">Older daily backups. The latest one is never included.</string>
+    <string name="clean_backup_effect">You can only restore chats from the latest backup.</string>
+    <string name="clean_trash">Trash</string>
+    <string name="clean_trash_short">Can’t be restored afterwards</string>
+    <string name="clean_trash_what">Files you already deleted from DiskPulse, your gallery and other apps.</string>
+    <string name="clean_trash_effect">Gone for good now, instead of after 30 days.</string>
+    <string name="clean_leftover">Left behind by %s</string>
+    <string name="clean_leftover_short">May hold your photos or downloads</string>
+    <string name="clean_leftover_what">A folder from an app that is no longer installed.</string>
+    <string name="clean_leftover_effect">Any photos or downloads that app kept here are deleted too.</string>
+    <string name="one_by_one">Cache app by app</string>
+    <plurals name="inner_cache">
+        <item quantity="one">%s app</item>
+        <item quantity="other">%s apps</item>
+    </plurals>
+    <string name="inner_cache_sub">Cleared from each app’s own page</string>
+    <string name="cache_progress">%1$s of %2$s, %3$s freed</string>
+    <string name="cache_cleared">%s freed</string>
+    <string name="look_in_files">More space in My files</string>
+    <string name="check_failed">The check stopped</string>
+    <string name="check_failed_text">The storage couldn’t be read all the way through.</string>
+
+    <!-- Hasil -->
+    <string name="deleting">Deleting…</string>
+    <string name="moving">Moving to the trash…</string>
+    <string name="stopping">Stopping…</string>
+    <string name="stop">Stop</string>
+    <string name="gained">%s freed up</string>
+    <string name="removed_amount">%s deleted</string>
+    <string name="trashed_amount">%s moved to the trash</string>
+    <string name="done_clean">All cleaned up</string>
+    <string name="nothing_removed">Nothing was deleted</string>
+    <string name="free_before">Free before</string>
+    <string name="free_after">Free now</string>
+    <string name="trashed_note">The space is freed when the trash is emptied, within 30 days.</string>
+    <string name="cache_declined">The app cache was not cleared.</string>
+    <string name="undo">Undo</string>
+    <plurals name="restored">
+        <item quantity="one">%s file is back in place</item>
+        <item quantity="other">%s files are back in place</item>
+    </plurals>
+    <plurals name="left_behind">
+        <item quantity="one">%s file was not deleted</item>
+        <item quantity="other">%s files were not deleted</item>
+    </plurals>
+    <string name="out_done">Done.</string>
+    <string name="out_missing">It was already gone.</string>
+    <string name="out_changed">It changed since the check, so it was left alone.</string>
+    <string name="out_refused">It is in a protected place.</string>
+    <string name="out_last_copy">This is the last copy left.</string>
+    <string name="out_failed">Android refused. Another app may be using it. Try again later.</string>
+    <string name="out_stopped">Not deleted because you stopped.</string>
+    <string name="out_no_history">The phone is too full to write to History, so nothing was moved to the trash. You can still delete permanently.</string>
+
+    <!-- Hapus -->
+    <string name="delete_ask">Delete %s?</string>
+    <string name="delete_dots">Delete…</string>
+    <string name="delete_x">Delete %s</string>
+    <string name="delete_forever_amount">Delete %s permanently</string>
+    <string name="move_to_trash_amount">Move %s to the trash</string>
+    <string name="to_trash">Move to the trash</string>
+    <string name="to_trash_sub">You can restore it for 30 days. The space is freed after that.</string>
+    <string name="forever">Delete permanently</string>
+    <string name="forever_sub">Frees the space right away. This can’t be undone.</string>
+    <string name="no_trash_here">This storage has no trash, so files can only be deleted permanently.</string>
+    <string name="cloud_note">If your photos and videos are backed up to the cloud, the copies there may be deleted too.</string>
+    <plurals name="spared">
+        <item quantity="one">%s main copy is kept.</item>
+        <item quantity="other">%s main copies are kept.</item>
+    </plurals>
+
+    <!-- Isi HP -->
+    <string name="used_of">%1$s of %2$s used</string>
+    <string name="zone_system">System</string>
+    <string name="zone_app">Apps</string>
+    <string name="zone_game">Games</string>
+    <string name="zone_mine">Your files</string>
+    <string name="zone_app_data">App data</string>
+    <string name="apps_and_system">Apps and system</string>
+    <string name="files_of">%s files</string>
+    <string name="small_rest">Smaller items</string>
+    <string name="folder_empty">This folder is empty</string>
+    <string name="why_not">Why %s can’t be deleted</string>
+    <string name="why_locked">In a folder you locked. Unlock it in Settings.</string>
+    <string name="why_main">A standard Android folder. Open it to choose what’s inside.</string>
+    <string name="why_backup">The latest chat backup. Without it, your chats can’t be restored.</string>
+    <string name="why_system">Belongs to Android and other apps. Deleting it could break your phone.</string>
+    <string name="why_preinstalled">Came with the phone, so it can’t be uninstalled.</string>
+    <string name="why_unreadable">Android doesn’t allow a look inside.</string>
+    <string name="why_downloading">Another app is still downloading it.</string>
+    <string name="why_trash">Empty it from the Clean up page.</string>
+
+    <!-- File saya -->
+    <string name="files_video">All videos</string>
+    <string name="files_photo">All photos</string>
+    <string name="files_big">Large files</string>
+    <string name="files_whatsapp">WhatsApp</string>
+    <string name="files_moments">Repeats</string>
+    <string name="files_downloads">Old downloads</string>
+    <string name="files_twins">Duplicates</string>
+    <string name="sort">Sort</string>
+    <string name="sort_biggest">Largest</string>
+    <string name="sort_newest">Newest</string>
+    <string name="sort_oldest">Oldest</string>
+    <string name="sort_longest">Longest</string>
+    <string name="sort_name">Name</string>
+    <string name="sort_unused">Least recently opened</string>
+    <string name="search">Search</string>
+    <string name="search_hint">File or folder name</string>
+    <string name="search_apps">Search apps</string>
+    <string name="close_search">Close search</string>
+    <string name="nothing_found">Nothing matches “%s”</string>
+    <string name="clear">Clear</string>
+    <string name="select">Select</string>
+    <string name="select_x">Select %s</string>
+    <string name="preview">Preview</string>
+    <string name="auto_pick">Auto select</string>
+    <string name="pick_rest">Select the rest</string>
+    <string name="unpick">Clear selection</string>
+    <string name="same_moment">From the same moment</string>
+    <string name="short_clips">Very short clips</string>
+    <string name="compare">Compare</string>
+    <string name="show_another">Switch</string>
+    <string name="comparing">Comparing file contents…</string>
+    <plurals name="twins_group">
+        <item quantity="one">%s identical file</item>
+        <item quantity="other">%s identical files</item>
+    </plurals>
+    <string name="twins_note">One copy always stays, even if you select them all.</string>
+    <string name="empty_list">No files here</string>
+    <string name="empty_moments">No repeated photos or recordings</string>
+    <string name="empty_downloads">No old downloads</string>
+    <string name="empty_twins">No duplicates</string>
+    <string name="empty_whatsapp">No WhatsApp files here</string>
+    <string name="kept_longest">Kept: the longest</string>
+    <string name="kept_largest">Kept: the largest</string>
+    <string name="kept_last">Kept: the last one</string>
+    <string name="kept_sharpest">Kept: the sharpest</string>
+    <string name="kept_main">Kept: the main copy</string>
+    <string name="kept_newest">Kept: the newest version</string>
+    <string name="same_time">At the same time</string>
+    <plurals name="seconds_before">
+        <item quantity="one">%s second earlier</item>
+        <item quantity="other">%s seconds earlier</item>
+    </plurals>
+    <plurals name="seconds_after">
+        <item quantity="one">%s second later</item>
+        <item quantity="other">%s seconds later</item>
+    </plurals>
+    <plurals name="only_seconds">
+        <item quantity="one">Only %s second</item>
+        <item quantity="other">Only %s seconds</item>
+    </plurals>
+    <string name="under_second">Less than a second</string>
+    <string name="exact_copy">An exact copy</string>
+    <string name="exact_copy_in_use">Identical, but may be in use</string>
+    <string name="exact_copy_elsewhere">Identical, but may be a backup</string>
+    <string name="apk_installed">%s is already installed</string>
+    <string name="apk_newer">There is a newer version: %s</string>
+    <string name="zip_extracted">Already extracted to the folder %s</string>
+    <string name="failed_download">A failed download</string>
+    <string name="old_download">Over 6 months old</string>
+    <string name="wa_sent_copies">Copies of what you sent</string>
+    <string name="wa_received">What you received</string>
+    <string name="wa_sent_video">Sent videos</string>
+    <string name="wa_sent_photo">Sent photos</string>
+    <string name="wa_sent_document">Sent documents</string>
+    <string name="wa_video">Videos</string>
+    <string name="wa_photo">Photos</string>
+    <string name="wa_document">Documents</string>
+    <string name="wa_voice">Voice and video messages</string>
+    <string name="wa_audio">Audio</string>
+    <string name="wa_sticker">Stickers</string>
+    <string name="wa_note">Once deleted, these can’t be opened from the chat.</string>
+
+    <!-- Pratinjau -->
+    <string name="mark">Mark for deletion</string>
+    <string name="marked">Marked</string>
+    <string name="play">Play</string>
+    <string name="pause">Pause</string>
+    <string name="mute">Mute</string>
+    <string name="unmute">Unmute</string>
+    <string name="position">Video position</string>
+    <string name="no_preview">Can’t be displayed</string>
+
+    <!-- Aplikasi -->
+    <string name="uninstall">Uninstall</string>
+    <string name="uninstall_x">Uninstall %s</string>
+    <string name="rarely_opened">Rarely opened</string>
+    <string name="no_apps">You haven’t installed any apps yet</string>
+    <string name="no_rare_apps">You still use all of your apps</string>
+    <string name="app_info">App info</string>
+    <string name="archive">Archive</string>
+    <string name="archive_note">Archiving removes the app but keeps its data.</string>
+    <string name="size_app">App</string>
+    <string name="size_data">Data</string>
+    <string name="size_cache">Cache</string>
+
+    <!-- Percepat -->
+    <string name="slow_full">Storage is almost full</string>
+    <string name="slow_full_text">Phones slow down when less than 10% of the storage is free.</string>
+    <string name="slow_hot">Your phone is too hot</string>
+    <string name="slow_hot_text">Android slows it down until it cools off. Unplug the charger, take off the case, and give it a break.</string>
+    <string name="slow_saver">Battery saver is on</string>
+    <string name="slow_saver_text">It lowers the speed on purpose to make the battery last longer.</string>
+    <string name="slow_uptime">It hasn’t been restarted in a while</string>
+    <string name="slow_uptime_text">Hold the power button, then choose Restart. Every app starts fresh.</string>
+    <string name="slow_unused">Many apps you rarely open</string>
+    <string name="slow_unused_text">Uninstall the ones you don’t use to free up space.</string>
+    <string name="slow_fine">Your phone is doing fine</string>
+    <string name="slow_fine_text">Nothing is slowing it down right now.</string>
+    <string name="open_settings">Open its settings</string>
+    <string name="see_apps">See the apps</string>
+    <string name="checked_things">What was checked</string>
+    <string name="sign_storage">Free space</string>
+    <string name="sign_free">%s</string>
+    <string name="sign_heat">Temperature</string>
+    <string name="sign_hot">Too hot</string>
+    <string name="sign_warm">A little warm</string>
+    <string name="sign_normal">Normal</string>
+    <string name="sign_saver">Battery saver</string>
+    <string name="sign_restart">Last restarted</string>
+
+    <!-- Riwayat -->
+    <string name="empty_history">No history yet</string>
+    <string name="empty_history_text">What you delete is listed here, and you can restore anything that went to the trash.</string>
+    <string name="was_deleted">Deleted permanently</string>
+    <string name="was_trashed">Moved to the trash</string>
+    <string name="was_restored">Restored</string>
+    <string name="partly_restored">Partly restored</string>
+    <string name="restore_all">Restore all</string>
+    <string name="restore_x">Restore %s</string>
+    <string name="restore_occupied">Another file with the same name is already there. Rename it first, then try again.</string>
+    <string name="restore_gone">It’s no longer in the trash. It may have been emptied from your gallery, or 30 days have passed.</string>
+    <string name="restore_failed">Android refused to restore it. Try again, or restore it from the trash in your gallery.</string>
+
+    <!-- Setelan -->
+    <string name="language">Language</string>
+    <string name="theme">Theme</string>
+    <string name="theme_system">Same as phone</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="when_deleting">Default when deleting files</string>
+    <string name="locked_folders">Locked folders</string>
+    <string name="locked_folders_sub">Never offered and can’t be deleted from here</string>
+    <string name="empty_locks">No locked folders yet</string>
+    <string name="add_folder">Add a folder</string>
+    <string name="choose_folder">Choose a folder</string>
+    <string name="no_subfolders">There are no folders inside.</string>
+    <string name="lock_this">Lock this folder</string>
+    <string name="unlock_x">Unlock %s</string>
+    <string name="reminder">Remind me when almost full</string>
+    <string name="reminder_sub">One notification when less than 10% is free</string>
+    <string name="reminder_channel">Storage reminder</string>
+    <string name="reminder_title">Storage is almost full</string>
+    <string name="reminder_text">Only %s left. See what can be cleaned up.</string>
+    <string name="permissions">Permissions</string>
+    <string name="about">About</string>
+    <string name="check_update">Check for updates</string>
+    <string name="version">Version %s</string>
+    <string name="no_internet">No internet permission</string>
+    <string name="no_internet_sub">No data can be sent anywhere</string>
+    <string name="licenses">Licenses</string>
+    <string name="unplugged">%s was removed. Your selection there was cleared.</string>
+
+    <!-- Panduan -->
+    <string name="example_app">Sample app</string>
+    <string name="android_storage">Storage</string>
+    <string name="android_clear_cache">Clear cache</string>
+    <string name="android_clear_data">Don’t press Clear data</string>
+    <string name="android_allow_restricted">Allow restricted settings</string>
+    <string name="help_clean_1">Safe items are already ticked. Untick anything you’re unsure about.</string>
+    <string name="help_clean_2">Tap a name to see what it is and what happens.</string>
+    <string name="help_clean_3">Tap Clean up. You’ll see the list once more before anything is deleted.</string>
+    <string name="help_cache_1">Tap an app. Its app info page opens.</string>
+    <string name="help_cache_2">Tap Storage, or Storage usage.</string>
+    <string name="help_cache_3">Tap Clear cache, then come back here. Clear data is different: it erases your login and everything in the app.</string>
+    <string name="help_disk_1">The bigger the box, the more space it takes. Tap it to look inside.</string>
+    <string name="help_disk_2">Delete right from here. You’re always asked first.</string>
+    <string name="help_disk_3">Locked items can’t be deleted. Tap the lock to find out why.</string>
+    <string name="help_files_1">Tap a picture to view or play it.</string>
+    <string name="help_files_2">Tap the checkbox to select it.</string>
+    <string name="help_files_3">Auto select ticks what you don’t need and leaves the best one.</string>
+    <string name="help_files_4">Tap Delete, then choose the trash or permanent.</string>
+    <string name="help_apps_1">Tap a name to see the size of the app, its data and its cache.</string>
+    <string name="help_apps_2">Uninstall removes the app and its data.</string>
+    <string name="help_usage_1">Open usage access and turn on DiskPulse. If the switch is greyed out, tap it once.</string>
+    <string name="help_usage_2">If it was greyed out: open app info, tap ⋮ at the top right, then Allow restricted settings.</string>
+    <string name="help_usage_3">Go back to usage access and turn it on.</string>
+    <string name="help_usage_plain">Open usage access, choose DiskPulse, then turn it on.</string>
+    <string name="open_usage">Open usage access</string>
+    <string name="open_app_info">Open app info</string>
+    <string name="help_history_1">Tap ⋮ at the top right, then History.</string>
+    <string name="help_history_2">Open an entry, then tap the arrow next to the file you want back.</string>
+    <string name="help_history_note">Files you deleted permanently can’t be restored.</string>
+</resources>

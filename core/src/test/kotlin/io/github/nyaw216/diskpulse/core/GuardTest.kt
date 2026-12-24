@@ -5,6 +5,12 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class GuardTest {
+    @Test fun `kunci folder berlaku juga untuk isinya yang ada di folder Sampah Android 17`() {
+        val guard = Guard(listOf(ROOT), locked = listOf("$ROOT/DCIM/Pribadi"))
+        assertEquals(Refusal.LOCKED, guard.refuses("$ROOT/.trash-storage/DCIM/Pribadi/.trashed-1800000000-a.jpg", false))
+        assertEquals(null, guard.refuses("$ROOT/.trash-storage/DCIM/Lain/.trashed-1800000000-a.jpg", false))
+    }
+
     private val sd = "/storage/1234-ABCD"
     private val guard = Guard(listOf(ROOT, sd), locked = setOf("$ROOT/Documents/Skripsi"), latestBackups = setOf("$ROOT/Android/media/com.whatsapp/WhatsApp/Databases/msgstore-2026-12-24.1.db.crypt15"))
 

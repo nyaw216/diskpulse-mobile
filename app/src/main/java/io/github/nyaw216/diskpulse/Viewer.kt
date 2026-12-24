@@ -1,0 +1,246 @@
+package io.github.nyaw216.diskpulse
+
+import android.graphics.SurfaceTexture
+import android.media.MediaPlayer
+import android.view.Surface
+import android.view.TextureView
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChanged
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import io.github.nyaw216.diskpulse.core.FileRec
+import io.github.nyaw216.diskpulse.core.Group
+import io.github.nyaw216.diskpulse.core.Kind
+import io.github.nyaw216.diskpulse.core.Page
+import io.github.nyaw216.diskpulse.core.duration
+import java.io.IOException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+
+private val Night = Color(0xFF07090B)
+
+/** Satu foto atau video per layar. Geser untuk yang berikutnya, tandai yang mau dihapus, lalu konfirmasi sekali di akhir. */
+@Composable
+fun Viewer(view: Over.View) {
+    val pulse = LocalPulse.current
+    if (view.files.isEmpty()) return LaunchedEffect(Unit) { pulse.back() }
+    val pager = rememberPagerState(view.start.coerceIn(view.files.indices)) { view.files.size }
+    val file = view.files[pager.currentPage]
+    val picking = pulse.nav.tab == Tab.FILES
+    val on = file.path in pulse.picked
+    Column(Modifier.fillMaxSize().background(Night).windowInsetsPadding(WindowInsets.safeDrawing)) {
+        Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconTap(R.drawable.ic_arrow_left, t(R.string.back), Color.White) { pulse.back() }
+            Column(Modifier.weight(1f).padding(start = 4.dp)) {
+                Text(file.name, color = Color.White, maxLines = 1, overflow = TextOverflow.MiddleEllipsis, style = MaterialTheme.typography.titleSmall)
+                Muted(sz(file.size) + " · " + ago(pulse.found?.library?.media?.get(file.path)?.taken ?: file.modified), color = Color(0xFFB9C2CB), maxLines = 1)
+            }
+            if (picking) IconTap(R.drawable.ic_trash_2, t(R.string.delete_x, file.name), Color.White) { pulse.nav.asking = Asking(listOf(file), null, Page.FILES) }
+        }
+        HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth(), key = { view.files[it].path }) { page ->
+            val shown = view.files[page]
+            if (shown.kind == Kind.VIDEO) Film(shown, active = page == pager.settledPage) else Photo(shown)
+        }
+        Row(Modifier.fillMaxWidth().padding(12.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+            if (picking) Row(
+                Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(if (on) ink.red else Color(0xFF262D35)).toggleable(on, role = Role.Checkbox) { pulse.toggle(file, it) }.heightIn(min = 56.dp).padding(horizontal = 16.dp),
+                Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally), Alignment.CenterVertically,
+            ) {
+                CheckMark(on, Color.White, ink.red, Color(0xFFB9C2CB))
+                Text(t(if (on) R.string.marked else R.string.mark), color = if (on) ink.onRed else Color.White, style = MaterialTheme.typography.labelLarge)
+            } else Primary(t(R.string.delete_dots), Modifier.weight(1f), red = true) { pulse.nav.asking = Asking(listOf(file), null, Page.DISK) }
+        }
+    }
+}
+
+/** Dua atau lebih berdampingan, untuk memilih yang disimpan. */
+@Composable
+fun ComparePage(group: Group) {
+    val pulse = LocalPulse.current
+    var left by remember { mutableStateOf(0) }
+    var right by remember { mutableStateOf(1) }
+    val tall = LocalConfiguration.current.let { it.screenHeightDp > it.screenWidthDp }
+    val side: @Composable (Int, (Int) -> Unit, Modifier) -> Unit = { at, move, modifier ->
+        val entry = group[at.coerceIn(group.indices)]
+        val file = entry.file
+        val on = file.path in pulse.picked
+        Column(modifier) {
+            Box(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color.Black)) { if (file.kind == Kind.VIDEO) Film(file, active = true) else Photo(file) }
+            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f).padding(start = 4.dp)) {
+                    entry.reason?.let { Muted(reasonText(it), color = if (entry.keep) Color(0xFF56D38C) else Color.White, maxLines = 2) }
+                    Muted(listOfNotNull(sz(file.size), pulse.found?.library?.media?.get(file.path)?.durationMs?.let { duration(it) }).joinToString(" · "), color = Color(0xFFB9C2CB), maxLines = 1)
+                }
+                if (group.size > 2) {
+                    val others = group.indices.filter { it != left && it != right }
+                    Quiet(t(R.string.show_another), color = Color.White) { move(others.firstOrNull { it > at } ?: others.first()) }
+                }
+                TileCheck(on, file.name) { pulse.toggle(file, it) }
+            }
+        }
+    }
+    Column(Modifier.fillMaxSize().background(Night).windowInsetsPadding(WindowInsets.safeDrawing)) {
+        Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconTap(R.drawable.ic_arrow_left, t(R.string.back), Color.White) { pulse.back() }
+            Text(t(R.string.compare), color = Color.White, style = MaterialTheme.typography.titleLarge)
+        }
+        if (tall) Column(Modifier.fillMaxSize().padding(horizontal = 12.dp), Arrangement.spacedBy(6.dp)) { side(left, { left = it }, Modifier.weight(1f)); side(right, { right = it }, Modifier.weight(1f)) }
+        else Row(Modifier.fillMaxSize().padding(horizontal = 12.dp), Arrangement.spacedBy(12.dp)) { side(left, { left = it }, Modifier.weight(1f)); side(right, { right = it }, Modifier.weight(1f)) }
+    }
+}
+
+@Composable
+private fun Photo(file: FileRec) {
+    val config = LocalConfiguration.current
+    val side = (maxOf(config.screenWidthDp, config.screenHeightDp) * config.densityDpi / 160).coerceAtMost(2400)
+    val image by produceState<Result<androidx.compose.ui.graphics.ImageBitmap?>?>(null, file.path) { value = Result.success(withContext(Dispatchers.IO) { picture(file.path, side)?.asImageBitmap() }) }
+    var zoom by remember { mutableFloatStateOf(1f) }
+    var shift by remember { mutableStateOf(Offset.Zero) }
+    Box(Modifier.fillMaxSize().clip(RoundedCornerShape(0.dp)).pointerInput(Unit) {
+        // Satu jari dibiarkan untuk berpindah foto selama belum diperbesar.
+        awaitEachGesture {
+            awaitFirstDown(requireUnconsumed = false)
+            do {
+                val event = awaitPointerEvent()
+                if (event.changes.count { it.pressed } > 1 || zoom > 1f) {
+                    zoom = (zoom * event.calculateZoom()).coerceIn(1f, 6f)
+                    val limit = Offset(size.width * (zoom - 1) / 2, size.height * (zoom - 1) / 2)
+                    shift = (shift + event.calculatePan()).let { Offset(it.x.coerceIn(-limit.x, limit.x), it.y.coerceIn(-limit.y, limit.y)) }
+                    event.changes.forEach { if (it.positionChanged()) it.consume() }
+                }
+            } while (event.changes.any { it.pressed })
+        }
+    }, Alignment.Center) {
+        when (val made = image) {
+            null -> CircularProgressIndicator(color = Color.White)
+            else -> made.getOrNull()?.let { Image(it, file.name, Modifier.fillMaxSize().graphicsLayer { scaleX = zoom; scaleY = zoom; translationX = shift.x; translationY = shift.y }, contentScale = ContentScale.Fit) } ?: Unshown()
+        }
+    }
+}
+
+@Composable
+private fun Unshown() = Column(Modifier.padding(32.dp), Arrangement.spacedBy(10.dp), Alignment.CenterHorizontally) {
+    Glyph(R.drawable.ic_file, Color(0xFFB9C2CB), 40.dp)
+    Muted(t(R.string.no_preview), color = Color(0xFFB9C2CB))
+}
+
+/** Pemutar bawaan Android. Dilepas begitu tidak terlihat, dan sebelum filenya dihapus. */
+@Composable
+private fun Film(file: FileRec, active: Boolean) {
+    val pulse = LocalPulse.current
+    var playing by remember { mutableStateOf(false) }
+    var started by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
+    var muted by remember { mutableStateOf(false) }
+    var at by remember { mutableLongStateOf(0) }
+    var length by remember { mutableLongStateOf(pulse.found?.library?.media?.get(file.path)?.durationMs ?: 0) }
+    var ratio by remember { mutableFloatStateOf(16f / 9) }
+    var player by remember { mutableStateOf<MediaPlayer?>(null) }
+    val stop = { player?.release(); player = null; playing = false; started = false }
+    if (!active || pulse.working != null || pulse.nav.asking != null) LaunchedEffect(Unit) { stop() }
+    DisposableEffect(Unit) { onDispose { stop() } }
+    LifecycleResumeEffect(Unit) { onPauseOrDispose { if (playing) { player?.pause(); playing = false } } }
+    LaunchedEffect(playing) { while (playing) { player?.let { at = it.currentPosition.toLong() }; delay(200) } }
+
+    val press = {
+        val now = player
+        if (now == null) started = true else if (playing) { now.pause(); playing = false } else { now.start(); playing = true }
+    }
+    Box(Modifier.fillMaxSize(), Alignment.Center) {
+        if (failed) return@Box Unshown()
+        if (started) AndroidView({ context ->
+            TextureView(context).apply {
+                surfaceTextureListener = object : TextureView.SurfaceTextureListener {
+                    override fun onSurfaceTextureAvailable(texture: SurfaceTexture, width: Int, height: Int) {
+                        val made = MediaPlayer()
+                        player = made
+                        try {
+                            made.setDataSource(file.path)
+                            made.setSurface(Surface(texture))
+                            made.setOnVideoSizeChangedListener { _, w, h -> if (w > 0 && h > 0) ratio = w.toFloat() / h }
+                            made.setOnPreparedListener { length = it.duration.toLong(); if (at in 1 until length) it.seekTo(at.toInt()); it.start(); playing = true }
+                            made.setOnCompletionListener { playing = false; at = length }
+                            made.setOnErrorListener { _, _, _ -> stop(); failed = true; true }
+                            made.prepareAsync()
+                        } catch (_: IOException) {
+                            stop(); failed = true
+                        }
+                    }
+                    override fun onSurfaceTextureDestroyed(texture: SurfaceTexture): Boolean { stop(); return true }
+                    override fun onSurfaceTextureSizeChanged(texture: SurfaceTexture, width: Int, height: Int) = Unit
+                    override fun onSurfaceTextureUpdated(texture: SurfaceTexture) = Unit
+                }
+            }
+        }, Modifier.aspectRatio(ratio)) else Thumb(file, pulse.found?.library?.media?.get(file.path), Modifier.fillMaxWidth().aspectRatio(16f / 9))
+        val says = t(if (playing) R.string.pause else R.string.play)
+        Box(Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, null, role = Role.Button, onClick = press).semantics { contentDescription = says }, Alignment.Center) {
+            if (!playing) Box(Modifier.size(72.dp).background(Color(0xB30E1114), CircleShape), Alignment.Center) { Glyph(R.drawable.ic_play, Color.White, 34.dp) }
+        }
+        if (started) Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Color(0x990E1114)).padding(horizontal = 12.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+            Text(duration(at), color = Color.White, style = MaterialTheme.typography.bodySmall)
+            val where = t(R.string.position)
+            Slider(
+                if (length > 0) (at.toFloat() / length).coerceIn(0f, 1f) else 0f, { at = (it * length).toLong(); player?.seekTo(at, MediaPlayer.SEEK_CLOSEST) }, Modifier.weight(1f).semantics { contentDescription = where },
+                colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = Color.White, inactiveTrackColor = Color(0x66FFFFFF)),
+            )
+            Text(duration(length), color = Color.White, style = MaterialTheme.typography.bodySmall)
+            IconTap(if (muted) R.drawable.ic_volume_x else R.drawable.ic_volume_2, t(if (muted) R.string.unmute else R.string.mute), Color.White) { muted = !muted; val v = if (muted) 0f else 1f; player?.setVolume(v, v) }
+        }
+    }
+}

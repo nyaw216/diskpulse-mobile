@@ -15,6 +15,10 @@ private val KINDS: Map<String, Kind> = buildMap {
     put(Kind.APK, "apk apks xapk apkm")
 }
 
+private fun extOf(name: String) = name.substringAfterLast('.', "").lowercase(Locale.ROOT)
+
+fun kindOf(name: String): Kind = KINDS[extOf(name)] ?: Kind.OTHER
+
 /** Folder hasil pemindaian. Nama folder teratas adalah alamat lengkapnya, misalnya `/storage/emulated/0`. */
 class Folder(val name: String, val parent: Folder?) {
     val folders = ArrayList<Folder>(0)
@@ -40,8 +44,8 @@ class Folder(val name: String, val parent: Folder?) {
 /** Satu file. `modified` dalam milidetik. Alamatnya disusun dari foldernya, supaya ratusan ribu file tetap ringan di memori. */
 class FileRec(val folder: Folder, val name: String, val size: Long, val modified: Long) {
     val path: String get() = folder.path + "/" + name
-    val ext: String get() = name.substringAfterLast('.', "").lowercase(Locale.ROOT)
-    val kind: Kind get() = KINDS[ext] ?: Kind.OTHER
+    val ext: String get() = extOf(name)
+    val kind: Kind get() = kindOf(name)
 }
 
 /** Yang diketahui Android tentang foto atau video ini. Null bila tidak tercatat; `taken` waktu diambil dalam milidetik. */

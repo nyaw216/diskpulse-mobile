@@ -10,7 +10,7 @@ val signing = Properties().apply { rootProject.file("keystore.properties").takeI
 
 android {
     namespace = "io.github.nyaw216.diskpulse"
-    compileSdk = 37
+    compileSdk { version = release(37) { minorApiLevel = 2 } }
 
     defaultConfig {
         applicationId = "io.github.nyaw216.diskpulse"

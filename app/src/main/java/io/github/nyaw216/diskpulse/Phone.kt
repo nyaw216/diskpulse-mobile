@@ -1,0 +1,178 @@
+package io.github.nyaw216.diskpulse
+
+import android.annotation.SuppressLint
+import android.app.Activity
+import android.app.AppOpsManager
+import android.app.usage.StorageStatsManager
+import android.app.usage.UsageStatsManager
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import android.os.PowerManager
+import android.os.Process
+import android.os.StatFs
+import android.os.SystemClock
+import android.os.storage.StorageManager
+import android.provider.MediaStore
+import android.provider.Settings
+import androidx.core.graphics.drawable.toBitmap
+import io.github.nyaw216.diskpulse.core.ApkInfo
+import io.github.nyaw216.diskpulse.core.Archives
+import io.github.nyaw216.diskpulse.core.FileRec
+import java.io.IOException
+import java.util.zip.ZipFile
+
+/** Satu penyimpanan: memori internal, kartu SD, atau flashdisk. `id` nomornya, supaya kartu yang ditukar tidak tertukar. */
+class Volume(val id: String, val root: String, val name: String, val primary: Boolean, val total: Long, val free: Long, /** False bila Android tidak menyediakan Sampah di sini. */ val hasTrash: Boolean)
+
+fun volumes(context: Context): List<Volume> {
+    val stats = context.getSystemService(StorageStatsManager::class.java)
+    val indexed = MediaStore.getExternalVolumeNames(context)
+    return context.getSystemService(StorageManager::class.java).storageVolumes
+        .filter { it.state == Environment.MEDIA_MOUNTED && it.directory != null }
+        .mapNotNull {
+            val root = it.directory!!.path
+            try {
+                val space = StatFs(root)
+                // Kapasitas yang tertulis di dusnya, seperti di Setelan. Yang bukan memori internal dibaca apa adanya.
+                val total = if (it.isPrimary) stats.getTotalBytes(StorageManager.UUID_DEFAULT) else space.totalBytes
+                Volume(it.uuid ?: "internal", root, it.getDescription(context), it.isPrimary, total, space.availableBytes, it.mediaStoreVolumeName in indexed)
+            } catch (_: Exception) {
+                null // Dicabut tepat saat dibaca.
+            }
+        }.sortedByDescending { it.primary }
+}
+
+fun freeSpace(root: String): Long = try { StatFs(root).availableBytes } catch (_: IllegalArgumentException) { 0 }
+
+fun canReadFiles(): Boolean = Environment.isExternalStorageManager()
+
+fun canReadUsage(context: Context): Boolean =
+    context.getSystemService(AppOpsManager::class.java).unsafeCheckOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), context.packageName) == AppOpsManager.MODE_ALLOWED
+
+/** `total` sama dengan jumlah di Setelan Android. `sharedCache`: bagian cache yang bisa dibersihkan sekaligus, null sebelum Android 12. */
+class AppSize(val app: Long, val data: Long, val cache: Long, val sharedCache: Long?) {
+    val total: Long get() = app + data
+}
+
+class AppInfo(
+    val pkg: String,
+    val label: String,
+    val system: Boolean,
+    val game: Boolean,
+    val launchable: Boolean,
+    val installed: Long,
+    val size: AppSize?,
+    /** Null bila Android tidak punya catatannya. */
+    val lastOpened: Long?,
+)
+
+/** Nama paket ke nomor versinya. `kept`: termasuk yang diarsipkan atau dilepas tetapi datanya disimpan. */
+fun packages(context: Context, kept: Boolean = false): Map<String, Long> =
+    context.packageManager.getInstalledPackages(if (kept) PackageManager.MATCH_UNINSTALLED_PACKAGES else 0).associate { it.packageName to it.longVersionCode }
+
+fun apps(context: Context): List<AppInfo> {
+    val manager = context.packageManager
+    val allowed = canReadUsage(context)
+    val stats = context.getSystemService(StorageStatsManager::class.java)
+    val opened = if (allowed) lastOpened(context) else emptyMap()
+    val launchable = manager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0).mapTo(HashSet()) { it.activityInfo.packageName }
+    return manager.getInstalledPackages(0).parallelStream().map { found ->
+        val info = found.applicationInfo ?: return@map null
+        val size = if (!allowed) null else try {
+            stats.queryStatsForPackage(info.storageUuid, info.packageName, Process.myUserHandle()).let {
+                AppSize(it.appBytes, it.dataBytes, it.cacheBytes, if (Build.VERSION.SDK_INT >= 31) it.externalCacheBytes else null)
+            }
+        } catch (_: Exception) {
+            null // Dilepas tepat saat dibaca, atau izinnya baru dicabut.
+        }
+        AppInfo(
+            info.packageName, manager.getApplicationLabel(info).toString(), info.flags and ApplicationInfo.FLAG_SYSTEM != 0,
+            isGame(info), info.packageName in launchable, found.firstInstallTime, size, opened[info.packageName],
+        )
+    }.toArray().filterIsInstance<AppInfo>()
+}
+
+@Suppress("DEPRECATION") // Game lama hanya memakai tanda ini.
+private fun isGame(info: ApplicationInfo) = info.category == ApplicationInfo.CATEGORY_GAME || info.flags and ApplicationInfo.FLAG_IS_GAME != 0
+
+/** Catatan harian, mingguan, bulanan, dan tahunan digabung: yang harian saja hanya mengenal sepertiganya. */
+private fun lastOpened(context: Context): Map<String, Long> {
+    val usage = context.getSystemService(UsageStatsManager::class.java)
+    val now = System.currentTimeMillis()
+    val found = HashMap<String, Long>()
+    for (every in listOf(UsageStatsManager.INTERVAL_DAILY, UsageStatsManager.INTERVAL_WEEKLY, UsageStatsManager.INTERVAL_MONTHLY, UsageStatsManager.INTERVAL_YEARLY)) {
+        for (row in usage.queryUsageStats(every, now - 2 * 365 * DAY, now)) {
+            val at = maxOf(row.lastTimeUsed, row.lastTimeVisible)
+            if (at > 10 * 365 * DAY) found.merge(row.packageName, at, ::maxOf)
+        }
+    }
+    return found
+}
+
+const val DAY = 86_400_000L
+
+fun appIcon(context: Context, pkg: String, px: Int): Bitmap? = try {
+    context.packageManager.getApplicationIcon(pkg).toBitmap(px, px)
+} catch (_: PackageManager.NameNotFoundException) {
+    null
+}
+
+/** Membaca isi APK dan ZIP tanpa mengekstraknya. */
+class PhoneArchives(private val context: Context) : Archives {
+    override fun apk(file: FileRec): ApkInfo? {
+        val manager = context.packageManager
+        val found = manager.getPackageArchiveInfo(file.path, 0) ?: return null
+        val info = found.applicationInfo ?: return null
+        info.sourceDir = file.path
+        info.publicSourceDir = file.path
+        return ApkInfo(found.packageName, manager.getApplicationLabel(info).toString(), found.longVersionCode, found.versionName)
+    }
+
+    override fun zip(file: FileRec): Map<String, Long>? = try {
+        ZipFile(file.path).use { zip -> zip.entries().asSequence().filter { !it.isDirectory }.associate { it.name to it.size } }
+    } catch (_: IOException) {
+        null
+    } catch (_: IllegalArgumentException) {
+        null // Nama di dalamnya bukan UTF-8.
+    }
+}
+
+class Condition(val thermal: Int, val saver: Boolean, val uptimeDays: Int)
+
+fun condition(context: Context): Condition {
+    val power = context.getSystemService(PowerManager::class.java)
+    return Condition(power.currentThermalStatus, power.isPowerSaveMode, (SystemClock.elapsedRealtime() / DAY).toInt())
+}
+
+/** Membuka halaman pertama yang ada di HP ini. Tiap merek punya susunan setelan sendiri. */
+fun Context.open(vararg choices: Intent): Boolean {
+    for (intent in choices) {
+        try {
+            startActivity(if (this is Activity) intent else intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            return true
+        } catch (_: ActivityNotFoundException) {
+        } catch (_: SecurityException) {
+        }
+    }
+    return false
+}
+
+private fun Context.self(): Uri = Uri.fromParts("package", packageName, null)
+fun appDetails(pkg: String) = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", pkg, null))
+
+fun Context.askFiles() = open(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, self()), Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION), appDetails(packageName))
+fun Context.askUsage() = open(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS, self()), Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS), appDetails(packageName))
+fun Context.openApp(pkg: String) = open(appDetails(pkg), Intent(Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS))
+fun Context.uninstall(pkg: String) = open(Intent(Intent.ACTION_DELETE, Uri.fromParts("package", pkg, null)), appDetails(pkg))
+fun Context.openBatterySaver() = open(Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS), Intent(Settings.ACTION_SETTINGS))
+fun Context.openPage(url: String) = open(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+
+@SuppressLint("NewApi")
+fun canArchive(context: Context, pkg: String): Boolean = Build.VERSION.SDK_INT >= 35 && try { context.packageManager.isAppArchivable(pkg) } catch (_: PackageManager.NameNotFoundException) { false }

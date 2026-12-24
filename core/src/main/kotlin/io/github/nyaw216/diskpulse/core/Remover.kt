@@ -42,14 +42,14 @@ class Remover(
     fun run(
         guard: Guard,
         mode: Mode,
-        source: Page,
+        page: Page,
         targets: List<Target>,
         cancelled: () -> Boolean = { false },
         progress: (done: Int, bytes: Long) -> Unit = { _, _ -> },
     ): Job {
         val now = clock()
         val id = maxOf(now, (history.jobs.firstOrNull()?.id ?: 0) + 1)
-        val job = Job(id, now, mode, source, free(), targets.mapIndexed { n, it -> Item(n, it.path, it.size, it.modified, it.folder, it.group) })
+        val job = Job(id, now, mode, page, free(), targets.mapIndexed { n, it -> Item(n, it.path, it.size, it.modified, it.folder, it.group) })
         val written = history.begin(job)
         var bytes = 0L
         for ((target, item) in targets.zip(job.items)) {

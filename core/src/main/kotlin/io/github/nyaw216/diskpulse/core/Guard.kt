@@ -28,7 +28,7 @@ class Guard(roots: List<String>, locked: Collection<String> = emptySet(), latest
 
     /** Null bila boleh. `automatic`: ditawarkan sebagai aman, bukan dipilih sendiri oleh pengguna. */
     fun refuses(path: String, automatic: Boolean): Refusal? {
-        val at = path.lowercase()
+        val at = path.lowercase().replaceFirst("/$TRASH_FOLDER/", "/")
         val root = roots.firstOrNull { at.startsWith("$it/") } ?: return Refusal.OUTSIDE
         val relative = at.substring(root.length + 1)
         val parts = relative.split('/')

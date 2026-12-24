@@ -23,7 +23,7 @@ class Item(val n: Int, val path: String, val size: Long, val modified: Long, val
     val name: String get() = path.substringAfterLast('/')
 }
 
-class Job(val id: Long, val time: Long, val mode: Mode, val source: Page, val freeBefore: Long, val items: List<Item>) {
+class Job(val id: Long, val time: Long, val mode: Mode, val page: Page, val freeBefore: Long, val items: List<Item>) {
     var finished = false
     /** Null bila tidak sempat diukur. */
     var freeAfter: Long? = null
@@ -78,7 +78,7 @@ class History(private val file: File) {
 
     private fun line(vararg fields: Any?) = fields.joinToString("\t") { safe(it?.toString().orEmpty()) }
 
-    private fun plan(job: Job) = listOf(line("J", job.id, job.time, job.mode, job.source, job.freeBefore)) +
+    private fun plan(job: Job) = listOf(line("J", job.id, job.time, job.mode, job.page, job.freeBefore)) +
         job.items.map { line("I", job.id, it.n, it.size, it.modified, if (it.folder) 1 else 0, it.group, it.path) }
 
     private fun done(job: Job, item: Item) = line("D", job.id, item.n, item.outcome, item.trashed)

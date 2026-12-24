@@ -22,14 +22,10 @@ ICONS = """
 sparkles hard-drive images layout-grid gauge history settings circle-help ellipsis-vertical
 arrow-left chevron-down chevron-right chevron-up check x search trash-2 lock lock-open
 folder folder-open folder-lock file file-text file-archive file-video file-image file-audio
-package package-check package-x archive archive-restore play pause volume-2 volume-x
-maximize columns-2 rotate-ccw refresh-cw triangle-alert circle-check circle-minus
-circle-alert info shield-check external-link thermometer battery-low battery-charging power
-clock calendar smartphone memory-stick usb message-circle message-square send download copy
-camera monitor-play scroll-text sun moon sun-moon languages bell arrow-down-wide-narrow
-list-filter list-checks heart zap layers database sticker mic music film image hand recycle
-eye plus circle circle-dot gamepad-2 cpu box loader-circle undo-2 map-pin app-window
-key-round badge-check
+package package-check package-x play volume-2 volume-x columns-2 refresh-cw triangle-alert
+circle-check circle-alert shield-check external-link thermometer battery-low power
+smartphone message-circle send download scroll-text bell arrow-down-wide-narrow list-checks
+database sticker mic music plus circle circle-dot gamepad-2 undo-2 app-window
 """.split()
 
 # Names that Lucide has since renamed. The drawable keeps the name on the left.
@@ -39,7 +35,6 @@ RENAMED = {
     "trash-2": "trash",
     "file-video": "file-play",
     "file-audio": "file-headphone",
-    "archive-restore": "archive-arrow-up",
     "triangle-alert": "triangle-exclamation-point",
     "circle-alert": "circle-exclamation-point",
     "music": "eighth-notes",

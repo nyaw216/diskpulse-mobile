@@ -1,0 +1,88 @@
+package io.github.nyaw216.diskpulse
+
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import io.github.nyaw216.diskpulse.core.FileRec
+import io.github.nyaw216.diskpulse.core.Folder
+import io.github.nyaw216.diskpulse.core.Group
+import io.github.nyaw216.diskpulse.core.Page
+import io.github.nyaw216.diskpulse.core.WaPart
+
+enum class Tab(@param:StringRes val label: Int, @param:DrawableRes val icon: Int) {
+    CLEAN(R.string.tab_clean, R.drawable.ic_sparkles),
+    DISK(R.string.tab_disk, R.drawable.ic_hard_drive),
+    FILES(R.string.tab_files, R.drawable.ic_images),
+    APPS(R.string.tab_apps, R.drawable.ic_layout_grid),
+    SPEED(R.string.tab_speed, R.drawable.ic_gauge),
+}
+
+enum class FilesTab(@param:StringRes val label: Int) {
+    VIDEO(R.string.files_video), BIG(R.string.files_big), WHATSAPP(R.string.files_whatsapp), MOMENTS(R.string.files_moments),
+    DOWNLOADS(R.string.files_downloads), TWINS(R.string.files_twins), PHOTO(R.string.files_photo),
+}
+
+enum class Topic { CLEAN, CACHE, DISK, FILES, APPS, USAGE, HISTORY }
+
+/** Layar di atas kelima halaman utama. */
+sealed interface Over {
+    data object Past : Over
+    data class PastJob(val id: Long) : Over
+    data object Options : Over
+    data object Locks : Over
+    data object Licenses : Over
+    data class Help(val topic: Topic?) : Over
+    /** Pratinjau. `reasons` alasan per alamat file, untuk daftar yang membandingkan. */
+    class View(val files: List<FileRec>, val start: Int) : Over
+    class Compare(val group: Group) : Over
+    data object AppCache : Over
+}
+
+/** Yang ditanyakan sebelum menghapus: file pilihan, atau satu folder. */
+class Asking(val files: List<FileRec>, val folder: Folder?, val page: Page)
+
+class Nav {
+    var tab by mutableStateOf(Tab.CLEAN)
+    val over = mutableStateListOf<Over>()
+    /** Tempat yang dilihat di Isi HP: kosong, "apps", "games", atau alamat folder. */
+    var diskAt by mutableStateOf("")
+    var files by mutableStateOf(FilesTab.VIDEO)
+    var whatsApp by mutableStateOf<Pair<String, WaPart>?>(null)
+    var asking by mutableStateOf<Asking?>(null)
+
+    fun open(screen: Over) { over += screen }
+
+    val canGoBack: Boolean get() = over.isNotEmpty() || tab == Tab.DISK && diskAt.isNotEmpty() || tab == Tab.FILES && whatsApp != null || tab != Tab.CLEAN
+}
+
+/** Satu langkah kembali, sama untuk panah di layar dan gerakan kembali Android. */
+fun Pulse.back() = with(nav) {
+    when {
+        over.isNotEmpty() -> over.removeAt(over.lastIndex)
+        tab == Tab.DISK && diskAt.isNotEmpty() -> diskAt = parentOf(diskAt)
+        tab == Tab.FILES && whatsApp != null -> { whatsApp = null; clearPicks() }
+        else -> show(Tab.CLEAN)
+    }
+    Unit
+}
+
+fun Pulse.show(tab: Tab) {
+    if (nav.tab != tab) clearPicks() else if (tab == Tab.DISK) nav.diskAt = "" else if (tab == Tab.FILES) { nav.whatsApp = null; clearPicks() }
+    nav.over.clear()
+    nav.tab = tab
+}
+
+fun Pulse.show(tab: FilesTab) {
+    if (nav.files != tab || nav.tab != Tab.FILES) clearPicks()
+    nav.over.clear()
+    nav.whatsApp = null
+    nav.files = tab
+    nav.tab = Tab.FILES
+}
+
+/** Folder teratas penyimpanan kembali ke tampilan awal. */
+fun Pulse.parentOf(at: String): String =
+    if ('/' !in at || volumes.any { it.root == at.substringBeforeLast('/') } || at.substringBeforeLast('/').endsWith("/Android/media")) "" else at.substringBeforeLast('/')

@@ -32,7 +32,7 @@ private fun whatsAppMedia(dirs: List<String>): Boolean {
 internal fun FileRec.isHidden(): Boolean = name.startsWith('.') || dirs.any { it.startsWith('.') }
 
 /** Tersembunyi atau milik aplikasi: tidak pernah dinilai. Media WhatsApp tetap milik pengguna. */
-internal fun FileRec.isOffLimits(): Boolean = isHidden() || (dirs[0].equals("Android", true) && !whatsAppMedia(dirs))
+fun FileRec.isOffLimits(): Boolean = isHidden() || (dirs[0].equals("Android", true) && !whatsAppMedia(dirs))
 
 /** Makin kecil makin layak disimpan. */
 private fun place(file: FileRec): Int {

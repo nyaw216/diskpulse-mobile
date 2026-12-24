@@ -27,6 +27,9 @@ class Trashed(val folder: Folder, val file: String, val name: String, val size: 
     val path: String get() = folder.path + "/" + file
 }
 
+/** Sejak Android 17, isi Sampah dipindah ke sini dengan susunan folder yang sama. Sebelumnya hanya berganti nama di tempat. */
+internal const val TRASH_FOLDER = ".trash-storage"
+
 class Scan(val root: Folder, val trash: List<Trashed>)
 
 private val TRASHED = Regex("""\.trashed-(\d{1,12})-(.+)""", RegexOption.DOT_MATCHES_ALL)
@@ -41,7 +44,7 @@ fun scan(disk: Disk, root: String, cancelled: () -> Boolean = { false }, progres
     val files = AtomicInteger()
     val bytes = AtomicLong()
 
-    class Read(val folder: Folder) : RecursiveAction() {
+    class Read(val folder: Folder, val inTrash: Boolean = false) : RecursiveAction() {
         override fun compute() {
             if (cancelled()) return
             val path = folder.path
@@ -51,10 +54,16 @@ fun scan(disk: Disk, root: String, cancelled: () -> Boolean = { false }, progres
                 folder.readable = false
                 return
             }
+            val inside = ArrayList<Read>()
             for (name in names) {
                 val stat = disk.stat("$path/$name")
                 when (stat?.type) {
-                    Type.FOLDER -> folder.folders += Folder(name, folder)
+                    Type.FOLDER -> {
+                        val trashed = inTrash || relative.isEmpty() && name == TRASH_FOLDER
+                        val child = Folder(name, folder)
+                        inside += Read(child, trashed)
+                        if (!trashed) folder.folders += child
+                    }
                     Type.FILE -> {
                         val trashed = if (name.startsWith(".trashed-")) trashedName(name) else null
                         if (trashed == null) {
@@ -70,7 +79,7 @@ fun scan(disk: Disk, root: String, cancelled: () -> Boolean = { false }, progres
                 }
             }
             folder.files.trimToSize()
-            invokeAll(folder.folders.map(::Read))
+            invokeAll(inside)
         }
     }
 

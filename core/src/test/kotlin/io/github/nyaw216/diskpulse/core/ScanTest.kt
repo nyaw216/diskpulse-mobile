@@ -62,4 +62,14 @@ class ScanTest {
         assertEquals(1234, files)
         assertEquals(2468, bytes)
     }
+
+    /** Android 17 memindahkannya ke folder tersendiri; versi sebelumnya hanya mengganti namanya di tempat. */
+    @Test fun `folder Sampah Android 17 terbaca sebagai Sampah`() {
+        val disk = FakeDisk(ROOT).file("$ROOT/DCIM/a.jpg", 10).file("$ROOT/.trash-storage/DCIM/Camera/.trashed-1800000000-b.jpg", 900).folder("$ROOT/.trash-storage/Download")
+        val scan = scan(disk, ROOT)
+        assertEquals("$ROOT/.trash-storage/DCIM/Camera/.trashed-1800000000-b.jpg", scan.trash.single().path)
+        assertEquals("b.jpg", scan.trash.single().name)
+        assertEquals("folder Sampah milik Android tidak ditampilkan sebagai folder biasa", listOf("DCIM"), scan.root.folders.map { it.name })
+        assertEquals(10, scan.root.size)
+    }
 }

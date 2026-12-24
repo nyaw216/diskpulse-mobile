@@ -1,0 +1,334 @@
+package io.github.nyaw216.diskpulse
+
+import android.os.Build
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.dp
+import io.github.nyaw216.diskpulse.core.CleanItem
+import io.github.nyaw216.diskpulse.core.Rule
+import io.github.nyaw216.diskpulse.core.WaPart
+
+const val CACHE = "cache"
+
+/** Cache yang dibersihkan jendela Android sekaligus. Null bila ukurannya tidak bisa diketahui sebelumnya. */
+/** Folder kosong yang ditinggal Android pun memakan beberapa KB, jadi di bawah 1 MB dianggap sudah bersih. */
+val Pulse.sharedCache: Long? get() = if (Build.VERSION.SDK_INT < 31 || !usageAllowed) null else apps?.sumOf { it.size?.sharedCache ?: 0 }?.let { if (it < 1_000_000) 0 else it }
+
+/** Cache yang hanya bisa dibersihkan dari halaman tiap aplikasi, dari yang terbesar. */
+fun Pulse.innerCaches(): List<AppInfo> = apps.orEmpty().filter { it.innerCache >= 50_000_000 }.sortedByDescending { it.innerCache }
+val AppInfo.innerCache: Long get() = size?.let { it.cache - (it.sharedCache ?: 0) } ?: 0
+
+fun ruleIcon(rule: Rule) = when (rule) {
+    Rule.APK -> R.drawable.ic_package_check
+    Rule.FAILED -> R.drawable.ic_download
+    Rule.STATUS -> R.drawable.ic_message_circle
+    Rule.EMPTY -> R.drawable.ic_folder
+    Rule.OLD_BACKUP -> R.drawable.ic_database
+    Rule.TRASH -> R.drawable.ic_trash_2
+    Rule.LEFTOVER -> R.drawable.ic_package_x
+}
+
+@Composable
+fun ruleName(item: CleanItem): String = when (item.rule) {
+    Rule.APK -> t(R.string.clean_apk)
+    Rule.FAILED -> t(R.string.clean_failed)
+    Rule.STATUS -> t(R.string.clean_status, whatsAppName(item.owner!!))
+    Rule.EMPTY -> t(R.string.clean_empty)
+    Rule.OLD_BACKUP -> t(R.string.clean_backup, whatsAppName(item.owner!!))
+    Rule.TRASH -> t(R.string.clean_trash)
+    Rule.LEFTOVER -> t(R.string.clean_leftover, nameWithoutApp(item.owner!!))
+}
+
+fun whatsAppName(pkg: String) = if (pkg.endsWith("w4b")) "WhatsApp Business" else "WhatsApp"
+
+/** Nama aplikasi yang sudah tidak terpasang tinggal nama paketnya, kecuali WhatsApp. */
+fun nameWithoutApp(pkg: String) = if (pkg == "com.whatsapp" || pkg == "com.whatsapp.w4b") whatsAppName(pkg) else pkg
+
+@Composable
+fun CleanPage() {
+    val pulse = LocalPulse.current
+    val context = LocalContext.current
+    var asking by rememberSaveable { mutableStateOf(false) }
+    val found = pulse.found
+    val items = found?.clean.orEmpty()
+    val cacheSize = pulse.sharedCache
+    val cacheOn = CACHE !in pulse.cleanOff && cacheSize != 0L && (found?.volumes?.any { it.primary } ?: true)
+    val chosen = items.filter { if (it.rule.safe) it.id !in pulse.cleanOff else it.id in pulse.cleanOn }
+    val total = chosen.sumOf { it.size } + if (cacheOn) cacheSize ?: 0 else 0
+    val label = cleanAmount(total, cacheOn && cacheSize == null)
+    val ready = pulse.apps != null && (found != null || !pulse.filesAllowed)
+
+    val action: @Composable () -> Unit = {
+        if (ready && (chosen.isNotEmpty() || cacheOn)) Primary(if (label.isEmpty()) t(R.string.clean) else t(R.string.clean_amount, label), Modifier.fillMaxWidth()) { asking = true }
+    }
+    val head: @Composable () -> Unit = { Head(ready, total, label, found?.volumes ?: pulse.volumes.filter { it.primary }) }
+    val list: LazyListScope.() -> Unit = {
+        if (ready) {
+            if (!pulse.filesAllowed) item { FilesAsk() }
+            else if (pulse.failed) item { Failed() }
+            item { SafeList(items.filter { it.rule.safe }, cacheSize) }
+            item { MoreCache() }
+            items.filter { !it.rule.safe }.let { own -> if (own.isNotEmpty()) item { OwnChoice(own) } }
+            if (found != null) item { Doors() }
+        }
+    }
+    val padding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp)
+    Column(Modifier.fillMaxSize()) {
+        TitleBar(t(R.string.app_name), help = Topic.CLEAN) { Refresh() }
+        VolumeTabs()
+        if (LocalConfiguration.current.screenWidthDp >= 840) Row(Modifier.weight(1f)) {
+            Column(Modifier.weight(.42f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 8.dp), Arrangement.spacedBy(24.dp)) { head(); action() }
+            LazyColumn(Modifier.weight(.58f).fillMaxHeight(), contentPadding = padding, content = list)
+        } else {
+            LazyColumn(Modifier.weight(1f), contentPadding = padding) { item { head() }; list() }
+            if (ready && (chosen.isNotEmpty() || cacheOn)) BottomBar { action() }
+        }
+    }
+    if (asking) CleanSheet(chosen, cacheOn, cacheSize, label, { asking = false }) { asking = false; pulse.clean(chosen, cacheOn) }
+}
+
+/** "2,4 GB", atau "180 MB + cache" bila ukuran cache baru diketahui setelah dibersihkan. Kosong bila yang dipilih tidak memakan ruang. */
+@Composable
+private fun cleanAmount(total: Long, unknownCache: Boolean): String = when {
+    unknownCache && total > 0 -> t(R.string.amount_plus_cache, sz(total))
+    unknownCache -> t(R.string.cache_word)
+    total > 0 -> sz(total)
+    else -> ""
+}
+
+@Composable
+private fun Head(ready: Boolean, total: Long, label: String, volumes: List<Volume>) {
+    val pulse = LocalPulse.current
+    Column(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 12.dp), Arrangement.spacedBy(12.dp)) {
+        if (!ready) {
+            Column(Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
+                Text(t(R.string.checking), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineLarge)
+                Muted(many(R.plurals.files, pulse.checkedFiles), Modifier.padding(top = 4.dp))
+            }
+            LinearProgressIndicator(Modifier.fillMaxWidth(), ink.green, ink.raised)
+            return@Column
+        }
+        Column {
+            Text(if (label.isEmpty()) t(R.string.all_clean) else t(R.string.can_clean, label), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineLarge)
+            if (label.isNotEmpty()) Muted(t(R.string.clean_what), Modifier.padding(top = 2.dp))
+        }
+        val (all, free) = volumes.sumOf { it.total } to volumes.sumOf { it.free }
+        StorageBar(all - free, total, all)
+        FlowRow(Modifier.fillMaxWidth(), Arrangement.spacedBy(18.dp), Arrangement.spacedBy(6.dp)) {
+            Legend(ink.used, t(R.string.used), sz(all - free))
+            if (total > 0) Legend(ink.green, t(R.string.cleanable), "")
+            Legend(ink.raised, t(R.string.free), sz(free), hollow = true)
+        }
+    }
+}
+
+@Composable
+private fun SafeList(items: List<CleanItem>, cacheSize: Long?) {
+    val pulse = LocalPulse.current
+    val showCache = cacheSize != 0L && (pulse.chosen == null || pulse.volumes.firstOrNull { it.id == pulse.chosen }?.primary != false)
+    if (items.isEmpty() && !showCache) return
+    val ids = items.map { it.id } + if (showCache) listOf(CACHE) else emptyList()
+    val all = ids.none { it in pulse.cleanOff }
+    Heading(t(R.string.safe_to_clean), Modifier.padding(start = 4.dp)) {
+        if (ids.size > 1) Row(verticalAlignment = Alignment.CenterVertically) {
+            Muted(t(R.string.select_all))
+            Check(all, t(R.string.select_all)) { on -> if (on) pulse.cleanOff.removeAll(ids.toSet()) else pulse.cleanOff.addAll(ids) }
+        }
+    }
+    Sheet {
+        val rows = (items.map { it to it.size } + if (showCache) listOf(null to (cacheSize ?: Long.MAX_VALUE)) else emptyList()).sortedByDescending { it.second }
+        rows.forEachIndexed { n, (item, _) ->
+            if (n > 0) Split(60.dp)
+            val id = item?.id ?: CACHE
+            val set = { on: Boolean -> if (on) pulse.cleanOff -= id else pulse.cleanOff += id }
+            if (item == null) CacheRow(cacheSize, CACHE !in pulse.cleanOff, set) else CleanRow(item, item.id !in pulse.cleanOff, set)
+        }
+    }
+}
+
+@Composable
+private fun OwnChoice(items: List<CleanItem>) {
+    val pulse = LocalPulse.current
+    Heading(t(R.string.your_choice), Modifier.padding(start = 4.dp, top = 16.dp))
+    Sheet {
+        items.sortedByDescending { it.size }.forEachIndexed { n, item ->
+            if (n > 0) Split(60.dp)
+            CleanRow(item, item.id in pulse.cleanOn) { on -> if (on) pulse.cleanOn += item.id else pulse.cleanOn -= item.id }
+        }
+    }
+}
+
+/** Baris dengan centang di kiri; menekan sisanya membuka rincian. */
+@Composable
+private fun Row(id: String, name: String, size: String?, icon: Int, checked: Boolean, set: (Boolean) -> Unit, sub: String?, details: @Composable () -> Unit) {
+    var open by rememberSaveable(id) { mutableStateOf(false) }
+    val state = t(if (open) R.string.expanded else R.string.collapsed)
+    Column {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Check(checked, name, Modifier.padding(start = 6.dp), change = set)
+            Row(Modifier.weight(1f).clickable(onClickLabel = t(R.string.details)) { open = !open }.semantics { stateDescription = state }.heightIn(min = 64.dp).padding(start = 6.dp, end = 12.dp, top = 10.dp, bottom = 10.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+                Tile(icon)
+                Words(name, sub, size)
+                Glyph(if (open) R.drawable.ic_chevron_up else R.drawable.ic_chevron_down, size = 20.dp)
+            }
+        }
+        AnimatedVisibility(open) { Column(Modifier.fillMaxWidth().padding(start = 60.dp, end = 16.dp, bottom = 14.dp), Arrangement.spacedBy(6.dp)) { details() } }
+    }
+}
+
+@Composable
+private fun CleanRow(item: CleanItem, checked: Boolean, set: (Boolean) -> Unit) {
+    val files = item.targets.count { !it.folder }
+    val folders = item.targets.size - files
+    val sub = when (item.rule) {
+        Rule.OLD_BACKUP -> t(R.string.clean_backup_short)
+        Rule.TRASH -> t(R.string.clean_trash_short)
+        Rule.LEFTOVER -> t(R.string.clean_leftover_short)
+        else -> null
+    }
+    Row(item.id, ruleName(item), if (item.rule == Rule.EMPTY) count(folders) else sz(item.size), ruleIcon(item.rule), checked, set, sub) {
+        Detail(t(R.string.contents), t(when (item.rule) {
+            Rule.APK -> R.string.clean_apk_what
+            Rule.FAILED -> R.string.clean_failed_what
+            Rule.STATUS -> R.string.clean_status_what
+            Rule.EMPTY -> R.string.clean_empty_what
+            Rule.OLD_BACKUP -> R.string.clean_backup_what
+            Rule.TRASH -> R.string.clean_trash_what
+            Rule.LEFTOVER -> R.string.clean_leftover_what
+        }))
+        Detail(t(R.string.effect), t(when (item.rule) {
+            Rule.APK -> R.string.clean_apk_effect
+            Rule.FAILED -> R.string.clean_failed_effect
+            Rule.STATUS -> R.string.clean_status_effect
+            Rule.EMPTY -> R.string.clean_empty_effect
+            Rule.OLD_BACKUP -> R.string.clean_backup_effect
+            Rule.TRASH -> R.string.clean_trash_effect
+            Rule.LEFTOVER -> R.string.clean_leftover_effect
+        }))
+        Names(item)
+    }
+}
+
+@Composable
+private fun Detail(title: String, text: String) = Column {
+    Text(title, style = MaterialTheme.typography.titleSmall)
+    Muted(text)
+}
+
+/** Daftar persis yang akan dihapus, dari yang terbesar. */
+@Composable
+fun Names(item: CleanItem, limit: Int = 5) {
+    var all by rememberSaveable(item.id) { mutableStateOf(false) }
+    val rows = item.targets.filter { !it.folder || item.rule == Rule.EMPTY }.sortedByDescending { it.size }
+    val roots = LocalPulse.current.volumes.map { it.root }
+    // Ribuan baris dalam satu butir membuat layar tersendat; sisanya cukup disebut jumlahnya.
+    val shown = rows.take(if (all) 200 else limit)
+    Column {
+        for (it in shown) Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), Arrangement.spacedBy(12.dp)) {
+            val name = io.github.nyaw216.diskpulse.core.trashedName(it.path.substringAfterLast('/'))?.first ?: if (it.folder) shortPath(it.path, roots) else it.path.substringAfterLast('/')
+            Muted(name, Modifier.weight(1f), maxLines = 1, color = ink.text)
+            if (!it.folder) Muted(sz(it.size), maxLines = 1)
+        }
+        if (rows.size > shown.size) { if (all) Muted(many(R.plurals.more_items, rows.size - shown.size)) else Quiet(many(R.plurals.show_more, rows.size - shown.size)) { all = true } }
+    }
+}
+
+/** "Documents/Kuliah", tanpa alamat penyimpanannya. */
+fun shortPath(path: String, roots: List<String>): String = roots.firstOrNull { path.startsWith("$it/") }?.let { path.substring(it.length + 1) } ?: path
+
+@Composable
+private fun CacheRow(size: Long?, checked: Boolean, set: (Boolean) -> Unit) {
+    val pulse = LocalPulse.current
+    Row(CACHE, t(R.string.app_cache), size?.let { sz(it) }, R.drawable.ic_layout_grid, checked, set, if (size == null) t(R.string.app_cache_unknown) else null) {
+        Detail(t(R.string.contents), t(R.string.app_cache_what))
+        Detail(t(R.string.effect), t(R.string.app_cache_effect))
+        if (size == null && Build.VERSION.SDK_INT >= 31) Quiet(t(R.string.see_size)) { pulse.nav.open(Over.Help(Topic.USAGE)) }
+    }
+}
+
+/** Pintu ke cache yang tidak bisa dibersihkan sekaligus. */
+@Composable
+private fun MoreCache() {
+    val pulse = LocalPulse.current
+    val inner = pulse.innerCaches()
+    if (inner.isEmpty()) return
+    Heading(t(R.string.one_by_one), Modifier.padding(start = 4.dp, top = 16.dp))
+    Sheet {
+        Line(many(R.plurals.inner_cache, inner.size), sub = t(R.string.inner_cache_sub), size = sz(inner.sumOf { it.innerCache }), leading = { Tile(R.drawable.ic_app_window) }, trailing = { Glyph(R.drawable.ic_chevron_right, modifier = Modifier.padding(end = 12.dp), size = 20.dp) }) { pulse.nav.open(Over.AppCache) }
+    }
+}
+
+@Composable
+private fun Doors() {
+    val pulse = LocalPulse.current
+    val found = pulse.found ?: return
+    val sent = found.whatsApps.sumOf { app -> listOf(WaPart.SENT_VIDEO, WaPart.SENT_PHOTO, WaPart.SENT_DOCUMENT).sumOf { part -> app.parts[part].orEmpty().sumOf { it.size } } }
+    val doors = listOf(
+        Triple(FilesTab.VIDEO, R.drawable.ic_file_video, found.videos.sumOf { it.size }),
+        Triple(FilesTab.WHATSAPP, R.drawable.ic_send, sent),
+        Triple(FilesTab.BIG, R.drawable.ic_file, found.big.sumOf { it.size }),
+    ).filter { it.third > 0 }
+    if (doors.isEmpty()) return
+    Heading(t(R.string.look_in_files), Modifier.padding(start = 4.dp, top = 16.dp))
+    Sheet {
+        doors.forEachIndexed { n, (tab, icon, size) ->
+            if (n > 0) Split(70.dp)
+            Line(if (tab == FilesTab.WHATSAPP) t(R.string.wa_sent_copies) else t(tab.label), size = sz(size), leading = { Tile(icon) }, trailing = { Glyph(R.drawable.ic_chevron_right, modifier = Modifier.padding(end = 12.dp), size = 20.dp) }) { pulse.show(tab) }
+        }
+    }
+}
+
+@Composable
+private fun FilesAsk() {
+    val context = LocalContext.current
+    Sheet(Modifier.padding(bottom = 12.dp)) {
+        Column(Modifier.padding(16.dp), Arrangement.spacedBy(10.dp)) {
+            Text(t(R.string.need_files_title), style = MaterialTheme.typography.titleMedium)
+            Muted(t(R.string.need_files_text))
+            Secondary(t(R.string.allow)) { context.askFiles() }
+        }
+    }
+}
+
+@Composable
+fun Failed() {
+    val pulse = LocalPulse.current
+    Blank(R.drawable.ic_triangle_alert, t(R.string.check_failed), t(R.string.check_failed_text), tint = ink.warn) { Secondary(t(R.string.try_again), icon = R.drawable.ic_refresh_cw) { pulse.check() } }
+}
+
+@Composable
+fun Refresh() {
+    val pulse = LocalPulse.current
+    if (pulse.filesAllowed) IconTap(R.drawable.ic_refresh_cw, t(R.string.check_again), enabled = !pulse.checking) { pulse.check() }
+}

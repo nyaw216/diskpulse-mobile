@@ -1,0 +1,251 @@
+package io.github.nyaw216.diskpulse
+
+import android.text.format.DateUtils
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import io.github.nyaw216.diskpulse.core.FileRec
+import io.github.nyaw216.diskpulse.core.Kind
+import io.github.nyaw216.diskpulse.core.Media
+import java.text.NumberFormat
+
+/** Tanpa isian, teksnya dibaca apa adanya, jadi "10%" tidak dikira penanda isian. */
+@Composable fun t(@StringRes id: Int, vararg args: Any) = if (args.isEmpty()) stringResource(id) else stringResource(id, *args)
+@Composable fun many(id: Int, n: Int, vararg args: Any) = pluralStringResource(id, n, *(if (args.isEmpty()) arrayOf(count(n)) else args))
+@Composable fun sz(bytes: Long) = io.github.nyaw216.diskpulse.core.size(bytes, LocalLanguage.current)
+@Composable fun count(n: Int): String = NumberFormat.getIntegerInstance(LocalLanguage.current).format(n)
+
+/** "3 hari lalu", "7 bulan lalu". */
+@Composable
+fun ago(time: Long): String {
+    val days = ((System.currentTimeMillis() - time) / DAY).toInt()
+    return when {
+        DateUtils.isToday(time) || days < 0 -> t(R.string.today)
+        days < 1 || DateUtils.isToday(time + DAY) -> t(R.string.yesterday)
+        days < 45 -> many(R.plurals.days_ago, days)
+        days < 365 -> many(R.plurals.months_ago, (days / 30.4).toInt())
+        else -> many(R.plurals.years_ago, days / 365)
+    }
+}
+
+@Composable
+fun Glyph(@DrawableRes id: Int, tint: Color = ink.muted, size: Dp = 24.dp, says: String? = null, modifier: Modifier = Modifier) =
+    Icon(painterResource(id), says, modifier.size(size), tint)
+
+/** Tombol ikon dengan bidang tekan 48 dp dan nama untuk pembaca layar. */
+@Composable
+fun IconTap(@DrawableRes id: Int, says: String, tint: Color = ink.text, enabled: Boolean = true, onClick: () -> Unit) =
+    IconButton(onClick, Modifier.size(48.dp), enabled) { Glyph(id, if (enabled) tint else ink.muted.copy(alpha = .5f), says = says) }
+
+@Composable
+fun Heading(text: String, modifier: Modifier = Modifier, action: (@Composable () -> Unit)? = null) =
+    Row(modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(text, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+        action?.invoke()
+    }
+
+@Composable
+fun Muted(text: String, modifier: Modifier = Modifier, maxLines: Int = Int.MAX_VALUE, color: Color = ink.muted, align: TextAlign? = null) =
+    Text(text, modifier, color, maxLines = maxLines, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium, textAlign = align)
+
+/** Lembar tempat daftar. Di tema terang dibatasi garis halus, di tema gelap cukup beda warna. */
+@Composable
+fun Sheet(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) =
+    Surface(modifier.fillMaxWidth(), MaterialTheme.shapes.large, ink.sheet, border = if (ink.dark) null else BorderStroke(1.dp, ink.line)) { Column(content = content) }
+
+@Composable fun Split(inset: Dp = 16.dp) = HorizontalDivider(Modifier.padding(start = inset), color = ink.line.copy(alpha = if (ink.dark) .55f else .8f))
+
+@Composable
+fun Tile(@DrawableRes icon: Int, tint: Color = ink.text) =
+    Box(Modifier.size(40.dp).background(ink.raised, RoundedCornerShape(10.dp)), Alignment.Center) { Glyph(icon, tint, 22.dp) }
+
+/** Judul, keterangan, dan ukuran di kanan. Bila huruf HP besar, ukurannya turun ke bawah judul supaya keduanya tetap terbaca. */
+@Composable
+fun RowScope.Words(title: String, sub: String?, size: String?, subColor: Color = ink.muted, titleLines: Int = 3) {
+    val stacked = LocalDensity.current.fontScale >= 1.3f
+    Column(Modifier.weight(1f)) {
+        Text(title, maxLines = titleLines, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge)
+        if (stacked && size != null) Text(size, style = MaterialTheme.typography.titleMedium)
+        if (sub != null) Muted(sub, color = subColor, maxLines = 3)
+    }
+    if (!stacked && size != null) Text(size, maxLines = 1, style = MaterialTheme.typography.titleMedium)
+}
+
+/** Baris daftar: gambar, judul, keterangan, ukuran, lalu isi di kanan. */
+@Composable
+fun Line(
+    title: String, modifier: Modifier = Modifier, sub: String? = null, subColor: Color = ink.muted, size: String? = null, titleLines: Int = 3, inset: Dp = 16.dp,
+    leading: (@Composable () -> Unit)? = null, trailing: (@Composable RowScope.() -> Unit)? = null, onClickLabel: String? = null, onClick: (() -> Unit)? = null,
+) = Row(
+    (if (onClick != null) modifier.clickable(onClickLabel = onClickLabel, role = Role.Button, onClick = onClick) else modifier).fillMaxWidth().heightIn(min = 64.dp).padding(start = inset, end = if (trailing != null) 4.dp else inset, top = 10.dp, bottom = 10.dp),
+    Arrangement.spacedBy(14.dp), Alignment.CenterVertically,
+) {
+    leading?.invoke()
+    Words(title, sub, size, subColor, titleLines)
+    trailing?.invoke(this)
+}
+
+@Composable
+fun Check(checked: Boolean, says: String, modifier: Modifier = Modifier, color: Color = ink.green, onColor: Color = ink.onGreen, change: (Boolean) -> Unit) = Box(
+    modifier.size(48.dp).toggleable(checked, role = Role.Checkbox, onValueChange = change).semantics { contentDescription = says }, Alignment.Center,
+) { CheckMark(checked, color, onColor) }
+
+@Composable
+fun CheckMark(checked: Boolean, color: Color = ink.green, onColor: Color = ink.onGreen, edge: Color = ink.muted) = Box(
+    Modifier.size(24.dp).background(if (checked) color else Color.Transparent, RoundedCornerShape(7.dp)).border(2.dp, if (checked) color else edge, RoundedCornerShape(7.dp)), Alignment.Center,
+) { if (checked) Glyph(R.drawable.ic_check, onColor, 18.dp) }
+
+/** Tombol utama. Paling banyak satu per layar; merah hanya untuk menghapus file pribadi. */
+@Composable
+fun Primary(text: String, modifier: Modifier = Modifier, red: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) = Button(
+    onClick, modifier.heightIn(min = 56.dp), enabled, RoundedCornerShape(14.dp),
+    ButtonDefaults.buttonColors(if (red) ink.red else ink.green, if (red) ink.onRed else ink.onGreen, ink.raised, ink.muted), contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp),
+) { Text(text, textAlign = TextAlign.Center, style = MaterialTheme.typography.labelLarge) }
+
+@Composable
+fun Secondary(text: String, modifier: Modifier = Modifier, @DrawableRes icon: Int? = null, tint: Color = ink.text, enabled: Boolean = true, onClick: () -> Unit) = Button(
+    onClick, modifier.heightIn(min = 48.dp), enabled, RoundedCornerShape(12.dp),
+    ButtonDefaults.buttonColors(ink.raised, ink.text, ink.raised, ink.muted), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+) {
+    if (icon != null) { Glyph(icon, tint, 20.dp); Spacer(Modifier.width(8.dp)) }
+    Text(text, textAlign = TextAlign.Center, style = MaterialTheme.typography.titleSmall)
+}
+
+@Composable
+fun Quiet(text: String, modifier: Modifier = Modifier, color: Color = ink.greenText, onClick: () -> Unit) =
+    TextButton(onClick, modifier.heightIn(min = 48.dp), colors = ButtonDefaults.textButtonColors(contentColor = color)) { Text(text, textAlign = TextAlign.Center, style = MaterialTheme.typography.titleSmall) }
+
+/** Batang penyimpanan: terpakai, yang bisa dibersihkan, lalu kosong. */
+@Composable
+fun StorageBar(used: Long, clean: Long, total: Long, modifier: Modifier = Modifier) {
+    val (track, usedColor, green, edge) = listOf(ink.raised, ink.used, ink.green, ink.line)
+    Canvas(modifier.fillMaxWidth().height(20.dp)) {
+        val round = CornerRadius(8.dp.toPx())
+        drawRoundRect(track, cornerRadius = round)
+        val gap = 2.dp.toPx()
+        clipPath(Path().apply { addRoundRect(RoundRect(0f, 0f, size.width, size.height, round)) }) {
+            val whole = (used.toFloat() / total.coerceAtLeast(1)).coerceIn(0f, 1f) * size.width
+            // Sekecil apa pun, yang hijau tetap terlihat.
+            val part = if (clean <= 0) 0f else (clean.toFloat() / total.coerceAtLeast(1) * size.width).coerceIn(4.dp.toPx().coerceAtMost(whole), whole)
+            drawRect(usedColor, size = Size((whole - part - (if (part > 0) gap else 0f)).coerceAtLeast(0f), size.height))
+            if (part > 0) drawRect(green, Offset(whole - part, 0f), Size(part, size.height))
+        }
+        drawRoundRect(edge, cornerRadius = round, style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
+    }
+}
+
+@Composable
+fun Legend(color: Color, label: String, value: String, hollow: Boolean = false) = Row(verticalAlignment = Alignment.CenterVertically) {
+    Box(Modifier.size(12.dp).clip(RoundedCornerShape(3.dp)).background(if (hollow) ink.raised else color).then(if (hollow) Modifier.border(1.dp, ink.muted, RoundedCornerShape(3.dp)) else Modifier))
+    Text(label, Modifier.padding(start = 8.dp, end = 6.dp), ink.muted, style = MaterialTheme.typography.bodyMedium)
+    if (value.isNotEmpty()) Text(value, style = MaterialTheme.typography.titleSmall)
+}
+
+/** Keadaan kosong, gagal, atau butuh izin: satu kalimat dan paling banyak satu tombol. */
+@Composable
+fun Blank(@DrawableRes icon: Int, title: String, text: String? = null, modifier: Modifier = Modifier, tint: Color = ink.muted, action: (@Composable () -> Unit)? = null) =
+    Column(modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 48.dp), Arrangement.spacedBy(12.dp), Alignment.CenterHorizontally) {
+        Box(Modifier.size(72.dp).background(ink.raised, RoundedCornerShape(22.dp)), Alignment.Center) { Glyph(icon, tint, 34.dp) }
+        Text(title, Modifier.semantics { heading() }, textAlign = TextAlign.Center, style = MaterialTheme.typography.titleLarge)
+        if (text != null) Text(text, Modifier.widthIn(max = 420.dp), ink.muted, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyLarge)
+        action?.let { Box(Modifier.padding(top = 8.dp)) { it() } }
+    }
+
+fun iconOf(kind: Kind): Int = when (kind) {
+    Kind.VIDEO -> R.drawable.ic_file_video
+    Kind.PHOTO -> R.drawable.ic_file_image
+    Kind.AUDIO -> R.drawable.ic_file_audio
+    Kind.DOCUMENT -> R.drawable.ic_file_text
+    Kind.ARCHIVE -> R.drawable.ic_file_archive
+    Kind.APK -> R.drawable.ic_package
+    Kind.OTHER -> R.drawable.ic_file
+}
+
+/** Gambar kecil foto atau video; jenis lain memakai ikonnya. */
+@Composable
+fun Thumb(file: FileRec, media: Media?, modifier: Modifier = Modifier, iconSize: Dp = 28.dp) {
+    val context = LocalContext.current
+    val key = Thumbs.key(file)
+    val image by produceState(Thumbs.peek(key), key) { if (value == null) value = Thumbs.of(context, file, media) }
+    Box(modifier.background(ink.raised), Alignment.Center) {
+        image?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) } ?: Glyph(iconOf(file.kind), size = iconSize)
+    }
+}
+
+@Composable
+fun AppIcon(pkg: String, size: Dp = 40.dp) {
+    val context = LocalContext.current
+    val image by produceState(Thumbs.peek("app:$pkg"), pkg) { if (value == null) value = Thumbs.icon(context, pkg) }
+    Box(Modifier.size(size), Alignment.Center) { image?.let { Image(it, null, Modifier.fillMaxSize()) } ?: Tile(R.drawable.ic_package) }
+}
+
+/** Bidang bawah yang selalu terlihat, tempat tombol utama halaman. */
+@Composable
+fun BottomBar(content: @Composable ColumnScope.() -> Unit) = Surface(color = ink.canvas) {
+    Column { HorizontalDivider(color = ink.line); Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), content = content) }
+}
+
+@Composable
+fun Pill(text: String, modifier: Modifier = Modifier) =
+    Text(text, modifier.background(Color(0xCC0E1114), RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 2.dp), Color.White, maxLines = 1, style = MaterialTheme.typography.labelSmall)

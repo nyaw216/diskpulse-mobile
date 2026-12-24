@@ -1,0 +1,100 @@
+package io.github.nyaw216.diskpulse
+
+import android.content.ContentUris
+import android.content.ContentValues
+import android.content.Context
+import android.media.MediaScannerConnection
+import android.net.Uri
+import android.os.Bundle
+import android.provider.MediaStore
+import android.system.ErrnoException
+import android.system.Os
+import android.system.OsConstants
+import io.github.nyaw216.diskpulse.core.Disk
+import io.github.nyaw216.diskpulse.core.Media
+import io.github.nyaw216.diskpulse.core.Stat
+import io.github.nyaw216.diskpulse.core.Trash
+import io.github.nyaw216.diskpulse.core.Type
+import io.github.nyaw216.diskpulse.core.trashedName
+import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+
+object PhoneDisk : Disk {
+    override fun list(path: String): Array<String>? = File(path).list()
+
+    override fun stat(path: String): Stat? = try {
+        val s = Os.lstat(path)
+        val type = if (OsConstants.S_ISREG(s.st_mode)) Type.FILE else if (OsConstants.S_ISDIR(s.st_mode)) Type.FOLDER else Type.OTHER
+        Stat(s.st_size, s.st_mtim.tv_sec * 1000 + s.st_mtim.tv_nsec / 1_000_000, type)
+    } catch (_: ErrnoException) {
+        null
+    }
+
+    override fun delete(path: String): Boolean = File(path).delete()
+}
+
+private val FILES: Uri = MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL)
+
+/** Sampah milik Android: file ditandai lewat MediaStore, dan bisa untuk semua jenis file selama akses semua file aktif. */
+class PhoneTrash(private val context: Context) : Trash {
+    private val resolver = context.contentResolver
+
+    private fun <T> row(where: String, value: String, column: String, read: (android.database.Cursor) -> T): T? {
+        val query = Bundle().apply {
+            putString("android:query-arg-sql-selection", "$where=?")
+            putStringArray("android:query-arg-sql-selection-args", arrayOf(value))
+            putInt(MediaStore.QUERY_ARG_MATCH_TRASHED, MediaStore.MATCH_INCLUDE)
+        }
+        return resolver.query(FILES, arrayOf(column), query, null)?.use { if (it.moveToFirst()) read(it) else null }
+    }
+
+    private fun idOf(path: String): Long? = row(MediaStore.MediaColumns.DATA, path, MediaStore.MediaColumns._ID) { it.getLong(0) }
+
+    /** File yang belum dikenal MediaStore didaftarkan dulu. */
+    private fun find(path: String): Long? = idOf(path) ?: run {
+        val done = CountDownLatch(1)
+        MediaScannerConnection.scanFile(context, arrayOf(path), null) { _, _ -> done.countDown() }
+        done.await(10, TimeUnit.SECONDS)
+        idOf(path)
+    }
+
+    private fun mark(path: String, trashed: Boolean): Long? = try {
+        find(path)?.takeIf { id ->
+            resolver.update(ContentUris.withAppendedId(FILES, id), ContentValues().apply { put(MediaStore.MediaColumns.IS_TRASHED, if (trashed) 1 else 0) }, null, null) > 0
+        }
+    } catch (_: Exception) {
+        // MediaProvider melempar bermacam-macam jenis, tergantung versi dan merek HP. Hasil akhirnya dinilai dari file di disk.
+        null
+    }
+
+    private fun pathOf(id: Long): String? = row(MediaStore.MediaColumns._ID, id.toString(), MediaStore.MediaColumns.DATA) { it.getString(0) }
+
+    override fun put(path: String): String? {
+        val id = mark(path, true)
+        if (PhoneDisk.stat(path) != null) return null
+        id?.let(::pathOf)?.takeIf { PhoneDisk.stat(it) != null }?.let { return it }
+        val folder = path.substringBeforeLast('/')
+        return PhoneDisk.list(folder)?.firstOrNull { trashedName(it)?.first == path.substringAfterLast('/') }?.let { "$folder/$it" }
+    }
+
+    override fun back(trashed: String, path: String): String? {
+        val id = mark(trashed, false)
+        if (PhoneDisk.stat(trashed) != null) return null
+        return if (PhoneDisk.stat(path) != null) path else id?.let(::pathOf)
+    }
+}
+
+/** Yang dicatat Android tentang tiap foto dan video, menurut alamatnya. */
+fun mediaIndex(context: Context): Map<String, Media> {
+    val found = HashMap<String, Media>()
+    val columns = arrayOf(MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DATA, MediaStore.MediaColumns.DURATION, MediaStore.MediaColumns.DATE_TAKEN)
+    val where = "${MediaStore.Files.FileColumns.MEDIA_TYPE} IN (${MediaStore.Files.FileColumns.MEDIA_TYPE_IMAGE}, ${MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO})"
+    context.contentResolver.query(FILES, columns, where, null, null)?.use {
+        while (it.moveToNext()) {
+            val path = it.getString(1) ?: continue
+            found[path] = Media(it.getLong(0), it.getLong(2).takeIf { ms -> ms > 0 }, it.getLong(3).takeIf { ms -> ms > 0 })
+        }
+    }
+    return found
+}
