@@ -82,7 +82,7 @@
     <string name="need_files_title">Izinkan akses file</string>
     <string name="need_files_text">Tanpa izin ini, DiskPulse tidak bisa melihat apa yang memenuhi HP-mu.</string>
     <string name="need_usage_title">Lihat ukuran tiap aplikasi</string>
-    <string name="need_usage_text">Dengan izin akses penggunaan, ukuran aplikasi, cache-nya, dan kapan terakhir dibuka bisa terlihat.</string>
+    <string name="need_usage_text">Android meminta izin Akses penggunaan untuk ini.</string>
     <string name="show_how">Lihat caranya</string>
     <string name="allowed">Diizinkan</string>
     <string name="not_allowed">Belum diizinkan</string>
@@ -104,6 +104,14 @@
     <!-- Bersihkan -->
     <string name="checking">Memeriksa…</string>
     <string name="can_clean">%s bisa dibersihkan</string>
+    <string name="still_full">Masih hampir penuh</string>
+    <string name="see_largest">Lihat yang paling besar</string>
+    <plurals name="chat_backups">
+        <item quantity="other">%s cadangan chat</item>
+    </plurals>
+    <plurals name="others">
+        <item quantity="other">%s lainnya</item>
+    </plurals>
     <string name="all_clean">Sudah bersih</string>
     <string name="only_inner">Tinggal cache per aplikasi</string>
     <string name="only_empty">Tinggal folder kosong</string>
@@ -142,16 +150,16 @@
     <string name="clean_empty_what">Folder yang benar-benar tidak ada isinya.</string>
     <string name="clean_empty_effect">Tidak menambah ruang, hanya merapikan.</string>
     <string name="clean_backup">Cadangan chat lama %s</string>
-    <string name="clean_backup_short">WhatsApp membuatnya lagi dalam beberapa hari</string>
+    <string name="clean_backup_short">Cadangan terbaru tidak ikut</string>
     <string name="clean_backup_what">Cadangan harian yang lebih lama. Cadangan terbaru tidak ikut.</string>
     <string name="clean_backup_effect">Kamu hanya bisa memulihkan chat dari cadangan terbaru.</string>
     <string name="clean_trash">Sampah</string>
-    <string name="clean_trash_short">Setelah dikosongkan, tidak bisa dikembalikan</string>
+    <string name="clean_trash_short">Dihapus permanen</string>
     <string name="clean_trash_what">File yang sudah kamu hapus dari DiskPulse, Galeri, dan aplikasi lain.</string>
     <string name="clean_trash_effect">Hilang selamanya sekarang, tanpa menunggu 30 hari.</string>
     <string name="clean_leftover">Sisa aplikasi yang sudah di-uninstall</string>
-    <string name="clean_leftover_short">%s. Bisa berisi foto atau unduhanmu.</string>
-    <string name="clean_leftover_what">Folder milik aplikasi yang sudah tidak terpasang.</string>
+    <string name="clean_leftover_short">Bisa berisi foto atau unduhanmu</string>
+    <string name="clean_leftover_what">Folder milik %s, yang sudah tidak terpasang.</string>
     <string name="clean_leftover_effect">Foto atau unduhan yang disimpan aplikasi itu di sini ikut hilang.</string>
     <string name="one_by_one">Cache per aplikasi</string>
     <string name="cache_how">Tekan aplikasinya, buka %1$s, lalu %2$s.</string>
@@ -367,7 +375,7 @@
 
     <!-- Riwayat -->
     <string name="empty_history">Belum ada riwayat</string>
-    <string name="empty_history_text">Yang kamu hapus akan tercatat di sini, dan yang masuk Sampah bisa dikembalikan.</string>
+    <string name="empty_history_text">Yang kamu hapus akan tercatat di sini.</string>
     <string name="was_deleted">Dihapus permanen</string>
     <string name="was_trashed">Masuk Sampah</string>
     <string name="was_emptied">Sampah dikosongkan</string>
@@ -387,7 +395,7 @@
     <string name="theme_dark">Gelap</string>
     <string name="when_deleting">Pilihan awal saat menghapus file</string>
     <string name="locked_folders">Folder terkunci</string>
-    <string name="locked_folders_sub">DiskPulse tidak menawarkan atau menghapus apa pun di dalamnya</string>
+    <string name="locked_folders_sub">Isinya tidak pernah ditawarkan atau dihapus</string>
     <string name="empty_locks">Belum ada folder terkunci</string>
     <string name="add_folder">Tambah folder</string>
     <string name="choose_folder">Pilih folder</string>
@@ -430,7 +438,7 @@
     <string name="help_files_1">Tekan gambarnya untuk melihat atau memutarnya.</string>
     <string name="help_files_2">Tekan centangnya untuk memilih.</string>
     <string name="help_files_3">Pilih otomatis mencentang yang tidak perlu dan menyisakan yang terbaik.</string>
-    <string name="help_files_4">Tekan Hapus, lalu pilih Pindahkan ke Sampah atau Hapus permanen.</string>
+    <string name="help_files_4">Tekan Hapus, lalu pilih Ke Sampah atau Hapus permanen.</string>
     <string name="help_apps_1">Tekan namanya untuk melihat ukuran aplikasi, data, dan cache-nya.</string>
     <string name="help_apps_2">Uninstall menghapus aplikasi beserta datanya.</string>
     <string name="help_usage_1">Buka akses penggunaan, lalu nyalakan DiskPulse. Kalau tombolnya abu-abu dan tidak bisa digeser, tekan sekali.</string>

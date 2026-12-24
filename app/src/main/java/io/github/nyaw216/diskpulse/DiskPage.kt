@@ -62,7 +62,8 @@ class Node(
 )
 
 private fun List<AppInfo>.mediaOwner(pkg: String) = firstOrNull { it.pkg == pkg }?.label ?: nameWithoutApp(pkg)
-private fun Pulse.mediaOwner(pkg: String) = apps.orEmpty().mediaOwner(pkg)
+/** Folder media milik aplikasi disebut menurut aplikasinya, bukan nama paketnya. */
+private fun Pulse.folderTitle(at: String) = at.substringAfterLast('/').let { if (at.endsWith("/Android/media/$it")) apps.orEmpty().mediaOwner(it) else it }
 
 @StringRes
 fun refusalText(refusal: Refusal): Int = when (refusal) {
@@ -144,7 +145,7 @@ fun DiskPage() {
             "" -> t(R.string.tab_disk)
             "apps" -> t(R.string.zone_app)
             "games" -> t(R.string.zone_game)
-            else -> if (at.substringBeforeLast('/').endsWith("/Android/media")) t(R.string.files_of, pulse.mediaOwner(at.substringAfterLast('/'))) else at.substringAfterLast('/')
+            else -> pulse.folderTitle(at)
         }
         if (at.isEmpty()) TitleBar(title, help = Topic.DISK) { Refresh() }
         else TitleBar(title, back = true, help = Topic.DISK)
@@ -236,7 +237,7 @@ private fun NodeRow(node: Node, first: Boolean, last: Boolean, open: (Node) -> U
                     lock != null -> IconTap(R.drawable.ic_lock, t(R.string.why_not, node.name), ink.muted) { explain = !explain }
                     node.id == "trash" -> IconTap(R.drawable.ic_trash_2, t(R.string.empty_trash)) { pulse.nav.cleaning = Cleaning(pulse.found?.clean.orEmpty().filter { it.rule == Rule.TRASH }, false, null) }
                     node.app != null -> IconTap(R.drawable.ic_trash_2, t(R.string.uninstall_x, node.name)) { context.uninstall(node.app.pkg) }
-                    else -> IconTap(R.drawable.ic_trash_2, t(R.string.delete_x, node.name)) { pulse.nav.asking = Asking(listOfNotNull(node.file), node.folder, Page.DISK) }
+                    else -> IconTap(R.drawable.ic_trash_2, t(R.string.delete_x, node.name)) { pulse.nav.asking = Asking(listOfNotNull(node.file), node.folder, Page.DISK, node.folder?.let { pulse.folderTitle(it.path) }.orEmpty()) }
                 }
             },
         )

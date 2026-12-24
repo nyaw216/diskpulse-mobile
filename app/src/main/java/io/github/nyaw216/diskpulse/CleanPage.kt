@@ -90,13 +90,17 @@ fun CleanPage() {
     val label = cleanAmount(total, cacheOn && cacheSize == null)
     val ready = pulse.apps != null && (found != null || !pulse.filesAllowed)
 
+    // Yang aman sudah habis tetapi HP-nya tetap hampir penuh: antar ke file yang paling banyak memakan tempat.
+    val more = found?.takeIf { it.tight && label.isEmpty() }?.largest?.first
     val action: @Composable () -> Unit = {
-        if (ready && (chosen.isNotEmpty() || cacheOn)) Primary(if (label.isEmpty()) t(R.string.clean) else t(R.string.clean_amount, label), Modifier.fillMaxWidth()) { pulse.nav.cleaning = Cleaning(chosen, cacheOn, cacheSize) }
+        if (ready && more != null) Primary(t(R.string.see_largest), Modifier.fillMaxWidth()) { pulse.show(more) }
+        else if (ready && (chosen.isNotEmpty() || cacheOn)) Primary(if (label.isEmpty()) t(R.string.clean) else t(R.string.clean_amount, label), Modifier.fillMaxWidth()) { pulse.nav.cleaning = Cleaning(chosen, cacheOn, cacheSize) }
     }
     val primary = found?.volumes?.any { it.primary } ?: true
     val title = when {
         label.isNotEmpty() -> t(R.string.can_clean, label)
         !pulse.filesAllowed || pulse.failed -> t(R.string.not_checked)
+        found?.tight == true -> t(R.string.still_full)
         primary && pulse.innerCaches().isNotEmpty() -> t(R.string.only_inner)
         chosen.isNotEmpty() -> t(R.string.only_empty)
         else -> t(R.string.all_clean)
@@ -121,7 +125,7 @@ fun CleanPage() {
             LazyColumn(Modifier.weight(.58f).fillMaxHeight(), contentPadding = padding, content = list)
         } else {
             LazyColumn(Modifier.weight(1f), contentPadding = padding) { item { head() }; list() }
-            if (ready && (chosen.isNotEmpty() || cacheOn)) BottomBar { action() }
+            if (ready && (more != null || chosen.isNotEmpty() || cacheOn)) BottomBar { action() }
         }
     }
 }
@@ -203,7 +207,7 @@ private fun Row(id: String, name: String, size: String?, icon: Int, checked: Boo
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Check(checked, name, Modifier.padding(start = 6.dp), change = set)
             Row(Modifier.weight(1f).clickable(onClickLabel = t(R.string.details)) { open = !open }.semantics { stateDescription = state }.heightIn(min = 64.dp).padding(start = 6.dp, end = 12.dp, top = 10.dp, bottom = 10.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-                if (LocalDensity.current.fontScale < 1.6f) Tile(icon) // Di huruf terbesar, ruangnya dipakai untuk tulisan.
+                if (LocalDensity.current.fontScale < 1.6f && LocalConfiguration.current.screenWidthDp >= 380) Tile(icon) // Di layar sempit dan huruf terbesar, ruangnya dipakai untuk tulisan.
                 Words(name, sub, size)
                 Glyph(if (open) R.drawable.ic_chevron_up else R.drawable.ic_chevron_down, size = 20.dp)
             }
@@ -219,18 +223,17 @@ private fun CleanRow(item: CleanItem, checked: Boolean, set: (Boolean) -> Unit) 
     val sub = when (item.rule) {
         Rule.OLD_BACKUP -> t(R.string.clean_backup_short)
         Rule.TRASH -> t(R.string.clean_trash_short)
-        Rule.LEFTOVER -> t(R.string.clean_leftover_short, nameWithoutApp(item.owner!!))
+        Rule.LEFTOVER -> t(R.string.clean_leftover_short)
         else -> null
     }
     Row(item.id, ruleName(item), if (item.rule == Rule.EMPTY) count(folders) else sz(item.size), ruleIcon(item.rule), checked, set, sub) {
-        Detail(t(R.string.contents), t(when (item.rule) {
+        Detail(t(R.string.contents), if (item.rule == Rule.LEFTOVER) t(R.string.clean_leftover_what, nameWithoutApp(item.owner!!)) else t(when (item.rule) {
             Rule.APK -> R.string.clean_apk_what
             Rule.FAILED -> R.string.clean_failed_what
             Rule.STATUS -> R.string.clean_status_what
             Rule.EMPTY -> R.string.clean_empty_what
             Rule.OLD_BACKUP -> R.string.clean_backup_what
-            Rule.TRASH -> R.string.clean_trash_what
-            Rule.LEFTOVER -> R.string.clean_leftover_what
+            else -> R.string.clean_trash_what
         }))
         Detail(t(R.string.effect), t(when (item.rule) {
             Rule.APK -> R.string.clean_apk_effect

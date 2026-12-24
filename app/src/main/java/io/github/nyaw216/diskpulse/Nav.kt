@@ -42,7 +42,7 @@ sealed interface Over {
 }
 
 /** Yang ditanyakan sebelum menghapus: file pilihan, atau satu folder. */
-class Asking(val files: List<FileRec>, val folder: Folder?, val page: Page)
+class Asking(val files: List<FileRec>, val folder: Folder?, val page: Page, val name: String = folder?.name.orEmpty())
 
 /** Yang akan dibersihkan, dibekukan saat tombolnya ditekan: yang dihapus persis yang tertulis di lembarnya. */
 class Cleaning(val items: List<CleanItem>, val cache: Boolean, val cacheSize: Long?)

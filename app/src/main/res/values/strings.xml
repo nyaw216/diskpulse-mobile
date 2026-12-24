@@ -96,7 +96,7 @@
     <string name="need_files_title">Allow file access</string>
     <string name="need_files_text">Without it, DiskPulse can’t see what is filling up your phone.</string>
     <string name="need_usage_title">See the size of each app</string>
-    <string name="need_usage_text">With usage access, you can see each app’s size, its cache, and when you last opened it.</string>
+    <string name="need_usage_text">Android asks for the Usage access permission for this.</string>
     <string name="show_how">Show me how</string>
     <string name="allowed">Allowed</string>
     <string name="not_allowed">Not allowed yet</string>
@@ -118,6 +118,16 @@
     <!-- Bersihkan -->
     <string name="checking">Checking…</string>
     <string name="can_clean">%s can be cleaned up</string>
+    <string name="still_full">Still almost full</string>
+    <string name="see_largest">See what’s largest</string>
+    <plurals name="chat_backups">
+        <item quantity="one">%s chat backup</item>
+        <item quantity="other">%s chat backups</item>
+    </plurals>
+    <plurals name="others">
+        <item quantity="one">%s other</item>
+        <item quantity="other">%s others</item>
+    </plurals>
     <string name="all_clean">All clean</string>
     <string name="only_inner">Only app-by-app cache left</string>
     <string name="only_empty">Only empty folders left</string>
@@ -156,16 +166,16 @@
     <string name="clean_empty_what">Folders with nothing in them at all.</string>
     <string name="clean_empty_effect">This frees no space, it only tidies up.</string>
     <string name="clean_backup">Old %s chat backups</string>
-    <string name="clean_backup_short">WhatsApp makes new ones within days</string>
+    <string name="clean_backup_short">The latest backup is kept</string>
     <string name="clean_backup_what">Older daily backups. The latest one is never included.</string>
     <string name="clean_backup_effect">You can only restore chats from the latest backup.</string>
     <string name="clean_trash">Trash</string>
-    <string name="clean_trash_short">Can’t be restored once emptied</string>
+    <string name="clean_trash_short">Deleted permanently</string>
     <string name="clean_trash_what">Files you already deleted from DiskPulse, your gallery and other apps.</string>
     <string name="clean_trash_effect">Gone for good now, instead of after 30 days.</string>
     <string name="clean_leftover">Leftovers from an uninstalled app</string>
-    <string name="clean_leftover_short">%s. May hold your photos or downloads.</string>
-    <string name="clean_leftover_what">A folder from an app that is no longer installed.</string>
+    <string name="clean_leftover_short">May hold your photos or downloads</string>
+    <string name="clean_leftover_what">A folder that belongs to %s, which is no longer installed.</string>
     <string name="clean_leftover_effect">Any photos or downloads that app kept here are deleted too.</string>
     <string name="one_by_one">Clear cache app by app</string>
     <string name="cache_how">Tap an app, open %1$s, then %2$s.</string>
@@ -389,7 +399,7 @@
 
     <!-- Riwayat -->
     <string name="empty_history">No history yet</string>
-    <string name="empty_history_text">What you delete is listed here, and you can restore anything that went to the trash.</string>
+    <string name="empty_history_text">Everything you delete is listed here.</string>
     <string name="was_deleted">Deleted permanently</string>
     <string name="was_trashed">Moved to trash</string>
     <string name="was_emptied">Trash emptied</string>
@@ -409,7 +419,7 @@
     <string name="theme_dark">Dark</string>
     <string name="when_deleting">Default when deleting files</string>
     <string name="locked_folders">Locked folders</string>
-    <string name="locked_folders_sub">DiskPulse won’t suggest or delete anything inside</string>
+    <string name="locked_folders_sub">Their contents are never offered or deleted</string>
     <string name="empty_locks">No locked folders yet</string>
     <string name="add_folder">Add a folder</string>
     <string name="choose_folder">Choose a folder</string>

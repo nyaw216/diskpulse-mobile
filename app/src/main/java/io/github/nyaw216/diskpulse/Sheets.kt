@@ -7,6 +7,7 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,7 +19,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -75,6 +78,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import io.github.nyaw216.diskpulse.core.CleanItem
+import io.github.nyaw216.diskpulse.core.FileRec
 import io.github.nyaw216.diskpulse.core.Group
 import io.github.nyaw216.diskpulse.core.Guard
 import io.github.nyaw216.diskpulse.core.Item
@@ -122,18 +126,18 @@ fun CleanSheet(cleaning: Cleaning) {
     val (items, cache) = cleaning.items.sortedByDescending { it.size } to cleaning.cache
     val label = cleanAmount(items.sumOf { it.size } + if (cache) cleaning.cacheSize ?: 0 else 0, cache && cleaning.cacheSize == null)
     val close = { pulse.nav.cleaning = null }
-    // Isi Sampah tadinya file pribadi, jadi tombolnya merah seperti menghapus.
     val trash = !cache && items.isNotEmpty() && items.all { it.rule == Rule.TRASH }
     BottomSheet(
         if (trash) t(R.string.empty_trash_ask) else if (label.isEmpty()) t(R.string.clean_ask) else t(R.string.clean_ask_amount, label), close,
         foot = { hide ->
             if (items.isNotEmpty()) Muted(t(R.string.clean_forever), Modifier.fillMaxWidth().padding(bottom = 6.dp), align = TextAlign.Center)
-            Primary(if (trash) t(R.string.empty_trash_amount, label) else if (label.isEmpty()) t(R.string.clean) else t(R.string.clean_amount, label), Modifier.fillMaxWidth(), red = trash) { hide { close(); pulse.clean(cleaning.items, cache) } }
+            // Yang ada akibatnya memakai tombol merah.
+            Primary(if (trash) t(R.string.empty_trash_amount, label) else if (label.isEmpty()) t(R.string.clean) else t(R.string.clean_amount, label), Modifier.fillMaxWidth(), red = items.any { !it.rule.safe }) { hide { close(); pulse.clean(cleaning.items, cache) } }
             Quiet(t(R.string.cancel), Modifier.fillMaxWidth(), ink.text) { hide(close) }
         },
     ) {
         if (cache && cleaning.cacheSize != null && items.all { it.size < cleaning.cacheSize }) CacheLine(cleaning.cacheSize)
-        for (item in items) Included(item)
+        for (item in items) Included(item, opened = trash)
         if (cache && (cleaning.cacheSize == null || items.any { it.size >= cleaning.cacheSize })) CacheLine(cleaning.cacheSize)
     }
 }
@@ -142,14 +146,15 @@ fun CleanSheet(cleaning: Cleaning) {
 private fun CacheLine(size: Long?) = Line(t(R.string.app_cache), sub = t(R.string.app_cache_asks), size = size?.let { sz(it) }, inset = 0.dp, trailing = { Spacer(Modifier.width(20.dp)) })
 
 @Composable
-private fun Included(item: CleanItem) = Column {
-    var open by rememberSaveable(item.id) { mutableStateOf(false) }
+private fun Included(item: CleanItem, opened: Boolean) = Column {
+    // Sampah juga berisi yang dibuang dari Galeri, jadi isinya langsung diperlihatkan.
+    var open by rememberSaveable(item.id) { mutableStateOf(opened) }
     val amount = many(R.plurals.files, item.targets.count { !it.folder })
     Line(
         ruleName(item), sub = when (item.rule) { Rule.EMPTY -> null; Rule.LEFTOVER -> nameWithoutApp(item.owner!!) + " · " + amount; else -> amount }, size = if (item.rule == Rule.EMPTY) count(item.targets.size) else sz(item.size),
         inset = 0.dp, trailing = { Glyph(if (open) R.drawable.ic_chevron_up else R.drawable.ic_chevron_down, size = 20.dp) }, onClickLabel = t(R.string.details), onClick = { open = !open },
     )
-    if (open) Box(Modifier.padding(end = 4.dp, bottom = 8.dp)) { Names(item, 20) }
+    if (open) Box(Modifier.padding(end = 4.dp, bottom = 8.dp)) { Names(item, if (opened) 5 else 20) }
     Split(0.dp)
 }
 
@@ -167,6 +172,7 @@ fun kindName(kind: Kind, n: Int): String = many(when (kind) {
 /** "12 foto dan 2 dokumen". Lebih dari dua jenis cukup disebut file. */
 @Composable
 fun things(names: List<String>): String {
+    if (names.isNotEmpty() && names.all { it.startsWith("msgstore") }) return many(R.plurals.chat_backups, names.size)
     val kinds = names.groupingBy { io.github.nyaw216.diskpulse.core.kindOf(it) }.eachCount().entries.sortedByDescending { it.value }
     return when (kinds.size) {
         1 -> kindName(kinds[0].key, kinds[0].value)
@@ -206,7 +212,7 @@ fun DeleteSheet(asking: Asking) {
     val close = { pulse.nav.asking = null }
     val what = things(files.map { it.name })
     BottomSheet(
-        if (asking.folder == null) t(R.string.delete_ask, what) else t(R.string.delete_ask_in, what, asking.folder.name), close,
+        if (asking.folder == null) t(R.string.delete_ask, what) else t(R.string.delete_ask_in, what, asking.name), close,
         foot = { hide ->
             Primary(t(if (forever) R.string.delete_forever_amount else R.string.move_to_trash_amount, sz(size)), Modifier.fillMaxWidth(), red = true, enabled = files.isNotEmpty()) {
                 hide {
@@ -223,6 +229,7 @@ fun DeleteSheet(asking: Asking) {
         // Folder yang sama untuk semua file cukup disebut sekali.
         val one = files.mapTo(HashSet()) { it.folder.path }.singleOrNull()
         Column(Modifier.padding(top = 14.dp, bottom = 10.dp), Arrangement.spacedBy(8.dp)) {
+            files.groupingBy { it.kind }.eachCount().takeIf { asking.folder != null && it.size > 2 }?.let { kinds -> Note(R.drawable.ic_folder, kinds.entries.sortedByDescending { it.value }.map { (kind, n) -> if (kind == Kind.OTHER) many(R.plurals.others, n) else kindName(kind, n) }.joinToString(" · ")) }
             for ((why, n) in doomed.refused) Note(R.drawable.ic_lock, if (why == Refusal.LATEST_BACKUP) t(R.string.kept_backup) else many(R.plurals.skipped, n))
             if (doomed.spared > 0) Note(R.drawable.ic_circle_check, many(R.plurals.spared, doomed.spared), ink.greenText)
             if (files.any { it.kind == Kind.PHOTO || it.kind == Kind.VIDEO }) Note(R.drawable.ic_cloud, t(R.string.cloud_note))
@@ -344,8 +351,28 @@ fun ReportSheet(report: Report) {
             if (report.cacheAllowed == true && report.cache < 1_000_000) Muted(t(R.string.cache_little))
             restoreProblem(problem)?.let { Muted(it, color = ink.warn) }
             if (report.cacheAllowed == false) Muted(t(R.string.cache_declined))
+            if (!trashed && !pulse.checking) pulse.found?.takeIf { it.tight }?.largest?.let { (tab, files) -> StillFull(files) { close(); pulse.show(tab) } }
             for ((outcome, items) in left.groupBy { it.outcome }.entries.sortedByDescending { it.value.size }) if (outcome != null) Problem(outcomeText(outcome), items)
             Spacer(Modifier.height(4.dp))
+        }
+    }
+}
+
+/** Setelah dibersihkan pun masih hampir penuh: tiga yang paling besar, dan jalan ke sana. */
+@Composable
+private fun StillFull(files: List<FileRec>, open: () -> Unit) = Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(ink.raised).clickable(role = Role.Button, onClick = open).padding(14.dp), Arrangement.spacedBy(10.dp)) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(t(R.string.still_full), style = MaterialTheme.typography.titleMedium)
+            Muted(t(R.string.see_largest))
+        }
+        Glyph(R.drawable.ic_chevron_right, size = 20.dp)
+    }
+    Row(Modifier.clearAndSetSemantics {}, Arrangement.spacedBy(8.dp)) {
+        val media = LocalPulse.current.found?.library?.media.orEmpty()
+        for (file in files.take(3)) Box(Modifier.weight(1f).aspectRatio(1.35f).clip(RoundedCornerShape(10.dp))) {
+            Thumb(file, media[file.path], Modifier.fillMaxSize())
+            Box(Modifier.align(Alignment.BottomStart).padding(6.dp)) { Pill(sz(file.size)) }
         }
     }
 }

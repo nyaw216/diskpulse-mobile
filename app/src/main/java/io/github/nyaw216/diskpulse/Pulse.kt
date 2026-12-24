@@ -74,6 +74,8 @@ class Found(
 ) {
     val videos: List<FileRec>
     val photos: List<FileRec>
+    /** Kurang dari sepersepuluh yang kosong: HP mulai melambat, dan "sudah bersih" bukan kabar yang benar. */
+    val tight: Boolean = volumes.sumOf { it.free } < volumes.sumOf { it.total } / 10
     val big: List<FileRec> = library.files.filter { it.size >= BIG }.sortedByDescending { it.size }.take(200)
 
     init {
@@ -81,6 +83,9 @@ class Found(
         videos = mine.filter { it.kind == Kind.VIDEO }.sortedByDescending { it.size }
         photos = mine.filter { it.kind == Kind.PHOTO && !it.folder.path.contains("Stickers", ignoreCase = true) }.sortedByDescending { it.size }
     }
+
+    /** Tab dengan isi terbanyak, untuk yang masih butuh ruang. */
+    val largest: Pair<FilesTab, List<FileRec>>? = listOf(FilesTab.VIDEO to videos, FilesTab.PHOTO to photos).filter { it.second.isNotEmpty() }.maxByOrNull { (_, files) -> files.sumOf { it.size } }
 }
 
 /** Penghapusan yang sedang berjalan. */
