@@ -27,6 +27,12 @@ class Folder(val name: String, val parent: Folder?) {
     /** False bila isinya tidak bisa didaftar. */
     var readable = true
 
+    /** Isi lain yang tidak dihitung: file di Sampah, tautan, dan sejenisnya. */
+    var others = 0
+
+    /** Benar-benar tidak berisi apa pun, termasuk di dalam subfoldernya. */
+    val empty: Boolean get() = readable && others == 0 && files.isEmpty() && folders.all { it.empty }
+
     val path: String get() = if (parent == null) name else parent.path + "/" + name
     val root: Folder get() = parent?.root ?: this
 }
