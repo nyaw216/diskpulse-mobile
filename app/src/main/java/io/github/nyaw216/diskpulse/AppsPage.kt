@@ -8,7 +8,6 @@ import android.content.Intent
 import android.content.pm.PackageInstaller
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -23,7 +22,6 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -64,7 +62,10 @@ fun AppsPage() {
     val listed = if (query.isBlank()) mine else pulse.apps?.filter { it.launchable && it.pkg != context.packageName }
     Column(Modifier.fillMaxSize()) {
         TitleBar(t(R.string.tab_apps), help = Topic.APPS)
-        if (mine == null || listed == null) return@Column LinearProgressIndicator(Modifier.fillMaxWidth().padding(16.dp), ink.green, ink.raised)
+        if (mine == null || listed == null) return@Column Column(Modifier.padding(16.dp), Arrangement.spacedBy(12.dp)) {
+            Muted(t(R.string.checking))
+            LinearProgressIndicator(Modifier.fillMaxWidth(), ink.green, ink.raised)
+        }
         val shown = listed.filter { (!rare || it.rare()) && it.label.contains(query.trim(), ignoreCase = true) }.sortedWith(
             when (if (usage) sort else AppSort.NAME) {
                 AppSort.BIGGEST -> compareByDescending { it.size?.total ?: 0 }
@@ -86,10 +87,10 @@ fun AppsPage() {
                 Column {
                     OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), placeholder = { Text(t(R.string.search_apps)) }, leadingIcon = { Glyph(R.drawable.ic_search) }, singleLine = true, shape = MaterialTheme.shapes.medium,
                         trailingIcon = if (query.isEmpty()) null else ({ IconTap(R.drawable.ic_x, t(R.string.clear)) { query = "" } }))
-                    if (usage) Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 4.dp), Arrangement.spacedBy(8.dp)) {
-                        for (choice in AppSort.entries) Chip(t(choice.label), null, sort == choice) { sort = choice }
-                        val unused = mine.filter { it.rare() }
-                        if (unused.isNotEmpty() || rare) Chip(t(R.string.rarely_opened), count(unused.size), rare) { rare = !rare }
+                    if (usage) FlowRow(Modifier.fillMaxWidth().padding(vertical = 4.dp), Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
+                        SortMenu(AppSort.entries.map { it.label }, sort.ordinal) { sort = AppSort.entries[it] }
+                        val unused = mine.count { it.rare() }
+                        if (unused > 0 || rare) Toggle(t(R.string.rarely_opened), count(unused), rare) { rare = it }
                     }
                 }
             }
@@ -175,7 +176,7 @@ fun AppCachePage() {
                 Column(Modifier.padding(bottom = 12.dp), Arrangement.spacedBy(12.dp)) {
                     val n = rows.count { done(it) }
                     Text(if (n > 0) t(R.string.cache_progress, count(n), count(rows.size), sz(freed)) else sz(before.values.sum()), style = MaterialTheme.typography.headlineMedium)
-                    CacheSteps()
+                    Text(t(R.string.cache_how), style = MaterialTheme.typography.bodyLarge)
                 }
             }
             items(rows, { it.pkg }) { app ->
@@ -185,6 +186,7 @@ fun AppCachePage() {
                     Split(70.dp)
                 }
             }
+            item(span = { GridItemSpan(maxLineSpan) }) { Column(Modifier.padding(top = 24.dp), Arrangement.spacedBy(12.dp)) { CacheSteps() } }
         }
     }
 }

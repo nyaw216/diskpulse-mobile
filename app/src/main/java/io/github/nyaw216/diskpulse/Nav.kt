@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import io.github.nyaw216.diskpulse.core.CleanItem
 import io.github.nyaw216.diskpulse.core.FileRec
 import io.github.nyaw216.diskpulse.core.Folder
 import io.github.nyaw216.diskpulse.core.Group
@@ -21,8 +22,8 @@ enum class Tab(@param:StringRes val label: Int, @param:DrawableRes val icon: Int
 }
 
 enum class FilesTab(@param:StringRes val label: Int) {
-    VIDEO(R.string.files_video), BIG(R.string.files_big), WHATSAPP(R.string.files_whatsapp), MOMENTS(R.string.files_moments),
-    DOWNLOADS(R.string.files_downloads), TWINS(R.string.files_twins), PHOTO(R.string.files_photo),
+    VIDEO(R.string.files_video), PHOTO(R.string.files_photo), BIG(R.string.files_big), WHATSAPP(R.string.files_whatsapp),
+    MOMENTS(R.string.files_moments), DOWNLOADS(R.string.files_downloads), TWINS(R.string.files_twins),
 }
 
 enum class Topic { CLEAN, CACHE, DISK, FILES, APPS, USAGE, HISTORY }
@@ -35,7 +36,6 @@ sealed interface Over {
     data object Locks : Over
     data object Licenses : Over
     data class Help(val topic: Topic?) : Over
-    /** Pratinjau. `reasons` alasan per alamat file, untuk daftar yang membandingkan. */
     class View(val files: List<FileRec>, val start: Int) : Over
     class Compare(val group: Group) : Over
     data object AppCache : Over
@@ -43,6 +43,9 @@ sealed interface Over {
 
 /** Yang ditanyakan sebelum menghapus: file pilihan, atau satu folder. */
 class Asking(val files: List<FileRec>, val folder: Folder?, val page: Page)
+
+/** Yang akan dibersihkan, dibekukan saat tombolnya ditekan: yang dihapus persis yang tertulis di lembarnya. */
+class Cleaning(val items: List<CleanItem>, val cache: Boolean, val cacheSize: Long?)
 
 class Nav {
     var tab by mutableStateOf(Tab.CLEAN)
@@ -52,6 +55,7 @@ class Nav {
     var files by mutableStateOf(FilesTab.VIDEO)
     var whatsApp by mutableStateOf<Pair<String, WaPart>?>(null)
     var asking by mutableStateOf<Asking?>(null)
+    var cleaning by mutableStateOf<Cleaning?>(null)
 
     fun open(screen: Over) { over += screen }
 

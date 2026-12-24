@@ -72,4 +72,11 @@ class ScanTest {
         assertEquals("folder Sampah milik Android tidak ditampilkan sebagai folder biasa", listOf("DCIM"), scan.root.folders.map { it.name })
         assertEquals(10, scan.root.size)
     }
+
+    @Test fun `folder yang bersarang sangat dalam tidak membuat aplikasi mati`() {
+        val deep = generateSequence(ROOT) { "$it/d" }.elementAt(1500)
+        val scan = scan(FakeDisk(ROOT).file("$deep/a", 7).file("$ROOT/b", 5), ROOT)
+        assertEquals(5, scan.root.size)
+        assertTrue(scan.root.folders.single().inside().any { !it.readable })
+    }
 }

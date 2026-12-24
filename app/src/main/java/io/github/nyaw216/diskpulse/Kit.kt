@@ -13,12 +13,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -57,9 +55,11 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -122,27 +122,27 @@ fun Tile(@DrawableRes icon: Int, tint: Color = ink.text) =
 
 /** Judul, keterangan, dan ukuran di kanan. Bila huruf HP besar, ukurannya turun ke bawah judul supaya keduanya tetap terbaca. */
 @Composable
-fun RowScope.Words(title: String, sub: String?, size: String?, subColor: Color = ink.muted, titleLines: Int = 3) {
+fun RowScope.Words(title: String, sub: String?, size: String?, subColor: Color = ink.muted, titleLines: Int = 3, answer: Boolean = false) {
     val stacked = LocalDensity.current.fontScale >= 1.3f
     Column(Modifier.weight(1f)) {
         Text(title, maxLines = titleLines, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge)
         if (stacked && size != null) Text(size, style = MaterialTheme.typography.titleMedium)
-        if (sub != null) Muted(sub, color = subColor, maxLines = if (stacked) Int.MAX_VALUE else 3)
+        if (sub != null) Muted(sub, if (answer) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier, color = subColor, maxLines = if (stacked || answer) Int.MAX_VALUE else 3)
     }
     if (!stacked && size != null) Text(size, maxLines = 1, style = MaterialTheme.typography.titleMedium)
 }
 
-/** Baris daftar: gambar, judul, keterangan, ukuran, lalu isi di kanan. */
+/** Baris daftar: gambar, judul, keterangan, ukuran, lalu isi di kanan. `answer`: keterangannya jawaban atas yang baru ditekan, jadi ditulis utuh dan dibacakan. */
 @Composable
 fun Line(
-    title: String, modifier: Modifier = Modifier, sub: String? = null, subColor: Color = ink.muted, size: String? = null, titleLines: Int = 3, inset: Dp = 16.dp,
+    title: String, modifier: Modifier = Modifier, sub: String? = null, subColor: Color = ink.muted, size: String? = null, titleLines: Int = 3, inset: Dp = 16.dp, answer: Boolean = false,
     leading: (@Composable () -> Unit)? = null, trailing: (@Composable RowScope.() -> Unit)? = null, onClickLabel: String? = null, onClick: (() -> Unit)? = null,
 ) = Row(
     (if (onClick != null) modifier.clickable(onClickLabel = onClickLabel, role = Role.Button, onClick = onClick) else modifier).fillMaxWidth().heightIn(min = 64.dp).padding(start = inset, end = if (trailing != null) 4.dp else inset, top = 10.dp, bottom = 10.dp),
     Arrangement.spacedBy(14.dp), Alignment.CenterVertically,
 ) {
     leading?.invoke()
-    Words(title, sub, size, subColor, titleLines)
+    Words(title, sub, size, subColor, titleLines, answer)
     trailing?.invoke(this)
 }
 
@@ -173,8 +173,8 @@ fun Secondary(text: String, modifier: Modifier = Modifier, @DrawableRes icon: In
 }
 
 @Composable
-fun Quiet(text: String, modifier: Modifier = Modifier, color: Color = ink.greenText, onClick: () -> Unit) =
-    TextButton(onClick, modifier.heightIn(min = 48.dp), colors = ButtonDefaults.textButtonColors(contentColor = color)) { Text(text, textAlign = TextAlign.Center, style = MaterialTheme.typography.titleSmall) }
+fun Quiet(text: String, modifier: Modifier = Modifier, color: Color = ink.greenText, enabled: Boolean = true, onClick: () -> Unit) =
+    TextButton(onClick, modifier.heightIn(min = 48.dp), enabled, colors = ButtonDefaults.textButtonColors(contentColor = color)) { Text(text, textAlign = TextAlign.Center, style = MaterialTheme.typography.titleSmall) }
 
 /** Batang penyimpanan: terpakai, yang bisa dibersihkan, lalu kosong. */
 @Composable

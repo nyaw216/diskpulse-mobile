@@ -53,4 +53,12 @@ class GuardTest {
         assertNull(automatic("$ROOT/Download/a.apk"))
         assertNull(automatic("$ROOT/Android/media/com.whatsapp/WhatsApp/Media/.Statuses/a.jpg"))
     }
+
+    @Test fun `folder yang baru dikunci langsung berlaku, yang lain tetap`() {
+        val now = guard.with(setOf("$ROOT/Film"))
+        assertEquals(Refusal.LOCKED, now.refuses("$ROOT/film/a.mkv", false))
+        assertNull(now.refuses("$ROOT/Documents/Skripsi/a.docx", false))
+        assertNull(now.refuses("$sd/Film/a.mkv", false))
+        assertEquals(Refusal.LATEST_BACKUP, now.refuses("$ROOT/Android/media/com.whatsapp/WhatsApp/Databases/msgstore-2026-12-24.1.db.crypt15", false))
+    }
 }

@@ -52,7 +52,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -104,7 +106,7 @@ fun FilesPage() {
             found == null -> Checking()
             inside != null -> Box(Modifier.weight(1f)) {
                 holder.SaveableStateProvider("$inside") {
-                    Files(found.whatsApps.firstOrNull { it.pkg == inside.first }?.parts?.get(inside.second).orEmpty().filter { file -> found.guard.refuses(file.path, false) == null }, note = t(R.string.wa_note))
+                    Files(found.whatsApps[inside.first]?.get(inside.second).orEmpty(), note = t(R.string.wa_note))
                 }
             }
             else -> {
@@ -139,7 +141,7 @@ private fun Tabs(found: Found) {
                     FilesTab.VIDEO -> found.videos.sumOf { it.size }
                     FilesTab.PHOTO -> found.photos.sumOf { it.size }
                     FilesTab.BIG -> found.big.sumOf { it.size }
-                    FilesTab.WHATSAPP -> found.whatsApps.sumOf { app -> app.parts.values.sumOf { files -> files.sumOf { it.size } } }
+                    FilesTab.WHATSAPP -> found.whatsApps.values.sumOf { parts -> parts.values.sumOf { files -> files.sumOf { it.size } } }
                     FilesTab.MOMENTS -> found.repeats.moments.sumOf { it.size() } + found.repeats.shortClips.size()
                     FilesTab.DOWNLOADS -> found.downloads.sumOf { it.size() }
                     FilesTab.TWINS -> pulse.twins?.sumOf { group -> group.size() - group[0].file.size } ?: 0
@@ -220,24 +222,30 @@ private fun Tools(files: List<FileRec>, shown: List<FileRec>, sort: Sort, setSor
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions { manager.clearFocus() },
         )
     }
-    var open by remember { mutableStateOf(false) }
+    val choices = Sort.entries.filter { it != Sort.LONGEST || files.any { file -> file.kind == Kind.VIDEO } }
     Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box {
-            Row(Modifier.clip(RoundedCornerShape(10.dp)).clickable(onClickLabel = t(R.string.sort)) { open = true }.heightIn(min = 48.dp).padding(horizontal = 4.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
-                Glyph(R.drawable.ic_arrow_down_wide_narrow, ink.text, 20.dp)
-                Text(t(sort.label), style = MaterialTheme.typography.titleSmall)
-                Glyph(R.drawable.ic_chevron_down, size = 18.dp)
-            }
-            DropdownMenu(open, { open = false }, shape = MaterialTheme.shapes.medium, containerColor = if (ink.dark) ink.raised else ink.sheet) {
-                for (choice in Sort.entries) if (choice != Sort.LONGEST || files.any { it.kind == Kind.VIDEO }) DropdownMenuItem(
-                    { Text(t(choice.label), style = MaterialTheme.typography.bodyLarge) }, { open = false; setSort(choice) }, trailingIcon = if (choice == sort) ({ Glyph(R.drawable.ic_check, ink.text, 20.dp) }) else null,
-                )
-            }
-        }
+        SortMenu(choices.map { it.label }, choices.indexOf(sort)) { setSort(choices[it]) }
         Box(Modifier.weight(1f))
         IconTap(R.drawable.ic_search, t(R.string.search)) { searching = true }
         val all = shown.isNotEmpty() && pulse.picked.size >= shown.size
+        if (LocalDensity.current.fontScale < 1.3f) Muted(t(R.string.all), Modifier.padding(start = 8.dp).clearAndSetSemantics {})
         Check(all, t(R.string.select_all), color = ink.red, onColor = ink.onRed) { on -> if (on) pulse.picked.putAll(shown.associateBy { it.path }) else pulse.clearPicks() }
+    }
+}
+
+/** Urutan yang dipakai, dan pilihannya saat ditekan. */
+@Composable
+fun SortMenu(labels: List<Int>, at: Int, choose: (Int) -> Unit) = Box {
+    var open by remember { mutableStateOf(false) }
+    Row(Modifier.clip(RoundedCornerShape(10.dp)).clickable(onClickLabel = t(R.string.sort)) { open = true }.heightIn(min = 48.dp).padding(horizontal = 4.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
+        Glyph(R.drawable.ic_arrow_down_wide_narrow, ink.text, 20.dp)
+        Text(t(labels[at]), style = MaterialTheme.typography.titleSmall)
+        Glyph(R.drawable.ic_chevron_down, size = 18.dp)
+    }
+    DropdownMenu(open, { open = false }, shape = MaterialTheme.shapes.medium, containerColor = if (ink.dark) ink.raised else ink.sheet) {
+        labels.forEachIndexed { n, label ->
+            DropdownMenuItem({ Text(t(label), style = MaterialTheme.typography.bodyLarge) }, { open = false; choose(n) }, trailingIcon = if (n == at) ({ Glyph(R.drawable.ic_check, ink.text, 20.dp) }) else null)
+        }
     }
 }
 
@@ -397,7 +405,7 @@ private fun GroupCard(group: Group) {
     }
     Sheet {
         FlowRow(Modifier.fillMaxWidth().padding(start = 14.dp, end = 8.dp, top = 8.dp), Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
-            Text(title, Modifier.padding(end = 8.dp), style = MaterialTheme.typography.titleMedium)
+            Text(title, Modifier.padding(end = 8.dp).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
             Secondary(t(if (all) R.string.unpick else R.string.pick_rest)) { rest.forEach { pulse.toggle(it, !all) } }
         }
         if (visual) {
@@ -433,13 +441,13 @@ private fun Entries(entries: List<Entry>, modifier: Modifier) {
 @Composable
 private fun WhatsAppList(found: Found) {
     val pulse = LocalPulse.current
-    val apps = found.whatsApps.filter { it.parts.isNotEmpty() }
+    val apps = found.whatsApps.filterValues { it.isNotEmpty() }
     if (apps.isEmpty()) return Blank(R.drawable.ic_message_circle, t(R.string.empty_whatsapp))
     androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
-        for (app in apps) for (sent in listOf(true, false)) {
-            val parts = app.parts.entries.filter { it.key.name.startsWith("SENT") == sent }.map { (part, files) -> Triple(part, files.size, files.sumOf { it.size }) }.filter { it.third > 0 }.sortedByDescending { it.third }
+        for ((pkg, all) in apps) for (sent in listOf(true, false)) {
+            val parts = all.entries.filter { it.key.name.startsWith("SENT") == sent }.map { (part, files) -> Triple(part, files.size, files.sumOf { it.size }) }.filter { it.third > 0 }.sortedByDescending { it.third }
             if (parts.isNotEmpty()) item {
-                Heading(t(if (sent) R.string.wa_sent_copies else R.string.wa_received) + if (apps.size > 1) " · " + whatsAppName(app.pkg) else "", Modifier.padding(start = 4.dp, top = 8.dp))
+                Heading(t(if (sent) R.string.wa_sent_copies else R.string.wa_received) + if (apps.size > 1) " · " + whatsAppName(pkg) else "", Modifier.padding(start = 4.dp, top = 8.dp))
                 Sheet {
                     parts.forEachIndexed { n, (part, amount, size) ->
                         if (n > 0) Split(70.dp)
@@ -453,7 +461,7 @@ private fun WhatsAppList(found: Found) {
                                 WaPart.AUDIO -> R.drawable.ic_music
                                 WaPart.STICKER -> R.drawable.ic_sticker
                             }) },
-                        ) { pulse.clearPicks(); pulse.nav.whatsApp = app.pkg to part }
+                        ) { pulse.clearPicks(); pulse.nav.whatsApp = pkg to part }
                     }
                 }
             }

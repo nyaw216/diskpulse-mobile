@@ -20,7 +20,7 @@ class RemoverTest {
     private val remover by lazy { Remover(disk, trash, history, free = { free }, clock = { 5000 }) }
     private val guard = Guard(listOf(ROOT))
 
-    private fun target(path: String, size: Long = 1000, modified: Long = 0, automatic: Boolean = false, twins: List<String> = emptyList()) = Target("$ROOT/$path", size, modified, automatic = automatic, twins = twins)
+    private fun target(path: String, size: Long = 1000, modified: Long = 0, automatic: Boolean = false, twins: Map<String, Long> = emptyMap()) = Target("$ROOT/$path", size, modified, automatic = automatic, twins = twins)
     private fun outcomes(job: Job) = job.items.map { it.outcome }
 
     @Test fun `file masuk Sampah lalu kembali persis ke tempat semula`() {
@@ -53,7 +53,7 @@ class RemoverTest {
         val a = "$ROOT/A/x.jpg"
         val b = "$ROOT/B/x.jpg"
         disk.file(a).file(b)
-        val job = remover.run(guard, Mode.PERMANENT, Page.FILES, listOf(target("A/x.jpg", twins = listOf(b)), target("B/x.jpg", twins = listOf(a))))
+        val job = remover.run(guard, Mode.PERMANENT, Page.FILES, listOf(target("A/x.jpg", twins = mapOf(b to 0L)), target("B/x.jpg", twins = mapOf(a to 0L))))
         assertEquals(listOf(Outcome.DONE, Outcome.LAST_COPY), outcomes(job))
         assertNotNull(disk.stat(b))
     }
@@ -115,7 +115,7 @@ class RemoverTest {
         try { Remover(disk, dying, history, { free }, { 5000 }).run(guard, Mode.TRASH, Page.FILES, listOf(target("a"), target("b"), target("c"))) } catch (_: IllegalStateException) {}
         val again = History(log)
         assertFalse(again.jobs.single().finished)
-        again.reconcile(disk, 9000)
+        again.reconcile(disk, listOf(ROOT), 9000)
         val job = History(log).jobs.single()
         assertTrue(job.finished)
         assertEquals(listOf(Outcome.DONE, Outcome.DONE, Outcome.STOPPED), outcomes(job))
@@ -139,5 +139,44 @@ class RemoverTest {
         disk.entries.remove("$ROOT/a")
         disk.entries.remove("$ROOT/.trashed-1800000000-a")
         assertEquals(Restored.Gone, remover.restore(job, job.items.single()))
+    }
+
+    @Test fun `salinan yang diubah setelah dibandingkan tidak dianggap salinan lagi`() {
+        val b = "$ROOT/B/x.jpg"
+        disk.file("$ROOT/A/x.jpg").file(b, 1000, 77)
+        assertEquals(listOf(Outcome.LAST_COPY), outcomes(remover.run(guard, Mode.PERMANENT, Page.FILES, listOf(target("A/x.jpg", twins = mapOf(b to 0L))))))
+    }
+
+    /** Pekerjaan yang direncanakan, lalu aplikasinya mati sebelum satu pun hasilnya tertulis. */
+    private fun planned(mode: Mode, vararg paths: String): History {
+        history.begin(Job(1, 1, mode, Page.FILES, 0, paths.mapIndexed { n, path -> Item(n, path, 1000, 0, false, "") }))
+        return History(log)
+    }
+
+    @Test fun `mati setelah masuk Sampah Android 17 - filenya tetap bisa dikembalikan`() {
+        val there = "$ROOT/.trash-storage/DCIM/.trashed-1800000000-a.jpg"
+        disk.file(there)
+        val again = planned(Mode.TRASH, "$ROOT/DCIM/a.jpg")
+        again.reconcile(disk, listOf(ROOT), 9000)
+        assertEquals(listOf(Outcome.DONE), outcomes(again.jobs.single()))
+        assertEquals(there, again.jobs.single().items.single().trashed)
+    }
+
+    @Test fun `file lama bernama sama di Sampah tidak dikira file yang ini`() {
+        disk.file("$ROOT/DCIM/.trashed-1700000000-a.jpg", 5).file("$ROOT/DCIM/.trashed-1800000000-a.jpg", 1000).file("$ROOT/DCIM/.trashed-1750000000-a.jpg", 1000)
+        disk.file("$ROOT/DCIM/.trashed-1800000000-b.jpg", 5)
+        val again = planned(Mode.TRASH, "$ROOT/DCIM/a.jpg", "$ROOT/DCIM/b.jpg")
+        again.reconcile(disk, listOf(ROOT), 9000)
+        assertEquals(listOf(Outcome.DONE, Outcome.MISSING), outcomes(again.jobs.single()))
+        assertEquals("$ROOT/DCIM/.trashed-1800000000-a.jpg", again.jobs.single().items[0].trashed)
+    }
+
+    @Test fun `kartu yang dicabut tidak membuat filenya tercatat terhapus`() {
+        val again = planned(Mode.PERMANENT, "/storage/1234-ABCD/Film/a.mkv")
+        again.reconcile(disk, listOf(ROOT), 9000)
+        assertFalse(again.jobs.single().finished)
+        disk.file("/storage/1234-ABCD/Film/a.mkv")
+        again.reconcile(disk, listOf(ROOT, "/storage/1234-ABCD"), 9000)
+        assertEquals(listOf(Outcome.STOPPED), outcomes(again.jobs.single()))
     }
 }

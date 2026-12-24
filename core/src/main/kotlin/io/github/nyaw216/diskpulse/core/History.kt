@@ -64,12 +64,13 @@ class History(private val file: File) {
         return jobs.values.sortedByDescending { it.id }
     }
 
-    private fun write(lines: List<String>, append: Boolean = true, to: File = file): Boolean = try {
+    /** `sync` menunggu sampai benar-benar tersimpan. Hasil per file tidak perlu: bila HP mati mendadak, `reconcile` membaca keadaan sebenarnya. */
+    private fun write(lines: List<String>, append: Boolean = true, to: File = file, sync: Boolean = true): Boolean = try {
         file.parentFile?.mkdirs()
         FileOutputStream(to, append).use { out ->
             // Baris kosong di depan memisahkan dari baris sebelumnya yang mungkin terpotong.
             out.write(lines.joinToString("\n", prefix = "\n", postfix = "\n").toByteArray())
-            out.fd.sync()
+            if (sync) out.fd.sync()
         }
         true
     } catch (_: IOException) {
@@ -92,7 +93,7 @@ class History(private val file: File) {
     fun record(job: Job, item: Item, outcome: Outcome, trashed: String? = null) {
         item.outcome = outcome
         item.trashed = trashed
-        write(listOf(done(job, item)))
+        write(listOf(done(job, item)), sync = false)
     }
 
     fun finish(job: Job, time: Long, freeAfter: Long?) {
@@ -130,17 +131,19 @@ class History(private val file: File) {
     }
 
     /** Pekerjaan yang terputus karena aplikasi ditutup sistem: hasilnya dibaca dari keadaan file yang sebenarnya. */
-    fun reconcile(disk: Disk, time: Long) {
+    fun reconcile(disk: Disk, roots: List<String>, time: Long) {
+        val trash = InTrash(disk, roots)
         for (job in kept.filter { !it.finished }) {
-            val folders = HashMap<String, Array<String>>()
-            for (item in job.items.filter { it.outcome == null }) {
+            val waiting = job.items.filter { it.outcome == null }
+            // Isi kartu yang sedang dicabut tidak bisa dinilai. Pekerjaannya menunggu sampai kartunya terpasang lagi.
+            if (waiting.any { item -> roots.none { item.path.startsWith("$it/") } }) continue
+            for (item in waiting) {
                 if (disk.stat(item.path) != null) {
                     record(job, item, Outcome.STOPPED)
                     continue
                 }
-                val folder = item.path.substringBeforeLast('/')
-                val trashed = if (job.mode == Mode.PERMANENT) null else folders.getOrPut(folder) { disk.list(folder) ?: emptyArray() }.firstOrNull { trashedName(it)?.first == item.name }
-                record(job, item, if (job.mode == Mode.PERMANENT || trashed != null) Outcome.DONE else Outcome.MISSING, trashed?.let { "$folder/$it" })
+                val trashed = if (job.mode == Mode.PERMANENT) null else trash.find(item.path, item.size, item.modified)
+                record(job, item, if (job.mode == Mode.PERMANENT || trashed != null) Outcome.DONE else Outcome.MISSING, trashed)
             }
             finish(job, time, null)
         }

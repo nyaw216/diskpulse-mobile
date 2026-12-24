@@ -142,6 +142,7 @@ private fun Root() {
             }
         }
         nav.asking?.let { DeleteSheet(it) }
+        nav.cleaning?.let { CleanSheet(it) }
         pulse.report?.let { ReportSheet(it) }
         Progress()
     }

@@ -305,4 +305,20 @@ class DuplicatesTest {
         for (path in listOf("Pictures/besar.jpg", "Download/besar.jpg")) disk.put(path, blob(2, 3_000_000))
         assertEquals(listOf("Pictures/besar.jpg", "Pictures/kecil.jpg"), disk.find().map { it.keeper() })
     }
+
+    @Test
+    fun whatWasReadBeforeIsNotReadAgain() {
+        val contents = Contents()
+        contents.put("DCIM/a.jpg")
+        contents.put("Download/a.jpg")
+        val known = java.util.concurrent.ConcurrentHashMap<String, java.nio.ByteBuffer>()
+        fun find() = duplicates(contents.tree.library(), Claims(), contents, known)
+        val first = find()
+        contents.content.clear() // membuka file sekarang melempar
+        var progress = 0L to 0L
+        val again = duplicates(contents.tree.library(), Claims(), contents, known) { done, total -> progress = done to total }
+        assertEquals(first.map { group -> group.map { it.at } }, again.map { group -> group.map { it.at } })
+        assertEquals(1, again.size)
+        assertEquals(progress.second, progress.first)
+    }
 }

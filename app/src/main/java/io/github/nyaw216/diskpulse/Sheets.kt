@@ -1,6 +1,9 @@
 package io.github.nyaw216.diskpulse
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
@@ -23,6 +26,7 @@ import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -46,6 +50,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -53,22 +58,23 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import io.github.nyaw216.diskpulse.core.CleanItem
-import io.github.nyaw216.diskpulse.core.FileRec
 import io.github.nyaw216.diskpulse.core.Group
+import io.github.nyaw216.diskpulse.core.Guard
 import io.github.nyaw216.diskpulse.core.Item
-import io.github.nyaw216.diskpulse.core.Job
 import io.github.nyaw216.diskpulse.core.Kind
 import io.github.nyaw216.diskpulse.core.Mode
 import io.github.nyaw216.diskpulse.core.Outcome
-import io.github.nyaw216.diskpulse.core.Page
 import io.github.nyaw216.diskpulse.core.Restored
 import io.github.nyaw216.diskpulse.core.Rule
 import io.github.nyaw216.diskpulse.core.Target
+import io.github.nyaw216.diskpulse.core.everyFile
 import io.github.nyaw216.diskpulse.core.spare
+import io.github.nyaw216.diskpulse.core.targetsOf
 import kotlinx.coroutines.launch
 
 /** Lembar dari bawah. `foot` selalu terlihat, isinya yang bergulir. */
@@ -89,24 +95,38 @@ fun BottomSheet(title: String, close: () -> Unit, foot: @Composable ColumnScope.
 
 /** Persis yang akan dihapus, dan hanya itu. */
 @Composable
-fun CleanSheet(items: List<CleanItem>, cache: Boolean, cacheSize: Long?, label: String, close: () -> Unit, go: () -> Unit) = BottomSheet(
-    if (label.isEmpty()) t(R.string.clean_ask) else t(R.string.clean_ask_amount, label), close,
-    foot = { hide ->
-        Primary(if (label.isEmpty()) t(R.string.clean) else t(R.string.clean_amount, label), Modifier.fillMaxWidth()) { hide(go) }
-        Quiet(t(R.string.cancel), Modifier.fillMaxWidth(), ink.text) { hide(close) }
-    },
-) {
-    for (item in items) {
-        var open by rememberSaveable(item.id) { mutableStateOf(false) }
-        Line(
-            ruleName(item), sub = if (item.rule == Rule.EMPTY) null else many(R.plurals.files, item.targets.count { !it.folder }), size = if (item.rule == Rule.EMPTY) count(item.targets.size) else sz(item.size),
-            inset = 0.dp, trailing = { Glyph(if (open) R.drawable.ic_chevron_up else R.drawable.ic_chevron_down, size = 20.dp) }, onClickLabel = t(R.string.details), onClick = { open = !open },
-        )
-        if (open) Box(Modifier.padding(end = 4.dp, bottom = 8.dp)) { Names(item, 20) }
-        Split(0.dp)
+fun CleanSheet(cleaning: Cleaning) {
+    val pulse = LocalPulse.current
+    val (items, cache) = cleaning.items.sortedByDescending { it.size } to cleaning.cache
+    val label = cleanAmount(items.sumOf { it.size } + if (cache) cleaning.cacheSize ?: 0 else 0, cache && cleaning.cacheSize == null)
+    val close = { pulse.nav.cleaning = null }
+    BottomSheet(
+        if (label.isEmpty()) t(R.string.clean_ask) else t(R.string.clean_ask_amount, label), close,
+        foot = { hide ->
+            if (items.isNotEmpty()) Muted(t(R.string.clean_forever), Modifier.fillMaxWidth().padding(bottom = 6.dp), align = TextAlign.Center)
+            Primary(if (label.isEmpty()) t(R.string.clean) else t(R.string.clean_amount, label), Modifier.fillMaxWidth()) { hide { close(); pulse.clean(cleaning.items, cache) } }
+            Quiet(t(R.string.cancel), Modifier.fillMaxWidth(), ink.text) { hide(close) }
+        },
+    ) {
+        if (cache && cleaning.cacheSize != null && items.all { it.size < cleaning.cacheSize }) CacheLine(cleaning.cacheSize)
+        for (item in items) Included(item)
+        if (cache && (cleaning.cacheSize == null || items.any { it.size >= cleaning.cacheSize })) CacheLine(cleaning.cacheSize)
     }
-    if (cache) Line(t(R.string.app_cache), sub = t(R.string.app_cache_asks), size = cacheSize?.let { sz(it) }, inset = 0.dp, trailing = { Spacer(Modifier.width(20.dp)) })
-    if (items.isNotEmpty()) Muted(t(R.string.clean_forever), Modifier.padding(top = 8.dp))
+}
+
+@Composable
+private fun CacheLine(size: Long?) = Line(t(R.string.app_cache), sub = t(R.string.app_cache_asks), size = size?.let { sz(it) }, inset = 0.dp, trailing = { Spacer(Modifier.width(20.dp)) })
+
+@Composable
+private fun Included(item: CleanItem) = Column {
+    var open by rememberSaveable(item.id) { mutableStateOf(false) }
+    val amount = many(R.plurals.files, item.targets.count { !it.folder })
+    Line(
+        ruleName(item), sub = when (item.rule) { Rule.EMPTY -> null; Rule.LEFTOVER -> nameWithoutApp(item.owner!!) + " · " + amount; else -> amount }, size = if (item.rule == Rule.EMPTY) count(item.targets.size) else sz(item.size),
+        inset = 0.dp, trailing = { Glyph(if (open) R.drawable.ic_chevron_up else R.drawable.ic_chevron_down, size = 20.dp) }, onClickLabel = t(R.string.details), onClick = { open = !open },
+    )
+    if (open) Box(Modifier.padding(end = 4.dp, bottom = 8.dp)) { Names(item, 20) }
+    Split(0.dp)
 }
 
 @Composable
@@ -131,9 +151,19 @@ fun things(names: List<String>): String {
     }
 }
 
-/** Kembaran lain dari tiap file, supaya satu salinan selalu tinggal. */
-private fun twinsOf(groups: List<Group>?): Map<String, List<String>> = buildMap {
-    groups.orEmpty().forEach { group -> group.forEach { entry -> put(entry.file.path, group.filter { it !== entry }.map { it.file.path }) } }
+/** Yang akan dihapus dan yang disisakan, dipastikan sekali saat lembarnya terbuka: yang dihapus persis yang tertulis di sana. */
+private class Doomed(asking: Asking, guard: Guard, groups: List<Group>) {
+    private val all = asking.folder?.everyFile()?.filter { guard.refuses(it.path, false) == null } ?: asking.files
+    private val keep = spare(groups, all.mapTo(HashSet()) { it.path })
+    val files = all.filter { it.path in keep }.sortedByDescending { it.size }
+    val spared = all.size - files.size
+    /** Kembaran lain dari tiap file, supaya satu salinan selalu tinggal. */
+    private val twins = HashMap<String, Map<String, Long>>().apply {
+        for (group in groups) for (entry in group) put(entry.file.path, group.filter { it !== entry }.associate { it.file.path to it.file.modified })
+    }
+    private val folders = asking.folder?.let { folder -> targetsOf(folder, guard, Mode.PERMANENT).filter { it.folder } }.orEmpty()
+
+    fun targets(mode: Mode) = files.map { Target(it.path, it.size, it.modified, twins = twins[it.path].orEmpty()) } + if (mode == Mode.PERMANENT) folders else emptyList()
 }
 
 @Composable
@@ -141,14 +171,8 @@ fun DeleteSheet(asking: Asking) {
     val pulse = LocalPulse.current
     val guard = pulse.found?.guard ?: return
     val roots = pulse.volumes.map { it.root }
-    val twins = remember(pulse.twins) { twinsOf(pulse.twins) }
-    // Dipastikan sekali saat lembarnya terbuka: yang dihapus persis yang tertulis di sini.
-    val files = remember(asking) {
-        val all = asking.folder?.let { folder -> targetsOf(folder, guard, Mode.TRASH).map { it.path }.toSet().let { ok -> pulse.found!!.library.files.filter { it.path in ok } } } ?: asking.files
-        val keep = spare(pulse.twins.orEmpty(), all.mapTo(HashSet()) { it.path })
-        all.filter { it.path in keep }.sortedByDescending { it.size }
-    }
-    val spared = asking.files.size - files.size
+    val doomed = remember(asking) { Doomed(asking, guard, pulse.twins.orEmpty()) }
+    val files = doomed.files
     val size = files.sumOf { it.size }
     val hasTrash = pulse.volumes.filter { v -> files.any { it.path.startsWith(v.root + "/") } }.all { it.hasTrash }
     var forever by rememberSaveable { mutableStateOf(pulse.prefs.permanent || !hasTrash) }
@@ -161,10 +185,8 @@ fun DeleteSheet(asking: Asking) {
                 hide {
                     close()
                     val mode = if (forever) Mode.PERMANENT else Mode.TRASH
-                    val targets = files.map { Target(it.path, it.size, it.modified, twins = twins[it.path].orEmpty()) } +
-                        if (forever && asking.folder != null) targetsOf(asking.folder, guard, mode).filter { it.folder } else emptyList()
                     if (pulse.nav.over.lastOrNull().let { it is Over.View || it is Over.Compare }) pulse.back()
-                    pulse.remove(targets, mode, asking.page)
+                    pulse.remove(doomed.targets(mode), mode, asking.page)
                 }
             }
             Quiet(t(R.string.cancel), Modifier.fillMaxWidth(), ink.text) { hide(close) }
@@ -175,7 +197,7 @@ fun DeleteSheet(asking: Asking) {
             Choice(forever, t(R.string.forever), t(R.string.forever_sub)) { forever = true }
         }
         if (!hasTrash) Muted(t(R.string.no_trash_here), Modifier.padding(top = 10.dp))
-        if (spared > 0) Muted(many(R.plurals.spared, spared), Modifier.padding(top = 10.dp), color = ink.greenText)
+        if (doomed.spared > 0) Muted(many(R.plurals.spared, doomed.spared), Modifier.padding(top = 10.dp), color = ink.greenText)
         if (files.any { it.kind == Kind.PHOTO || it.kind == Kind.VIDEO }) Muted(t(R.string.cloud_note), Modifier.padding(top = 10.dp))
         if (files.any { "/com.whatsapp" in it.path }) Muted(t(R.string.wa_note), Modifier.padding(top = 10.dp))
         Spacer(Modifier.height(14.dp))
@@ -267,13 +289,16 @@ fun ReportSheet(report: Report) {
     val good = done.isNotEmpty() || report.cacheAllowed == true
     BottomSheet(title, close, foot = { hide ->
         Primary(t(R.string.ok), Modifier.fillMaxWidth()) { hide(close) }
-        if (trashed && done.isNotEmpty() && restored == null) Quiet(t(R.string.undo), Modifier.fillMaxWidth(), ink.text) { pulse.restore(job, done) { n, why -> restored = n; problem = why } }
+        if (trashed && done.isNotEmpty() && restored == null) Quiet(t(R.string.undo), Modifier.fillMaxWidth(), ink.text, enabled = !pulse.restoring) { pulse.restore(job, done) { n, why -> restored = n; problem = why } }
     }) {
         Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }, Arrangement.spacedBy(12.dp)) {
             // Angka sebelum dan sesudah hanya ditampilkan bila memang berubah.
-            if (!trashed && gained >= 1_000_000) FlowRow(Modifier.fillMaxWidth(), Arrangement.spacedBy(28.dp), Arrangement.spacedBy(8.dp)) {
-                Figure(t(R.string.free_before), sz(report.before), ink.muted)
-                Figure(t(R.string.free_after), sz(report.after), if (good) ink.greenText else ink.text)
+            if (!trashed && gained >= 1_000_000) {
+                Freed(report, gained)
+                FlowRow(Modifier.fillMaxWidth(), Arrangement.spacedBy(28.dp), Arrangement.spacedBy(8.dp)) {
+                    Figure(t(R.string.free_before), sz(report.before), ink.muted)
+                    Figure(t(R.string.free_after), sz(report.after), if (good) ink.greenText else ink.text)
+                }
             }
             if (trashed && done.isNotEmpty() && restored == null) Muted(t(R.string.trashed_note))
             restoreProblem(problem)?.let { Muted(it, color = ink.warn) }
@@ -282,6 +307,14 @@ fun ReportSheet(report: Report) {
             Spacer(Modifier.height(4.dp))
         }
     }
+}
+
+/** Yang tadi hijau di Bersihkan mengalir menjadi ruang kosong, sekali. Bila animasi dimatikan, langsung ke hasilnya. */
+@Composable
+private fun Freed(report: Report, gained: Long) {
+    val left = remember(report) { Animatable(1f) }
+    LaunchedEffect(report) { left.animateTo(0f, tween(1100, 350, FastOutSlowInEasing)) }
+    StorageBar(report.space - report.after + (gained * left.value).toLong(), (gained * left.value).toLong(), report.space, Modifier.clearAndSetSemantics {})
 }
 
 @Composable
@@ -326,6 +359,17 @@ fun Chip(label: String, value: String?, on: Boolean, follow: Boolean = false, on
     val peek = with(LocalDensity.current) { 56.dp.toPx() }
     if (follow) LaunchedEffect(on, size) { if (on && size != IntSize.Zero) view.bringIntoView(Rect(-peek, 0f, size.width + peek, size.height.toFloat())) }
     ChipBody(label, value, on, Modifier.bringIntoViewRequester(view).onSizeChanged { size = it }, onClick)
+}
+
+/** Saringan yang bisa dinyalakan dan dimatikan, jadi memakai centang. */
+@Composable
+fun Toggle(label: String, value: String, on: Boolean, change: (Boolean) -> Unit) = Row(
+    Modifier.clip(RoundedCornerShape(12.dp)).toggleable(on, role = Role.Checkbox, onValueChange = change).heightIn(min = 48.dp).padding(horizontal = 8.dp),
+    Arrangement.spacedBy(8.dp), Alignment.CenterVertically,
+) {
+    CheckMark(on, ink.text, ink.canvas)
+    Text(label, style = MaterialTheme.typography.titleSmall)
+    Muted(value)
 }
 
 @Composable

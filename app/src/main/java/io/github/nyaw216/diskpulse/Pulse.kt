@@ -5,7 +5,6 @@ import android.os.storage.StorageManager
 import android.os.storage.StorageVolume
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableStateSetOf
@@ -14,7 +13,6 @@ import io.github.nyaw216.diskpulse.core.Bytes
 import io.github.nyaw216.diskpulse.core.Claims
 import io.github.nyaw216.diskpulse.core.CleanItem
 import io.github.nyaw216.diskpulse.core.FileRec
-import io.github.nyaw216.diskpulse.core.Folder
 import io.github.nyaw216.diskpulse.core.Group
 import io.github.nyaw216.diskpulse.core.Guard
 import io.github.nyaw216.diskpulse.core.History
@@ -30,7 +28,7 @@ import io.github.nyaw216.diskpulse.core.Repeats
 import io.github.nyaw216.diskpulse.core.Restored
 import io.github.nyaw216.diskpulse.core.Target
 import io.github.nyaw216.diskpulse.core.Trashed
-import io.github.nyaw216.diskpulse.core.WhatsApp
+import io.github.nyaw216.diskpulse.core.WaPart
 import io.github.nyaw216.diskpulse.core.cleanables
 import io.github.nyaw216.diskpulse.core.duplicates
 import io.github.nyaw216.diskpulse.core.everyFile
@@ -41,7 +39,9 @@ import io.github.nyaw216.diskpulse.core.repeats
 import io.github.nyaw216.diskpulse.core.scan
 import io.github.nyaw216.diskpulse.core.whatsApps
 import java.io.File
+import java.nio.ByteBuffer
 import java.time.ZoneId
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -58,7 +58,8 @@ class Found(
     val library: Library,
     val trash: List<Trashed>,
     val guard: Guard,
-    val whatsApps: List<WhatsApp>,
+    /** Isi WhatsApp yang boleh dihapus, per aplikasi. */
+    val whatsApps: Map<String, Map<WaPart, List<FileRec>>>,
     val repeats: Repeats,
     val downloads: List<Group>,
     val clean: List<CleanItem>,
@@ -82,13 +83,13 @@ class Working(val mode: Mode, val total: Int) {
     var stopping by mutableStateOf(false)
 }
 
-/** Hasil yang ditampilkan setelah selesai. `cacheAllowed` null bila cache aplikasi tidak ikut. */
-class Report(val job: Job?, val cacheAllowed: Boolean?, val before: Long, val after: Long)
+/** Hasil yang ditampilkan setelah selesai. `cacheAllowed` null bila cache aplikasi tidak ikut. `space` seluruh penyimpanannya. */
+class Report(val job: Job?, val cacheAllowed: Boolean?, val before: Long, val after: Long, val space: Long)
 
 class Pulse(private val app: Application) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     val prefs = Prefs(app)
-    val history = History(File(app.filesDir, "history.txt"))
+    val history by lazy { History(File(app.filesDir, "history.txt")) }
 
     var theme by mutableStateOf(prefs.theme)
     var started by mutableStateOf(prefs.started)
@@ -124,6 +125,8 @@ class Pulse(private val app: Application) {
     var working by mutableStateOf<Working?>(null)
         private set
     var report by mutableStateOf<Report?>(null)
+    var restoring by mutableStateOf(false)
+        private set
     /** Aktivitas harus membuka jendela pembersihan cache milik Android. */
     var askCache by mutableStateOf(false)
     /** Naik setiap riwayat berubah, supaya halamannya ikut. */
@@ -139,22 +142,35 @@ class Pulse(private val app: Application) {
     private var checkJob: kotlinx.coroutines.Job? = null
     private var twinsJob: kotlinx.coroutines.Job? = null
     private var cacheBefore = 0L
+    private var cleanedFrom: Found? = null
     private var cacheJob: Job? = null
+    /** Isi yang sudah pernah dibaca tidak dibaca lagi selama filenya tidak berubah. */
+    private val hashes = ConcurrentHashMap<String, ByteBuffer>()
+    private val sharp = ConcurrentHashMap<String, Double>()
+    private var catchUp: kotlinx.coroutines.Job? = null
 
     init {
         app.getSystemService(StorageManager::class.java).registerStorageVolumeCallback(app.mainExecutor, object : StorageManager.StorageVolumeCallback() {
             override fun onStateChanged(volume: StorageVolume) = volumesChanged()
         })
-        scope.launch(Dispatchers.IO) {
-            history.reconcile(PhoneDisk, System.currentTimeMillis())
+        catchUp()
+    }
+
+    /** Pekerjaan yang terputus dicocokkan dengan isi disk. Yang ada di kartu menunggu sampai kartunya terpasang lagi. */
+    private fun catchUp() {
+        val roots = volumes.map { it.root }
+        catchUp = scope.launch(Dispatchers.IO) {
+            history.reconcile(PhoneDisk, roots, System.currentTimeMillis())
             history.forget(System.currentTimeMillis() - 90 * DAY)
             historyVersion++
         }
     }
 
-    private fun volumesChanged() {
+    /** Ruang kosong dan kartu yang terpasang bisa berubah kapan saja, juga karena aplikasi lain. */
+    fun volumesChanged() {
         val before = volumes
         volumes = volumes(app)
+        if (working == null && !restoring && volumes.any { new -> before.none { it.id == new.id } }) catchUp()
         val gone = before.filter { old -> volumes.none { it.id == old.id } }
         if (gone.isEmpty()) return
         gone.firstOrNull { chosen == it.id || chosen == null && found?.volumes?.any { v -> v.id == it.id } == true }?.let {
@@ -170,16 +186,15 @@ class Pulse(private val app: Application) {
         val changed = files != filesAllowed || usage != usageAllowed
         filesAllowed = files
         usageAllowed = usage
-        volumes = volumes(app)
+        volumesChanged()
         if (!files) {
             checkJob?.cancel()
             checking = false
-            found = null
-            clearPicks()
+            forget()
         }
         if (!started || working != null || askCache) return
         val stale = found.let { it == null || System.currentTimeMillis() - it.at > 5 * 60_000 }
-        if (changed || files && stale && picked.isEmpty() && !checking) check() else loadApps()
+        if (changed || files && stale && picked.isEmpty() && !checking && twinsJob?.isActive != true) check() else loadApps()
     }
 
     fun start() {
@@ -190,21 +205,27 @@ class Pulse(private val app: Application) {
 
     fun choose(id: String?) {
         chosen = id
-        clearPicks()
         nav.diskAt = ""
+        forget()
         check()
     }
 
-    fun clearPicks() = picked.clear()
+    /** Isi penyimpanan yang tadi tidak boleh tampil, apalagi dihapus, di bawah nama yang baru. */
+    private fun forget() {
+        found = null
+        twins = null
+        clearPicks()
+        nav.asking = null
+        nav.cleaning = null
+    }
 
-    /** Ruang kosong berubah setiap ada yang dihapus, juga oleh aplikasi lain. */
-    fun measure() { volumes = volumes(app) }
+    fun clearPicks() = picked.clear()
 
     fun check() {
         checkJob?.cancel()
         twinsJob?.cancel()
         twinsProgress = null
-        measure()
+        volumes = volumes(app)
         loadApps()
         if (!filesAllowed) return
         val look = volumes.filter { chosen == null || it.id == chosen }
@@ -215,6 +236,8 @@ class Pulse(private val app: Application) {
                 withContext(Dispatchers.IO) { analyse(look, { !isActive }) { files -> checkedFiles = files } }
             } catch (_: RuntimeException) {
                 null // Kartu dicabut atau izin ditarik di tengah pemeriksaan.
+            } catch (_: OutOfMemoryError) {
+                null // Susunan file yang sengaja dibuat berlebihan tidak boleh menutup aplikasi.
             }
             ensureActive()
             checking = false
@@ -222,6 +245,8 @@ class Pulse(private val app: Application) {
             if (result == null) return@launch
             found = result
             twins = null
+            // Kembarannya belum dihitung ulang, jadi belum ada yang menjamin satu salinan tinggal.
+            if (nav.files == FilesTab.TWINS) clearPicks()
             // Yang sudah tidak ada atau berubah tidak boleh tetap terpilih.
             val still = result.library.files.associateBy { it.path }
             for ((path, old) in picked.toMap()) still[path].let { if (it == null || it.size != old.size) picked.remove(path) else picked[path] = it }
@@ -234,13 +259,14 @@ class Pulse(private val app: Application) {
         val roots = scans.map { it.root }
         val whatsApps = whatsApps(roots)
         val guard = Guard(look.map { it.root }, prefs.locked, latestBackups(whatsApps))
+        val sent = whatsApps.associate { app -> app.pkg to app.parts.mapValues { (_, files) -> files.filter { guard.refuses(it.path, false) == null } }.filterValues { it.isNotEmpty() } }
         val files = roots.flatMap { it.everyFile() }.filter { guard.refuses(it.path, automatic = false) == null }
         val library = Library(roots, files, mediaIndex(app), System.currentTimeMillis(), ZoneId.systemDefault())
         val claims = Claims()
-        val repeats = repeats(library, claims, ::sharpness)
+        val repeats = repeats(library, claims) { file -> val key = "${file.size}|${file.modified}|${file.path}"; sharp[key] ?: sharpness(file)?.also { sharp[key] = it } }
         val downloads = oldDownloads(library, claims, packages(app), PhoneArchives(app))
         val trash = scans.flatMap { it.trash }
-        return Found(volumes(app).filter { v -> look.any { it.id == v.id } }, library, trash, guard, whatsApps, repeats, downloads, cleanables(roots, trash, downloads, guard, packages(app, kept = true)::containsKey), claims, library.now)
+        return Found(volumes(app).filter { v -> look.any { it.id == v.id } }, library, trash, guard, sent, repeats, downloads, cleanables(roots, trash, downloads, guard, packages(app, kept = true)::containsKey), claims, library.now)
     }
 
     fun loadApps() {
@@ -254,7 +280,7 @@ class Pulse(private val app: Application) {
         twinsProgress = 0f
         twinsJob = scope.launch {
             val result = withContext(Dispatchers.IO) {
-                duplicates(from.library, from.claims, object : Bytes { override fun open(file: FileRec) = File(file.path).inputStream() }, { !isActive }) { done, total -> if (total > 0) twinsProgress = done.toFloat() / total }
+                duplicates(from.library, from.claims, object : Bytes { override fun open(file: FileRec) = File(file.path).inputStream() }, hashes, { !isActive }) { done, total -> if (total > 0) twinsProgress = done.toFloat() / total }
             }
             ensureActive()
             twins = result
@@ -262,50 +288,55 @@ class Pulse(private val app: Application) {
         }
     }
 
-    /** Tanpa izin file belum ada hasil pemeriksaan, tetapi cache tetap bisa dibersihkan. */
-    private fun free() = (found?.volumes ?: volumes.filter { it.primary }).sumOf { freeSpace(it.root) }
+    private fun Found.free() = volumes.sumOf { freeSpace(it.root) }
+    private val Found.space get() = volumes.sumOf { it.total }
 
-    private suspend fun delete(targets: List<Target>, mode: Mode, page: Page): Job {
+    private suspend fun delete(from: Found, targets: List<Target>, mode: Mode, page: Page): Job {
         val now = Working(mode, targets.size)
         working = now
         // Pemutar video melepas filenya saat `working` terisi; tanpa itu ruangnya baru kembali setelah pratinjau ditutup.
         kotlinx.coroutines.yield()
-        val guard = found!!.guard
+        catchUp?.join()
         return withContext(Dispatchers.IO) {
-            Remover(PhoneDisk, PhoneTrash(app), history, ::free).run(guard, mode, page, targets, { now.stopping }) { done, _ -> now.done = done }
+            // Folder yang dikunci setelah pemeriksaan pun harus berlaku.
+            Remover(PhoneDisk, PhoneTrash(app), history, { from.free() }).run(from.guard.with(prefs.locked), mode, page, targets, { now.stopping }) { done, _ -> now.done = done }
         }
     }
 
     fun remove(targets: List<Target>, mode: Mode, page: Page) {
-        if (working != null || found == null) return
+        val from = found
+        if (working != null || from == null) return
         scope.launch {
-            val job = delete(targets, mode, page)
-            finish(Report(job, null, job.freeBefore, job.freeAfter ?: job.freeBefore))
+            val job = delete(from, targets, mode, page)
+            finish(Report(job, null, job.freeBefore, job.freeAfter ?: job.freeBefore, from.space))
         }
     }
 
     /** Yang dicentang di Bersihkan. Jendela cache milik Android dibuka paling akhir. */
     fun clean(items: List<CleanItem>, cache: Boolean) {
-        if (working != null || askCache || found == null && items.isNotEmpty()) return
+        val from = found
+        if (working != null || askCache || from == null) return
+        cleanedFrom = from
         scope.launch {
-            cacheBefore = withContext(Dispatchers.IO) { free() }
+            cacheBefore = withContext(Dispatchers.IO) { from.free() }
             val targets = items.flatMap { it.targets }
-            cacheJob = if (targets.isEmpty()) null else delete(targets, Mode.PERMANENT, Page.CLEAN)
+            cacheJob = if (targets.isEmpty()) null else delete(from, targets, Mode.PERMANENT, Page.CLEAN)
             if (cache) {
                 working = null
                 askCache = true
             } else {
-                finish(Report(cacheJob, null, cacheBefore, cacheJob?.freeAfter ?: cacheBefore))
+                finish(Report(cacheJob, null, cacheBefore, cacheJob?.freeAfter ?: cacheBefore, from.space))
             }
         }
     }
 
     fun cacheAnswered(allowed: Boolean) {
         askCache = false
+        val from = cleanedFrom ?: return
         scope.launch {
             val after = withContext(Dispatchers.IO) {
                 if (allowed) kotlinx.coroutines.delay(700) // Android selesai menghapus sesaat setelah jendelanya tertutup.
-                val after = free()
+                val after = from.free()
                 if (allowed) {
                     val now = System.currentTimeMillis()
                     val job = Job(maxOf(now, (history.jobs.firstOrNull()?.id ?: 0) + 1), now, Mode.PERMANENT, Page.APP_CACHE, cacheJob?.freeAfter ?: cacheBefore, emptyList())
@@ -314,7 +345,7 @@ class Pulse(private val app: Application) {
                 }
                 after
             }
-            finish(Report(cacheJob, allowed, cacheBefore, after))
+            finish(Report(cacheJob, allowed, cacheBefore, after, from.space))
         }
     }
 
@@ -329,10 +360,13 @@ class Pulse(private val app: Application) {
 
     /** Mengembalikan dari Sampah. `done` menerima jumlah yang kembali dan kegagalan terakhir. */
     fun restore(job: Job, items: List<Item>, done: (Int, Restored?) -> Unit) {
+        if (restoring) return
+        restoring = true
         scope.launch {
-            val remover = Remover(PhoneDisk, PhoneTrash(app), history, ::free)
+            val remover = Remover(PhoneDisk, PhoneTrash(app), history, { 0 })
             val results = withContext(Dispatchers.IO) { items.filter { it.outcome == Outcome.DONE && !it.restored }.map { remover.restore(job, it) } }
             historyVersion++
+            restoring = false
             done(results.count { it is Restored.Back }, results.lastOrNull { it !is Restored.Back })
             check()
         }
@@ -343,11 +377,4 @@ class Pulse(private val app: Application) {
         clearPicks()
         check()
     }
-}
-
-/** Yang akan dihapus dari satu folder: isinya, lalu foldernya bila dihapus permanen. Yang ditolak penjaga tidak ikut. */
-fun targetsOf(folder: Folder, guard: Guard, mode: Mode): List<Target> {
-    val files = folder.everyFile().filter { guard.refuses(it.path, false) == null }.map { Target(it.path, it.size, it.modified) }
-    fun inside(at: Folder): List<Folder> = at.folders.flatMap(::inside) + at
-    return if (mode == Mode.TRASH) files else files + inside(folder).filter { guard.refuses(it.path, false) == null }.map { Target(it.path, 0, 0, folder = true) }
 }

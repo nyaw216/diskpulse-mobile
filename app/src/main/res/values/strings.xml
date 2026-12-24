@@ -48,7 +48,7 @@
     </plurals>
     <string name="opened">opened %s</string>
     <string name="installed_when">installed %s</string>
-    <string name="never_opened">no record of being opened</string>
+    <string name="never_opened">no opening recorded</string>
 
     <!-- Jumlah -->
     <plurals name="files">
@@ -105,7 +105,7 @@
 
     <!-- Layar pertama -->
     <string name="welcome_title">See what fills up your phone, then delete what you don’t need</string>
-    <string name="welcome_1">Nothing is deleted without asking you.</string>
+    <string name="welcome_1">You’re always asked before anything is deleted.</string>
     <string name="welcome_2">Files moved to the trash can be restored for 30 days.</string>
     <string name="welcome_3">No internet access, so nothing ever leaves your phone.</string>
     <string name="start">Start checking</string>
@@ -120,7 +120,6 @@
     <string name="can_clean">%s can be cleaned up</string>
     <string name="all_clean">All clean</string>
     <string name="not_checked">Not checked yet</string>
-    <string name="clean_what">Only cache (temporary files) and app leftovers.</string>
     <string name="amount_plus_cache">%s + cache</string>
     <string name="cache_word">Cache</string>
     <string name="used">Used</string>
@@ -138,6 +137,7 @@
     <string name="effect">What happens</string>
     <string name="app_cache">App cache</string>
     <string name="app_cache_unknown">You’ll see the size after cleaning up</string>
+    <string name="app_cache_short">Temporary files kept by apps</string>
     <string name="app_cache_asks">Android will ask you to confirm</string>
     <string name="app_cache_what">Temporary files from all your apps, such as images they have already loaded.</string>
     <string name="app_cache_effect">Apps create it again when they need it. Logins and content stay as they are.</string>
@@ -162,30 +162,26 @@
     <string name="clean_trash_short">Can’t be restored afterwards</string>
     <string name="clean_trash_what">Files you already deleted from DiskPulse, your gallery and other apps.</string>
     <string name="clean_trash_effect">Gone for good now, instead of after 30 days.</string>
-    <string name="clean_leftover">Left behind by %s</string>
-    <string name="clean_leftover_short">May hold your photos or downloads</string>
+    <string name="clean_leftover">Leftovers from an uninstalled app</string>
+    <string name="clean_leftover_short">%s. May hold your photos or downloads.</string>
     <string name="clean_leftover_what">A folder from an app that is no longer installed.</string>
     <string name="clean_leftover_effect">Any photos or downloads that app kept here are deleted too.</string>
-    <string name="one_by_one">Cache app by app</string>
-    <plurals name="inner_cache">
-        <item quantity="one">%s app</item>
-        <item quantity="other">%s apps</item>
-    </plurals>
-    <string name="inner_cache_sub">Cleared from each app’s own page</string>
+    <string name="one_by_one">Clear cache app by app</string>
+    <string name="cache_how">Tap an app, open Storage, then Clear cache.</string>
     <string name="cache_progress">%1$s of %2$s, %3$s freed</string>
     <string name="cache_cleared">%s freed</string>
-    <string name="look_in_files">More space in My files</string>
+    <string name="look_in_files">Free up more in My files</string>
     <string name="check_failed">The check stopped</string>
     <string name="check_failed_text">The storage couldn’t be read all the way through.</string>
 
     <!-- Hasil -->
     <string name="deleting">Deleting…</string>
-    <string name="moving">Moving to the trash…</string>
+    <string name="moving">Moving to trash…</string>
     <string name="stopping">Stopping…</string>
     <string name="stop">Stop</string>
     <string name="gained">%s freed up</string>
     <string name="removed_amount">%s deleted</string>
-    <string name="trashed_amount">%s moved to the trash</string>
+    <string name="trashed_amount">%s moved to trash</string>
     <string name="done_clean">All cleaned up</string>
     <string name="nothing_removed">Nothing was deleted</string>
     <string name="free_before">Free before</string>
@@ -216,9 +212,9 @@
     <string name="delete_dots">Delete…</string>
     <string name="delete_x">Delete %s</string>
     <string name="delete_forever_amount">Delete %s permanently</string>
-    <string name="move_to_trash_amount">Move %s to the trash</string>
-    <string name="to_trash">Move to the trash</string>
-    <string name="to_trash_sub">You can restore it for 30 days. The space is freed after that.</string>
+    <string name="move_to_trash_amount">Move %s to trash</string>
+    <string name="to_trash">Move to trash</string>
+    <string name="to_trash_sub">Restorable for 30 days. The space is freed once the trash is emptied.</string>
     <string name="forever">Delete permanently</string>
     <string name="forever_sub">Frees the space right away. This can’t be undone.</string>
     <string name="no_trash_here">This storage has no trash, so files can only be deleted permanently.</string>
@@ -245,7 +241,7 @@
     <string name="why_backup">The latest chat backup. Without it, your chats can’t be restored.</string>
     <string name="why_system">Belongs to Android and other apps. Deleting it could break your phone.</string>
     <string name="why_preinstalled">Came with the phone, so it can’t be uninstalled.</string>
-    <string name="why_unreadable">Android doesn’t allow a look inside.</string>
+    <string name="why_unreadable">Android won’t let apps look inside.</string>
     <string name="why_downloading">Another app is still downloading it.</string>
     <string name="empty_trash">Empty the trash</string>
 
@@ -254,7 +250,7 @@
     <string name="files_photo">All photos</string>
     <string name="files_big">Large files</string>
     <string name="files_whatsapp">WhatsApp</string>
-    <string name="files_moments">Repeats</string>
+    <string name="files_moments">Retakes</string>
     <string name="files_downloads">Old downloads</string>
     <string name="files_twins">Duplicates</string>
     <string name="sort">Sort</string>
@@ -275,7 +271,7 @@
     <string name="preview">Preview</string>
     <string name="auto_pick">Auto select</string>
     <string name="pick_rest">Select the rest</string>
-    <string name="unpick">Clear selection</string>
+    <string name="unpick">Deselect</string>
     <string name="same_moment">From the same moment</string>
     <string name="short_clips">Very short clips</string>
     <string name="compare">Compare</string>
@@ -368,7 +364,6 @@
     <string name="slow_unused">Many apps you rarely open</string>
     <string name="slow_unused_text">Uninstall the ones you don’t use to free up space.</string>
     <string name="slow_fine">Your phone is doing fine</string>
-    <string name="slow_fine_text">Nothing is slowing it down right now.</string>
     <string name="open_settings">Open its settings</string>
     <string name="see_apps">See the apps</string>
     <string name="checked_things">What was checked</string>
@@ -385,7 +380,7 @@
     <string name="empty_history">No history yet</string>
     <string name="empty_history_text">What you delete is listed here, and you can restore anything that went to the trash.</string>
     <string name="was_deleted">Deleted permanently</string>
-    <string name="was_trashed">Moved to the trash</string>
+    <string name="was_trashed">Moved to trash</string>
     <string name="was_restored">Restored</string>
     <string name="partly_restored">Partly restored</string>
     <string name="restore_all">Restore all</string>

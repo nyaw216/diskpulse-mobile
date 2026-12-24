@@ -6,7 +6,9 @@ plugins {
 }
 
 // Kunci rilis tidak pernah masuk repo. Tanpa berkas ini, build rilis ditandatangani kunci debug.
-val signing = Properties().apply { rootProject.file("keystore.properties").takeIf { it.exists() }?.inputStream()?.use(::load) }
+val signing = Properties().apply {
+    listOf(rootProject.file("keystore.properties"), File(System.getProperty("user.home"), ".android/diskpulse-rilis/keystore.properties")).firstOrNull { it.exists() }?.inputStream()?.use(::load)
+}
 
 android {
     namespace = "io.github.nyaw216.diskpulse"

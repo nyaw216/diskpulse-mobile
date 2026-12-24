@@ -35,7 +35,7 @@ fun SpeedPage() {
     val pulse = LocalPulse.current
     val context = LocalContext.current
     var now by remember { mutableStateOf(condition(context)) }
-    LifecycleResumeEffect(Unit) { now = condition(context); pulse.measure(); onPauseOrDispose { } }
+    LifecycleResumeEffect(Unit) { now = condition(context); pulse.volumesChanged(); onPauseOrDispose { } }
     val volume = pulse.volumes.firstOrNull { it.primary }
     val unused = pulse.apps.orEmpty().filter { it.rare() }
     val cause = slowCause(volume?.free ?: 0, volume?.total ?: 0, now.thermal, now.saver, now.uptimeDays, if (pulse.usageAllowed) unused.sumOf { it.size?.total ?: 0 } else 0)
@@ -63,13 +63,12 @@ fun SpeedPage() {
                         Slow.UNUSED_APPS -> R.string.slow_unused
                         Slow.FINE -> R.string.slow_fine
                     }), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
-                    Text(t(when (cause) {
+                    if (!fine) Text(t(when (cause) {
                         Slow.FULL -> R.string.slow_full_text
                         Slow.HOT -> R.string.slow_hot_text
                         Slow.SAVER -> R.string.slow_saver_text
                         Slow.UPTIME -> R.string.slow_uptime_text
-                        Slow.UNUSED_APPS -> R.string.slow_unused_text
-                        Slow.FINE -> R.string.slow_fine_text
+                        else -> R.string.slow_unused_text
                     }), Modifier.widthIn(max = 560.dp), ink.muted, style = MaterialTheme.typography.bodyLarge)
                     when (cause) {
                         Slow.FULL -> Primary(t(R.string.tab_clean), Modifier.fillMaxWidth()) { pulse.show(Tab.CLEAN) }

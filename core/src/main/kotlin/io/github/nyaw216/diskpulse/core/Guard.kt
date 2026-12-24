@@ -26,6 +26,9 @@ class Guard(roots: List<String>, locked: Collection<String> = emptySet(), latest
     private val locked = locked.map { it.lowercase() }
     private val backups = latestBackups.mapTo(HashSet()) { it.lowercase() }
 
+    /** Penjaga yang sama dengan daftar kunci yang sekarang. */
+    fun with(locked: Collection<String>) = Guard(roots, locked, backups)
+
     /** Null bila boleh. `automatic`: ditawarkan sebagai aman, bukan dipilih sendiri oleh pengguna. */
     fun refuses(path: String, automatic: Boolean): Refusal? {
         val at = path.lowercase().replaceFirst("/$TRASH_FOLDER/", "/")

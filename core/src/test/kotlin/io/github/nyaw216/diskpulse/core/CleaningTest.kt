@@ -88,4 +88,12 @@ class CleaningTest {
         assertEquals("com.whatsapp.w4b", other.pkg)
         assertEquals(mapOf(WaPart.SENT_PHOTO to 64L), other.sizes())
     }
+
+    @Test fun `folder yang masih menyimpan sesuatu tidak ikut dihapus`() {
+        disk.file("$ROOT/X/a", 1).file("$ROOT/X/Kosong nanti/b", 1).file("$ROOT/X/Y/c", 1).file("$ROOT/X/Y/.trashed-1800000000-d", 1).file("$ROOT/X/Kunci/e", 1)
+        val folder = scan(disk, ROOT).root.folders.single()
+        val targets = targetsOf(folder, Guard(listOf(ROOT), setOf("$ROOT/X/Kunci")), Mode.PERMANENT)
+        assertEquals(setOf("$ROOT/X/a", "$ROOT/X/Kosong nanti/b", "$ROOT/X/Y/c"), targets.filter { !it.folder }.map { it.path }.toSet())
+        assertEquals(listOf("$ROOT/X/Kosong nanti"), targets.filter { it.folder }.map { it.path })
+    }
 }

@@ -139,11 +139,13 @@ class PhoneArchives(private val context: Context) : Archives {
     }
 
     override fun zip(file: FileRec): Map<String, Long>? = try {
-        ZipFile(file.path).use { zip -> zip.entries().asSequence().filter { !it.isDirectory }.associate { it.name to it.size } }
+        ZipFile(file.path).use { zip -> if (zip.size() > 100_000) null else zip.entries().asSequence().filter { !it.isDirectory }.associate { it.name to it.size } }
     } catch (_: IOException) {
         null
     } catch (_: IllegalArgumentException) {
         null // Nama di dalamnya bukan UTF-8.
+    } catch (_: OutOfMemoryError) {
+        null // Daftar isinya sengaja dibuat raksasa.
     }
 }
 

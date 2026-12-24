@@ -11,7 +11,7 @@ interface Trash {
 
 /**
  * Yang diminta dihapus, persis seperti yang tertulis di konfirmasi. `automatic`: ditawarkan sebagai aman oleh Bersihkan.
- * `twins`: alamat salinan lain yang sama persis; salah satunya harus masih ada.
+ * `twins`: alamat dan waktu ubah salinan lain yang sama persis; salah satunya harus masih ada dan belum berubah.
  */
 class Target(
     val path: String,
@@ -19,7 +19,7 @@ class Target(
     val modified: Long,
     val folder: Boolean = false,
     val automatic: Boolean = false,
-    val twins: List<String> = emptyList(),
+    val twins: Map<String, Long> = emptyMap(),
     val group: String = "",
 )
 
@@ -82,7 +82,7 @@ class Remover(
             return if (empty) null else Outcome.CHANGED
         }
         if (stat.type != Type.FILE || stat.size != target.size || stat.modified != target.modified) return Outcome.CHANGED
-        if (target.twins.isNotEmpty() && target.twins.none { disk.stat(it)?.let { twin -> twin.type == Type.FILE && twin.size == target.size } == true }) return Outcome.LAST_COPY
+        if (target.twins.isNotEmpty() && target.twins.none { (path, modified) -> disk.stat(path)?.let { it.type == Type.FILE && it.size == target.size && it.modified == modified } == true }) return Outcome.LAST_COPY
         return null
     }
 

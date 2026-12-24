@@ -4,6 +4,7 @@ import java.io.IOException
 import java.io.InputStream
 import java.nio.ByteBuffer
 import java.security.MessageDigest
+import java.util.concurrent.ConcurrentHashMap
 import java.util.Locale
 import java.util.concurrent.Callable
 import java.util.concurrent.Executors
@@ -108,11 +109,12 @@ private fun digest(
     null // hilang, ditolak, atau rusak: anggap bukan kembar
 }
 
-/** File kembar. `progress` bisa dipanggil dari thread lain, tetapi tidak pernah bersamaan. */
+/** File kembar. `known`: sidik isi yang sudah pernah dihitung, supaya pemeriksaan berikutnya hanya membaca yang baru. `progress` bisa dipanggil dari thread lain, tetapi tidak pernah bersamaan. */
 fun duplicates(
     lib: Library,
     claims: Claims,
     bytes: Bytes,
+    known: MutableMap<String, ByteBuffer> = ConcurrentHashMap(),
     cancelled: () -> Boolean = { false },
     progress: (done: Long, total: Long) -> Unit = { _, _ -> },
 ): List<Group> {
@@ -135,7 +137,10 @@ fun duplicates(
     val buffers = ThreadLocal.withInitial { ByteArray(BUFFER) }
     fun matching(files: List<FileRec>, edges: Boolean): List<List<FileRec>> {
         val hashes = pool.invokeAll(files.map { file ->
-            Callable { digest(file, bytes, edges, buffers.get()!!, cancelled) { if (!edges) advance(it.toLong()) } }
+            Callable {
+                val key = "$edges|${file.size}|${file.modified}|${file.path}"
+                known[key]?.also { if (!edges) advance(file.size) } ?: digest(file, bytes, edges, buffers.get()!!, cancelled) { if (!edges) advance(it.toLong()) }?.also { known[key] = it }
+            }
         }).map { it.get() }
         return files.indices.filter { hashes[it] != null }
             .groupBy({ files[it].size to hashes[it] }, { files[it] }).values

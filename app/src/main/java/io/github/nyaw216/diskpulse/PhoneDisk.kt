@@ -15,7 +15,7 @@ import io.github.nyaw216.diskpulse.core.Media
 import io.github.nyaw216.diskpulse.core.Stat
 import io.github.nyaw216.diskpulse.core.Trash
 import io.github.nyaw216.diskpulse.core.Type
-import io.github.nyaw216.diskpulse.core.trashedName
+import io.github.nyaw216.diskpulse.core.InTrash
 import java.io.File
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -71,11 +71,11 @@ class PhoneTrash(private val context: Context) : Trash {
     private fun pathOf(id: Long): String? = row(MediaStore.MediaColumns._ID, id.toString(), MediaStore.MediaColumns.DATA) { it.getString(0) }
 
     override fun put(path: String): String? {
+        val before = PhoneDisk.stat(path) ?: return null
         val id = mark(path, true)
         if (PhoneDisk.stat(path) != null) return null
         id?.let(::pathOf)?.takeIf { PhoneDisk.stat(it) != null }?.let { return it }
-        val folder = path.substringBeforeLast('/')
-        return PhoneDisk.list(folder)?.firstOrNull { trashedName(it)?.first == path.substringAfterLast('/') }?.let { "$folder/$it" }
+        return InTrash(PhoneDisk, volumes(context).map { it.root }).find(path, before.size, before.modified)
     }
 
     override fun back(trashed: String, path: String): String? {

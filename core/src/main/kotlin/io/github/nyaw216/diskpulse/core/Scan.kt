@@ -38,18 +38,39 @@ private const val PENDING = ".pending-"
 /** Nama asli dan batas waktunya, atau null bila bukan nama file di Sampah. */
 fun trashedName(file: String): Pair<String, Long>? = TRASHED.matchEntire(file)?.destructured?.let { (expires, name) -> name to expires.toLong() * 1000 }
 
+/** Mencari kembali file yang sudah dipindah ke Sampah tanpa sempat dicatat alamatnya. */
+class InTrash(private val disk: Disk, private val roots: List<String>) {
+    private val places = HashMap<String, Map<String, List<Pair<String, Long>>>>()
+
+    private fun at(place: String) = places.getOrPut(place) {
+        disk.list(place).orEmpty().mapNotNull { file -> trashedName(file)?.let { (name, expires) -> name to ("$place/$file" to expires) } }.groupBy({ it.first }, { it.second })
+    }
+
+    /** Yang bernama sama tetapi ukurannya lain bukan file yang ini. Bila ada beberapa, yang paling baru dibuang. */
+    fun find(path: String, size: Long, modified: Long): String? {
+        val folder = path.substringBeforeLast('/')
+        val moved = roots.firstOrNull { path.startsWith("$it/") }?.let { "$it/$TRASH_FOLDER" + folder.substring(it.length) }
+        return listOfNotNull(folder, moved).flatMap { at(it)[path.substringAfterLast('/')].orEmpty() }
+            .mapNotNull { (there, expires) -> disk.stat(there)?.takeIf { it.type == Type.FILE && it.size == size }?.let { Triple(there, it.modified == modified, expires) } }
+            .maxWithOrNull(compareBy({ it.second }, { it.third }))?.first
+    }
+}
+
+/** Tidak ada orang yang menyusun folder sedalam ini. Tanpa batas, susunan buatan bisa menghabiskan tumpukan panggilan. */
+private const val DEEPEST = 100
+
 /** Empat jalur: di HP uji, delapan tidak lebih cepat. */
 fun scan(disk: Disk, root: String, cancelled: () -> Boolean = { false }, progress: (files: Int, bytes: Long) -> Unit = { _, _ -> }): Scan {
     val trash = ConcurrentLinkedQueue<Trashed>()
     val files = AtomicInteger()
     val bytes = AtomicLong()
 
-    class Read(val folder: Folder, val inTrash: Boolean = false) : RecursiveAction() {
+    class Read(val folder: Folder, val inTrash: Boolean = false, val depth: Int = 0) : RecursiveAction() {
         override fun compute() {
             if (cancelled()) return
             val path = folder.path
             val relative = folder.relative
-            val names = if (relative.equals("Android/data", true) || relative.equals("Android/obb", true)) null else disk.list(path)
+            val names = if (relative.equals("Android/data", true) || relative.equals("Android/obb", true) || depth > DEEPEST) null else disk.list(path)
             if (names == null) {
                 folder.readable = false
                 return
@@ -61,7 +82,7 @@ fun scan(disk: Disk, root: String, cancelled: () -> Boolean = { false }, progres
                     Type.FOLDER -> {
                         val trashed = inTrash || relative.isEmpty() && name == TRASH_FOLDER
                         val child = Folder(name, folder)
-                        inside += Read(child, trashed)
+                        inside += Read(child, trashed, depth + 1)
                         if (!trashed) folder.folders += child
                     }
                     Type.FILE -> {

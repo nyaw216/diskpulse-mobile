@@ -18,7 +18,6 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.nyaw216.diskpulse.core.Item
 import io.github.nyaw216.diskpulse.core.Job
@@ -65,7 +64,7 @@ private fun state(job: Job): String = when {
 @Composable
 fun PastPage() {
     val pulse = LocalPulse.current
-    val jobs = remember(pulse.historyVersion) { pulse.history.jobs }
+    val jobs = remember(pulse.historyVersion) { pulse.history.jobs.filter { it.finished } }
     Column(Modifier.fillMaxSize()) {
         TitleBar(t(R.string.history), back = true)
         if (jobs.isEmpty()) return@Column Blank(R.drawable.ic_history, t(R.string.empty_history), t(R.string.empty_history_text))
@@ -118,11 +117,11 @@ fun PastJobPage(id: Long) {
                         else -> shortPath(item.path.substringBeforeLast('/'), roots)
                     },
                     subColor = if (item.restored) ink.greenText else ink.muted,
-                    trailing = if (item.n in there) ({ IconTap(R.drawable.ic_undo_2, t(R.string.restore_x, item.name)) { pulse.restore(job, listOf(item), answer) } }) else null,
+                    trailing = if (item.n in there) ({ IconTap(R.drawable.ic_undo_2, t(R.string.restore_x, item.name), enabled = !pulse.restoring) { pulse.restore(job, listOf(item), answer) } }) else null,
                 )
                 Split(40.dp)
             }
         }
-        if (there.size > 1) BottomBar { Secondary(t(R.string.restore_all), Modifier.fillMaxWidth(), R.drawable.ic_undo_2) { pulse.restore(job, job.items.filter { it.n in there }, answer) } }
+        if (there.size > 1) BottomBar { Secondary(t(R.string.restore_all), Modifier.fillMaxWidth(), R.drawable.ic_undo_2, enabled = !pulse.restoring) { pulse.restore(job, job.items.filter { it.n in there }, answer) } }
     }
 }

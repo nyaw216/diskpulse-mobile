@@ -199,7 +199,6 @@ private fun NodeRow(node: Node, first: Boolean, last: Boolean, open: (Node) -> U
     val pulse = LocalPulse.current
     val context = LocalContext.current
     var explain by remember { mutableStateOf(false) }
-    var emptying by remember { mutableStateOf(false) }
     val lock = remember(node, pulse.found) { pulse.lockOf(node) }
     val sub = when {
         explain && lock != null -> t(lock)
@@ -211,11 +210,10 @@ private fun NodeRow(node: Node, first: Boolean, last: Boolean, open: (Node) -> U
         else -> null
     }
     val shape = RoundedCornerShape(topStart = if (first) 16.dp else 0.dp, topEnd = if (first) 16.dp else 0.dp, bottomStart = if (last) 16.dp else 0.dp, bottomEnd = if (last) 16.dp else 0.dp)
-    if (emptying) pulse.found?.clean?.filter { it.rule == Rule.TRASH }?.let { trash -> CleanSheet(trash, false, null, sz(trash.sumOf { it.size }), { emptying = false }) { emptying = false; pulse.clean(trash, false) } }
     Column(Modifier.clip(shape).background(ink.sheet)) {
         if (!first) Split(70.dp)
         Line(
-            node.name, sub = sub, size = sz(node.size), onClick = if (node.pressable) ({ open(node) }) else null, onClickLabel = t(R.string.open),
+            node.name, sub = sub, answer = explain && lock != null, size = sz(node.size), onClick = if (node.pressable) ({ open(node) }) else null, onClickLabel = t(R.string.open),
             leading = {
                 val media = node.file?.let { pulse.found?.library?.media?.get(it.path) }
                 when {
@@ -230,7 +228,7 @@ private fun NodeRow(node: Node, first: Boolean, last: Boolean, open: (Node) -> U
                 when {
                     node.id == "apps" || node.id == "games" || lock == R.string.why_main -> Glyph(R.drawable.ic_chevron_right, size = 20.dp, modifier = Modifier.padding(14.dp))
                     lock != null -> IconTap(R.drawable.ic_lock, t(R.string.why_not, node.name), ink.muted) { explain = !explain }
-                    node.id == "trash" -> IconTap(R.drawable.ic_trash_2, t(R.string.empty_trash)) { emptying = true }
+                    node.id == "trash" -> IconTap(R.drawable.ic_trash_2, t(R.string.empty_trash)) { pulse.nav.cleaning = Cleaning(pulse.found?.clean.orEmpty().filter { it.rule == Rule.TRASH }, false, null) }
                     node.app != null -> IconTap(R.drawable.ic_trash_2, t(R.string.uninstall_x, node.name)) { context.uninstall(node.app.pkg) }
                     else -> IconTap(R.drawable.ic_trash_2, t(R.string.delete_x, node.name)) { pulse.nav.asking = Asking(listOfNotNull(node.file), node.folder, Page.DISK) }
                 }
