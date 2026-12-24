@@ -174,7 +174,7 @@
     <string name="nothing_removed">Tidak ada yang dihapus</string>
     <string name="free_before">Kosong sebelumnya</string>
     <string name="free_after">Kosong sekarang</string>
-    <string name="trashed_note">Ruangnya baru lega setelah Sampah dikosongkan, paling lama 30 hari lagi.</string>
+    <string name="trashed_note">Ruangnya lega setelah Sampah dikosongkan. Android melakukannya dalam 30 hari, atau kosongkan sekarang di Bersihkan.</string>
     <string name="cache_declined">Cache aplikasi tidak jadi dibersihkan.</string>
     <string name="undo">Urungkan</string>
     <plurals name="restored">
@@ -194,6 +194,7 @@
 
     <!-- Hapus -->
     <string name="delete_ask">Hapus %s?</string>
+    <string name="delete_ask_in">Hapus %1$s di %2$s?</string>
     <string name="delete_dots">Hapus…</string>
     <string name="delete_x">Hapus %s</string>
     <string name="delete_forever_amount">Hapus permanen %s</string>
@@ -221,7 +222,7 @@
     <string name="folder_empty">Folder ini kosong</string>
     <string name="why_not">Mengapa %s tidak bisa dihapus</string>
     <string name="why_locked">Ada di folder yang kamu kunci. Buka kuncinya di Setelan.</string>
-    <string name="why_main">Folder bawaan Android. Buka untuk memilih isinya.</string>
+    <string name="why_main">Folder bawaan Android.</string>
     <string name="why_backup">Cadangan chat terbaru. Tanpa ini, chat tidak bisa dipulihkan.</string>
     <string name="why_system">Milik Android dan aplikasi lain. Menghapusnya bisa merusak HP.</string>
     <string name="why_preinstalled">Bawaan HP, jadi tidak bisa di-uninstall.</string>
@@ -396,9 +397,11 @@
     <string name="no_internet">Tanpa izin internet</string>
     <string name="no_internet_sub">Tidak ada data yang bisa dikirim keluar</string>
     <string name="licenses">Lisensi</string>
-    <string name="unplugged">%s dilepas. Pilihan di sana dibatalkan.</string>
+    <string name="unplugged">%s dilepas. Sekarang yang tampil memori internal.</string>
+    <string name="internal">Memori internal</string>
 
     <!-- Panduan -->
+    <string name="example_folder">Rekaman lama</string>
     <string name="example_app">Aplikasi contoh</string>
     <string name="android_storage">Penyimpanan</string>
     <string name="android_clear_cache">Hapus cache</string>

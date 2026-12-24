@@ -27,7 +27,6 @@ import io.github.nyaw216.diskpulse.core.Outcome
 import io.github.nyaw216.diskpulse.core.Page
 import io.github.nyaw216.diskpulse.core.Restored
 import java.time.Instant
-import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -71,7 +70,7 @@ fun PastPage() {
         TitleBar(t(R.string.history), back = true)
         if (jobs.isEmpty()) return@Column Blank(R.drawable.ic_history, t(R.string.empty_history), t(R.string.empty_history_text))
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
-            for ((_, same) in jobs.groupBy { LocalDate.ofInstant(Instant.ofEpochMilli(it.time), ZoneId.systemDefault()) }) {
+            for ((_, same) in jobs.groupBy { Instant.ofEpochMilli(it.time).atZone(ZoneId.systemDefault()).toLocalDate() }) {
                 item { Heading(day(same[0].time), Modifier.padding(start = 4.dp, top = 8.dp)) }
                 item {
                     Sheet {

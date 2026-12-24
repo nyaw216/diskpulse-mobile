@@ -158,9 +158,9 @@ private fun DiskHelp() {
             Column(Modifier.weight(1f), Arrangement.spacedBy(3.dp)) { box(Zone.APP, t(R.string.zone_app), Modifier.weight(1.3f).fillMaxWidth()); box(Zone.SYSTEM, t(R.string.zone_system), Modifier.weight(1f).fillMaxWidth()) }
         }
         Sheet {
-            Line("Download", size = sz(8_400_000_000), leading = { Tile(R.drawable.ic_folder) }, trailing = { Marked(2, at = Alignment.TopEnd) { Box(Modifier.size(44.dp), Alignment.Center) { Glyph(R.drawable.ic_trash_2, ink.text) } } })
+            Line(t(R.string.example_folder), size = sz(8_400_000_000), leading = { Tile(R.drawable.ic_folder) }, trailing = { Marked(2) { Box(Modifier.size(44.dp), Alignment.Center) { Glyph(R.drawable.ic_trash_2, ink.text) } } })
             Split(70.dp)
-            Line(t(R.string.zone_system), size = sz(14_000_000_000), leading = { Tile(R.drawable.ic_smartphone) }, trailing = { Marked(3, at = Alignment.TopEnd) { Box(Modifier.size(44.dp), Alignment.Center) { Glyph(R.drawable.ic_lock) } } })
+            Line(t(R.string.zone_system), size = sz(14_000_000_000), leading = { Tile(R.drawable.ic_smartphone) }, trailing = { Marked(3) { Box(Modifier.size(44.dp), Alignment.Center) { Glyph(R.drawable.ic_lock) } } })
         }
     }
     Steps(t(R.string.help_disk_1), t(R.string.help_disk_2), t(R.string.help_disk_3))
@@ -222,7 +222,7 @@ private fun HistoryHelp() {
             Text(t(R.string.app_name), style = MaterialTheme.typography.titleLarge)
             Marked(1) { Box(Modifier.size(44.dp), Alignment.Center) { Glyph(R.drawable.ic_ellipsis_vertical, ink.text) } }
         }
-        Sheet { Line("VID_20260614.mp4", sub = "DCIM/Camera", size = sz(410_000_000), leading = { Tile(R.drawable.ic_file_video) }, trailing = { Marked(2, at = Alignment.TopEnd) { Box(Modifier.size(44.dp), Alignment.Center) { Glyph(R.drawable.ic_undo_2, ink.text) } } }) }
+        Sheet { Line("VID_20260614.mp4", sub = "DCIM/Camera", size = sz(410_000_000), leading = { Tile(R.drawable.ic_file_video) }, trailing = { Marked(2) { Box(Modifier.size(44.dp), Alignment.Center) { Glyph(R.drawable.ic_undo_2, ink.text) } } }) }
     }
     Steps(t(R.string.help_history_1), t(R.string.help_history_2))
     Muted(t(R.string.help_history_note))

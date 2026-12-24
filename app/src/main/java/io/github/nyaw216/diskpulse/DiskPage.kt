@@ -118,7 +118,8 @@ private fun nodesAt(at: String, found: Found, apps: List<AppInfo>, usage: Boolea
         if (mine.isNotEmpty()) nodes += Node(id, words.getString(name), mine.sumOf { it.size }, zone, opens = id, count = mine.size, inside = mine.take(12))
     }
     val rest = found.volumes.sumOf { it.total - it.free } - nodes.sumOf { it.size }
-    if (rest > 0) nodes += Node("system", words.getString(if (usage || !primary) R.string.zone_system else R.string.apps_and_system), rest, Zone.SYSTEM, lock = R.string.why_system)
+    // Di kartu memori, selisih di bawah 1 MB hanya catatan milik format kartunya.
+    if (rest > if (primary) 0 else 1_000_000) nodes += Node("system", words.getString(if (usage || !primary) R.string.zone_system else R.string.apps_and_system), rest, Zone.SYSTEM, lock = R.string.why_system)
     return nodes.sortedByDescending { it.size }
 }
 
@@ -221,7 +222,7 @@ private fun NodeRow(node: Node, first: Boolean, last: Boolean, open: (Node) -> U
             },
             trailing = {
                 when {
-                    node.id == "apps" || node.id == "games" -> Glyph(R.drawable.ic_chevron_right, size = 20.dp, modifier = Modifier.padding(14.dp))
+                    node.id == "apps" || node.id == "games" || lock == R.string.why_main -> Glyph(R.drawable.ic_chevron_right, size = 20.dp, modifier = Modifier.padding(14.dp))
                     lock != null -> IconTap(R.drawable.ic_lock, t(R.string.why_not, node.name), ink.muted) { explain = !explain }
                     node.app != null -> IconTap(R.drawable.ic_trash_2, t(R.string.uninstall_x, node.name)) { context.uninstall(node.app.pkg) }
                     else -> IconTap(R.drawable.ic_trash_2, t(R.string.delete_x, node.name)) { pulse.nav.asking = Asking(listOfNotNull(node.file), node.folder, Page.DISK) }

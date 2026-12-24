@@ -42,7 +42,7 @@ fun volumes(context: Context): List<Volume> {
                 val space = StatFs(root)
                 // Kapasitas yang tertulis di dusnya, seperti di Setelan. Yang bukan memori internal dibaca apa adanya.
                 val total = if (it.isPrimary) stats.getTotalBytes(StorageManager.UUID_DEFAULT) else space.totalBytes
-                Volume(it.uuid ?: "internal", root, it.getDescription(context), it.isPrimary, total, space.availableBytes, it.mediaStoreVolumeName in indexed)
+                Volume(it.uuid ?: "internal", root, if (it.isPrimary) context.getString(R.string.internal) else it.getDescription(context), it.isPrimary, total, space.availableBytes, it.mediaStoreVolumeName in indexed)
             } catch (_: Exception) {
                 null // Dicabut tepat saat dibaca.
             }

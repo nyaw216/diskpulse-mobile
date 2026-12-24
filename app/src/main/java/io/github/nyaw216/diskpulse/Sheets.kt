@@ -149,9 +149,9 @@ fun DeleteSheet(asking: Asking) {
     val hasTrash = pulse.volumes.filter { v -> files.any { it.path.startsWith(v.root + "/") } }.all { it.hasTrash }
     var forever by rememberSaveable { mutableStateOf(pulse.prefs.permanent || !hasTrash) }
     val close = { pulse.nav.asking = null }
-    val what = asking.folder?.name ?: things(files.map { it.name })
+    val what = things(files.map { it.name })
     BottomSheet(
-        t(R.string.delete_ask, what), close,
+        if (asking.folder == null) t(R.string.delete_ask, what) else t(R.string.delete_ask_in, what, asking.folder.name), close,
         foot = { hide ->
             Primary(t(if (forever) R.string.delete_forever_amount else R.string.move_to_trash_amount, sz(size)), Modifier.fillMaxWidth(), red = true, enabled = files.isNotEmpty()) {
                 hide {
@@ -173,6 +173,7 @@ fun DeleteSheet(asking: Asking) {
         if (!hasTrash) Muted(t(R.string.no_trash_here), Modifier.padding(top = 10.dp))
         if (spared > 0) Muted(many(R.plurals.spared, spared), Modifier.padding(top = 10.dp), color = ink.greenText)
         if (files.any { it.kind == Kind.PHOTO || it.kind == Kind.VIDEO }) Muted(t(R.string.cloud_note), Modifier.padding(top = 10.dp))
+        if (files.any { "/com.whatsapp" in it.path }) Muted(t(R.string.wa_note), Modifier.padding(top = 10.dp))
         Spacer(Modifier.height(14.dp))
         var all by rememberSaveable { mutableStateOf(false) }
         val shown = files.take(if (all) 200 else 4)

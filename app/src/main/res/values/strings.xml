@@ -189,7 +189,7 @@
     <string name="nothing_removed">Nothing was deleted</string>
     <string name="free_before">Free before</string>
     <string name="free_after">Free now</string>
-    <string name="trashed_note">The space is freed when the trash is emptied, within 30 days.</string>
+    <string name="trashed_note">The space is freed once the trash is emptied. Android does that within 30 days, or you can do it now in Clean up.</string>
     <string name="cache_declined">The app cache was not cleared.</string>
     <string name="undo">Undo</string>
     <plurals name="restored">
@@ -211,6 +211,7 @@
 
     <!-- Hapus -->
     <string name="delete_ask">Delete %s?</string>
+    <string name="delete_ask_in">Delete %1$s in %2$s?</string>
     <string name="delete_dots">Delete…</string>
     <string name="delete_x">Delete %s</string>
     <string name="delete_forever_amount">Delete %s permanently</string>
@@ -239,7 +240,7 @@
     <string name="folder_empty">This folder is empty</string>
     <string name="why_not">Why %s can’t be deleted</string>
     <string name="why_locked">In a folder you locked. Unlock it in Settings.</string>
-    <string name="why_main">A standard Android folder. Open it to choose what’s inside.</string>
+    <string name="why_main">A standard Android folder.</string>
     <string name="why_backup">The latest chat backup. Without it, your chats can’t be restored.</string>
     <string name="why_system">Belongs to Android and other apps. Deleting it could break your phone.</string>
     <string name="why_preinstalled">Came with the phone, so it can’t be uninstalled.</string>
@@ -418,9 +419,11 @@
     <string name="no_internet">No internet permission</string>
     <string name="no_internet_sub">No data can be sent anywhere</string>
     <string name="licenses">Licenses</string>
-    <string name="unplugged">%s was removed. Your selection there was cleared.</string>
+    <string name="unplugged">%s was removed. Now showing internal storage.</string>
+    <string name="internal">Internal storage</string>
 
     <!-- Panduan -->
+    <string name="example_folder">Old recordings</string>
     <string name="example_app">Sample app</string>
     <string name="android_storage">Storage</string>
     <string name="android_clear_cache">Clear cache</string>
