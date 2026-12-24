@@ -125,6 +125,7 @@ fun FilesPage() {
                         when (nav.files) {
                             FilesTab.VIDEO -> Files(found.videos)
                             FilesTab.PHOTO -> Files(found.photos)
+                            FilesTab.DOCUMENT -> Files(found.documents, rows = true)
                             FilesTab.BIG -> Files(found.big, rows = true)
                             FilesTab.WHATSAPP -> WhatsAppList(found)
                             FilesTab.MOMENTS -> Moments()
@@ -149,6 +150,7 @@ private fun Tabs(found: Found) {
                 when (tab) {
                     FilesTab.VIDEO -> found.videos.sumOf { it.size }
                     FilesTab.PHOTO -> found.photos.sumOf { it.size }
+                    FilesTab.DOCUMENT -> found.documents.sumOf { it.size }
                     FilesTab.BIG -> found.big.sumOf { it.size }
                     FilesTab.WHATSAPP -> found.whatsApps.values.sumOf { parts -> parts.values.sumOf { files -> files.sumOf { it.size } } }
                     FilesTab.MOMENTS -> pulse.moments?.let { all -> all.moments.sumOf { it.size() } + all.shortClips.size() } ?: 0
@@ -360,7 +362,7 @@ fun FileRow(file: FileRec, entry: Entry?, last: Boolean = false, open: () -> Uni
                         Muted(reasonText(entry.reason!!), color = if (entry.keep) ink.greenText else ink.muted)
                         if (where != null) Muted(where, maxLines = 2)
                     }
-                    else Muted(listOf(shortPath(file.folder.path, roots).takeIf { it != file.folder.path }, ago(file.modified)).filterNotNull().joinToString(" · "), maxLines = 2)
+                    else Muted(listOfNotNull(ago(file.modified).replaceFirstChar { it.uppercase() }, shortPath(file.folder.path, roots).takeIf { it != file.folder.path }).joinToString(" · "), maxLines = 2)
                 }
                 if (!stacked) Text(sz(file.size), maxLines = 1, style = MaterialTheme.typography.titleSmall)
             }

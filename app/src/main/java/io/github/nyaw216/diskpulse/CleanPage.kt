@@ -13,9 +13,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -23,10 +25,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -38,6 +42,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import io.github.nyaw216.diskpulse.core.CleanItem
+import io.github.nyaw216.diskpulse.core.FileRec
+import io.github.nyaw216.diskpulse.core.Folder
 import io.github.nyaw216.diskpulse.core.Rule
 import io.github.nyaw216.diskpulse.core.WaPart
 
@@ -93,7 +99,7 @@ fun CleanPage() {
     val more = found?.takeIf { it.tight && label.isEmpty() }?.largest?.first
     val action: @Composable () -> Unit = {
         if (ready && more != null) Primary(t(R.string.see_largest), Modifier.fillMaxWidth()) { pulse.show(more) }
-        else if (ready && !now.empty) Primary(if (label.isEmpty()) t(R.string.clean) else t(R.string.clean_amount, label), Modifier.fillMaxWidth(), enabled = !pulse.settling) { pulse.ask(now) }
+        else if (ready && !now.empty) Primary(now.action(), Modifier.fillMaxWidth(), enabled = !pulse.settling) { pulse.ask(now) }
     }
     val primary = found?.volumes?.any { it.primary } ?: true
     val title = when {
@@ -137,6 +143,9 @@ fun Pulse.toClean(own: Boolean = true): Cleaning {
 }
 
 @Composable fun Cleaning.label(): String = cleanAmount(total, cache && cacheSize == null)
+
+/** Tulisan tombolnya: "Bersihkan 180 MB + cache", "Bersihkan cache", atau "Bersihkan". */
+@Composable fun Cleaning.action(): String = label().let { if (it.isEmpty()) t(R.string.clean) else t(R.string.clean_amount, it.replaceFirstChar(Char::lowercase)) }
 
 /** "2,4 GB", atau "180 MB + cache" bila ukuran cache baru diketahui setelah dibersihkan. Kosong bila yang dipilih tidak memakan ruang. */
 @Composable
@@ -271,7 +280,9 @@ fun Names(item: CleanItem, limit: Int = 5) {
     // Ribuan baris dalam satu butir membuat layar tersendat; sisanya cukup disebut jumlahnya.
     val shown = rows.take(if (all) 200 else limit)
     Column {
-        for (it in shown) Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), Arrangement.spacedBy(12.dp)) {
+        for (it in shown) Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+            val seen = remember(it) { FileRec(Folder(it.path.substringBeforeLast('/'), null), it.path.substringAfterLast('/'), it.size, it.modified) }
+            if (!it.folder && seen.visual) Thumb(seen, null, Modifier.size(36.dp).clip(RoundedCornerShape(6.dp)), 18.dp)
             val name = io.github.nyaw216.diskpulse.core.trashedName(it.path.substringAfterLast('/'))?.first ?: if (it.folder) shortPath(it.path, roots) else it.path.substringAfterLast('/')
             Muted(name, Modifier.weight(1f), maxLines = 1, color = ink.text)
             if (!it.folder) Muted(sz(it.size), maxLines = 1)
@@ -280,8 +291,10 @@ fun Names(item: CleanItem, limit: Int = 5) {
     }
 }
 
-/** "Documents/Kuliah", tanpa alamat penyimpanannya. */
-fun shortPath(path: String, roots: List<String>): String = roots.firstOrNull { path.startsWith("$it/") }?.let { path.substring(it.length + 1) } ?: path
+private val WHATSAPP_AT = Regex("^Android/media/com\\.whatsapp(?:\\.w4b)?/(WhatsApp[^/]*/)(?:Media/(?:WhatsApp (?:Business )?)?)?")
+
+/** "Documents/Kuliah" atau "WhatsApp/Documents", tanpa alamat penyimpanannya. */
+fun shortPath(path: String, roots: List<String>): String = roots.firstOrNull { path.startsWith("$it/") }?.let { path.substring(it.length + 1).replace(WHATSAPP_AT, "$1") } ?: path
 
 @Composable
 private fun CacheRow(size: Long?, checked: Boolean, set: (Boolean) -> Unit) {

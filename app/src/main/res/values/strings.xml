@@ -110,6 +110,7 @@
     <string name="welcome_3">No internet access, so nothing ever leaves your phone.</string>
     <string name="start">Start checking</string>
     <string name="welcome_ask_title">Turn on one permission</string>
+    <string name="welcome_ask_why">So DiskPulse can see how much space your photos, downloads, and WhatsApp files take. Nothing is deleted without your OK.</string>
     <string name="welcome_ask_text">On the next screen, turn on a switch like this one. Then come back to DiskPulse.</string>
     <string name="android_all_files">Allow access to manage all files</string>
     <string name="open_permission">Open permission</string>
@@ -150,12 +151,12 @@
     <string name="app_cache">App cache</string>
     <string name="app_cache_short">Temporary files kept by apps</string>
     <string name="app_cache_asks">Android will ask you to confirm</string>
-    <string name="app_cache_what">Temporary files from all your apps, such as images they have already loaded.</string>
+    <string name="app_cache_what">Temporary files that can be cleared in one go, such as images your apps already loaded. The rest is cleared from each app’s own page.</string>
     <string name="app_cache_effect">Apps create it again when they need it. Logins and content stay as they are.</string>
     <string name="see_size">See the size</string>
-    <string name="clean_apk">APKs already installed</string>
+    <string name="clean_apk">Installers already used</string>
     <string name="clean_apk_what">Installers of apps already on this phone, in the same or an older version.</string>
-    <string name="clean_apk_effect">The apps stay. To reinstall one, you would need to download its APK again.</string>
+    <string name="clean_apk_effect">The apps stay. To reinstall one, you would need to download its installer again.</string>
     <string name="clean_failed">Failed downloads</string>
     <string name="clean_failed_what">Partial files from downloads that stopped more than two days ago.</string>
     <string name="clean_failed_effect">If you still need them, those downloads start over.</string>
@@ -218,6 +219,10 @@
         <item quantity="one">%s file is back in place</item>
         <item quantity="other">%s files are back in place</item>
     </plurals>
+    <plurals name="left_items">
+        <item quantity="one">%s item was not deleted</item>
+        <item quantity="other">%s items were not deleted</item>
+    </plurals>
     <plurals name="left_behind">
         <item quantity="one">%s file was not deleted</item>
         <item quantity="other">%s files were not deleted</item>
@@ -243,7 +248,7 @@
     <string name="forever">Delete permanently</string>
     <string name="forever_sub">Frees the space right away. This can’t be undone.</string>
     <string name="no_trash_here">This can’t be undone, because this storage has no trash.</string>
-    <string name="cloud_note">Cloud backups may be deleted too</string>
+    <string name="cloud_note">If your gallery syncs to the cloud, it may be deleted there too</string>
     <string name="kept_backup">The latest chat backup is kept</string>
     <plurals name="skipped">
         <item quantity="one">%s protected file is kept</item>
@@ -257,17 +262,18 @@
 
     <!-- Isi HP -->
     <string name="used_of">%1$s of %2$s used</string>
-    <string name="zone_system">System</string>
+    <string name="zone_system">System and other</string>
     <string name="zone_app">Apps</string>
     <string name="zone_game">Games</string>
     <string name="zone_mine">Your files</string>
-    <string name="zone_app_data">App data</string>
+    <string name="zone_app_data">App data and hidden folders</string>
     <string name="apps_and_system">Apps and system</string>
     <string name="files_of">%s files</string>
     <string name="small_rest">Smaller items</string>
     <string name="folder_empty">This folder is empty</string>
     <string name="why_not">Why %s can’t be deleted</string>
     <string name="why_locked">In a folder you locked. Unlock it in Settings.</string>
+    <string name="holds_locked">Contains a folder you locked: %s</string>
     <string name="why_main">A standard Android folder.</string>
     <string name="why_backup">The latest chat backup. Without it, your chats can’t be restored.</string>
     <string name="why_system">Belongs to Android and other apps. Deleting it could break your phone.</string>
@@ -281,6 +287,7 @@
     <!-- File saya -->
     <string name="files_video">All videos</string>
     <string name="files_photo">All photos</string>
+    <string name="files_document">All documents</string>
     <string name="files_big">Large files</string>
     <string name="files_whatsapp">WhatsApp</string>
     <string name="files_moments">Similar shots</string>
@@ -366,7 +373,7 @@
     <string name="mark">Mark for deletion</string>
     <string name="marked">Marked</string>
     <string name="swipe_open">Swipe to delete or keep</string>
-    <string name="swipe_hint">Swipe left to delete, right to keep</string>
+    <string name="swipe_hint">Left only marks it for now. Right keeps it.</string>
     <string name="swipe_done">You’ve been through them all</string>
     <string name="swipe_marked">%1$s marked for deletion, %2$s</string>
     <string name="swipe_all_kept">You’ve kept everything here</string>
@@ -400,7 +407,7 @@
 
     <!-- Percepat -->
     <string name="slow_full">Storage is almost full</string>
-    <string name="slow_full_text">Phones slow down when less than 10% of the storage is free.</string>
+    <string name="slow_full_text">Phones can slow down when less than 10% of the storage is free.</string>
     <string name="slow_hot">Your phone is too hot</string>
     <string name="slow_hot_text">Android slows it down until it cools off. Unplug the charger, take off the case, and give it a break.</string>
     <string name="slow_saver">Battery saver is on</string>
@@ -414,7 +421,8 @@
     <string name="stuck_how">Tap the app, then tap %s.</string>
     <string name="stuck_list">See all apps</string>
     <string name="no_ram">Why is there no RAM cleaner?</string>
-    <string name="no_ram_text">Android manages RAM by itself, and since Android 14 regular apps can’t close other apps. Forcing it only makes apps load again, which is slower and uses more battery.</string>
+    <string name="no_ram_text">Android manages RAM by itself. Force-closing every app only makes them load again, which is slower and uses more battery.</string>
+    <string name="no_ram_14">Since Android 14, regular apps can’t close other apps anyway.</string>
     <string name="open_settings">Open its settings</string>
     <string name="see_apps">See the apps</string>
     <string name="checked_things">What was checked</string>

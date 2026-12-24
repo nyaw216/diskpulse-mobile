@@ -48,6 +48,7 @@ Nothing is ticked until you tick it. Hold one picture and drag to select many at
 | Tab | What it shows |
 | --- | --- |
 | All videos, All photos | Sort by size, date, or name. Watch or view before you delete |
+| All documents | Every PDF, Word, Excel, and text file in one place, with where it is. Tap to open it first |
 | Large files | Files over 100 MB |
 | WhatsApp | Copies of the videos, photos, and documents you sent, and the ones you received. Your messages are not touched |
 | Similar shots | Photos, videos, and screen recordings of the same moment. DiskPulse marks the one worth keeping, and you can compare them |

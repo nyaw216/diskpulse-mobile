@@ -1,5 +1,6 @@
 package io.github.nyaw216.diskpulse
 
+import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -78,7 +79,7 @@ fun SpeedPage() {
                     val largest = pulse.found?.largest?.first
                     when (cause) {
                         Slow.FULL -> when {
-                            here -> Primary(t(R.string.clean_amount, label), Modifier.fillMaxWidth(), enabled = !pulse.settling) { pulse.ask(now) }
+                            here -> Primary(now.action(), Modifier.fillMaxWidth(), enabled = !pulse.settling) { pulse.ask(now) }
                             pulse.checking && pulse.found == null -> Primary(t(R.string.checking), Modifier.fillMaxWidth(), enabled = false) {}
                             largest != null -> Primary(t(R.string.see_largest), Modifier.fillMaxWidth()) { pulse.show(largest) }
                             else -> Primary(t(R.string.tab_clean), Modifier.fillMaxWidth()) { pulse.show(Tab.CLEAN) }
@@ -87,7 +88,7 @@ fun SpeedPage() {
                         Slow.UNUSED_APPS -> Primary(t(R.string.see_apps), Modifier.fillMaxWidth()) { pulse.show(Tab.APPS) }
                         Slow.HOT, Slow.UPTIME, Slow.FINE -> Unit
                     }
-                    if (cause != Slow.FULL && here) Secondary(t(R.string.clean_amount, label), Modifier.fillMaxWidth(), R.drawable.ic_sparkles, ink.greenText, enabled = !pulse.settling) { pulse.ask(now) }
+                    if (cause != Slow.FULL && here) Secondary(now.action(), Modifier.fillMaxWidth(), R.drawable.ic_sparkles, ink.greenText, enabled = !pulse.settling) { pulse.ask(now) }
                 }
             }
             Column {
@@ -100,7 +101,7 @@ fun SpeedPage() {
                     Split()
                     var why by rememberSaveable { mutableStateOf(false) }
                     Line(t(R.string.no_ram), trailing = { Glyph(if (why) R.drawable.ic_chevron_up else R.drawable.ic_chevron_down, size = 20.dp, modifier = Modifier.padding(end = 12.dp)) }) { why = !why }
-                    if (why) Muted(t(R.string.no_ram_text), Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp))
+                    if (why) Muted(t(R.string.no_ram_text) + if (Build.VERSION.SDK_INT >= 34) " " + t(R.string.no_ram_14) else "", Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp))
                 }
             }
             Column {

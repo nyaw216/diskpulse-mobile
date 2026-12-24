@@ -94,6 +94,7 @@ import io.github.nyaw216.diskpulse.core.Target
 import io.github.nyaw216.diskpulse.core.everyFile
 import io.github.nyaw216.diskpulse.core.spare
 import io.github.nyaw216.diskpulse.core.targetsOf
+import kotlin.math.abs
 import kotlinx.coroutines.launch
 
 /** Lembar dari bawah. `foot` selalu terlihat, isinya yang bergulir. */
@@ -150,7 +151,7 @@ fun CleanSheet(cleaning: Cleaning) {
         if (trash) t(R.string.empty_trash_ask) else if (label.isEmpty()) t(R.string.clean_ask) else t(R.string.clean_ask_amount, label), close,
         lead = if (items.isNotEmpty()) t(R.string.clean_forever) else null,
         // Yang ada akibatnya memakai tombol merah.
-        main = { modifier, hide -> Primary(if (trash) t(R.string.empty_trash_amount, label) else if (label.isEmpty()) t(R.string.clean) else t(R.string.clean_amount, label), modifier, red = items.any { !it.rule.safe }) { hide { close(); pulse.clean(cleaning.items, cache) } } },
+        main = { modifier, hide -> Primary(if (trash) t(R.string.empty_trash_amount, label) else cleaning.action(), modifier, red = items.any { !it.rule.safe }) { hide { close(); pulse.clean(cleaning.items, cache) } } },
         other = { modifier, hide -> Quiet(t(R.string.cancel), modifier, ink.text) { hide(close) } },
     ) {
         if (cache && cleaning.cacheSize != null && items.all { it.size < cleaning.cacheSize }) CacheLine(cleaning.cacheSize)
@@ -361,8 +362,10 @@ fun ReportSheet(report: Report) {
     val pulse = LocalPulse.current
     val job = report.job
     val close = { pulse.report = null }
-    val gained = report.after - report.before
+    val measured = report.after - report.before
     val removed = job?.removed ?: 0
+    // Tanpa cache, angkanya sama dengan yang tadi disetujui selama ruang kosongnya memang bertambah sebanyak itu.
+    val gained = if (report.cacheAllowed != true && abs(measured - removed) < maxOf(4_000_000, removed / 20)) removed else measured
     val left = job?.items.orEmpty().filter { it.outcome != Outcome.DONE }
     val done = job?.items.orEmpty().filter { it.outcome == Outcome.DONE }
     val trashed = job?.mode == Mode.TRASH
@@ -444,11 +447,12 @@ private fun Figure(label: String, value: String, color: Color) = Column {
 
 @Composable
 fun Problem(why: String, items: List<Item>, names: Boolean = true) = Row(Modifier.fillMaxWidth().background(ink.raised, RoundedCornerShape(12.dp)).padding(14.dp), Arrangement.spacedBy(12.dp)) {
+    val roots = LocalPulse.current.volumes.map { it.root }
     Glyph(R.drawable.ic_circle_alert, ink.warn, 22.dp)
     Column {
-        Text(many(R.plurals.left_behind, items.size), style = MaterialTheme.typography.titleSmall)
+        Text(many(if (items.any { it.folder }) R.plurals.left_items else R.plurals.left_behind, items.size), style = MaterialTheme.typography.titleSmall)
         Muted(why)
-        if (names) for (item in items.take(3)) Muted(item.name, maxLines = 1, color = ink.text)
+        if (names) for (item in items.take(3)) Muted(if (item.folder) shortPath(item.path, roots) else item.name, maxLines = 2, color = ink.text)
         if (names && items.size > 3) Muted(many(R.plurals.more_items, items.size - 3))
     }
 }

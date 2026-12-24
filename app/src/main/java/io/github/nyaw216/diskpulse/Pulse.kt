@@ -75,6 +75,7 @@ class Found(
 ) {
     val videos: List<FileRec>
     val photos: List<FileRec>
+    val documents: List<FileRec> = library.files.filter { it.kind == Kind.DOCUMENT && !it.isOffLimits() }.sortedByDescending { it.size }
     /** Kurang dari sepersepuluh yang kosong: HP mulai melambat, dan "sudah bersih" bukan kabar yang benar. */
     val tight: Boolean = volumes.sumOf { it.free } < volumes.sumOf { it.total } / 10
     val big: List<FileRec> = library.files.filter { it.size >= BIG }.sortedByDescending { it.size }.take(200)

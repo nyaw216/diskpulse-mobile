@@ -182,7 +182,8 @@ private fun FilesHelp() {
         }
         Marked(4) { Primary(t(R.string.delete_dots), Modifier.fillMaxWidth(), red = true) {} }
     }
-    Steps(t(R.string.help_files_1), t(R.string.help_files_2), t(R.string.help_files_5), t(R.string.help_files_3), t(R.string.help_files_4))
+    Steps(t(R.string.help_files_1), t(R.string.help_files_2), t(R.string.help_files_3), t(R.string.help_files_4))
+    Muted(t(R.string.help_files_5))
 }
 
 @Composable
@@ -247,6 +248,7 @@ fun Welcome() {
             if (!asking || LocalConfiguration.current.screenHeightDp >= 700) Image(painterResource(R.drawable.ic_mark), null, Modifier.padding(top = 24.dp).size(72.dp))
             Text(t(if (asking) R.string.welcome_ask_title else R.string.welcome_title), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineLarge)
             if (asking) {
+                Text(t(R.string.welcome_ask_why), style = MaterialTheme.typography.bodyLarge)
                 Text(t(R.string.welcome_ask_text), color = ink.muted, style = MaterialTheme.typography.bodyLarge)
                 Picture(grant) {
                     Sheet {

@@ -71,9 +71,9 @@ class PhoneTrash(private val context: Context) : Trash {
         null
     }
 
-    /** Alamat lama kadang masih terlihat sesaat setelah filenya dipindah. */
-    private fun stays(path: String): Boolean {
-        repeat(6) { if (PhoneDisk.stat(path) == null) return false; Thread.sleep(50) }
+    /** Alamat lama kadang masih terlihat sesaat setelah filenya dipindah. Yang memang ditolak (`id` null) tidak perlu ditunggu. */
+    private fun stays(path: String, id: Long?): Boolean {
+        repeat(if (id == null) 1 else 6) { if (it > 0) Thread.sleep(50); if (PhoneDisk.stat(path) == null) return false }
         return true
     }
 
@@ -83,13 +83,13 @@ class PhoneTrash(private val context: Context) : Trash {
         val before = PhoneDisk.stat(path) ?: return null
         val id = mark(path, true)
         id?.let(::pathOf)?.takeIf { it != path && PhoneDisk.stat(it) != null }?.let { return it }
-        if (stays(path)) return null
+        if (stays(path, id)) return null
         return InTrash(PhoneDisk, volumes(context).map { it.root }).find(path, before.size, before.modified)
     }
 
     override fun back(trashed: String, path: String): String? {
         val id = mark(trashed, false)
-        if (stays(trashed)) return null
+        if (stays(trashed, id)) return null
         return if (PhoneDisk.stat(path) != null) path else id?.let(::pathOf)
     }
 }

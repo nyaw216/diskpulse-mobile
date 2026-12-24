@@ -211,7 +211,10 @@ private fun NodeRow(node: Node, first: Boolean, last: Boolean, open: (Node) -> U
     val context = LocalContext.current
     var explain by remember { mutableStateOf(false) }
     val lock = remember(node, pulse.found) { pulse.lockOf(node) }
+    // Yang dikunci bisa jadi bukan folder ini, melainkan salah satu isinya.
+    val inner = remember(node, pulse.found) { pulse.prefs.locked.filter { it.startsWith(node.id + "/", ignoreCase = true) } }
     val sub = when {
+        explain && lock == R.string.why_locked && inner.isNotEmpty() -> t(R.string.holds_locked, inner.joinToString { it.substringAfterLast('/') })
         explain && lock != null -> t(lock)
         node.folder != null -> many(R.plurals.files, node.folder.count)
         node.file != null -> ago(node.file.modified).replaceFirstChar { it.uppercase() }

@@ -23,7 +23,7 @@ enum class Tab(@param:StringRes val label: Int, @param:DrawableRes val icon: Int
 }
 
 enum class FilesTab(@param:StringRes val label: Int) {
-    VIDEO(R.string.files_video), PHOTO(R.string.files_photo), BIG(R.string.files_big), WHATSAPP(R.string.files_whatsapp),
+    VIDEO(R.string.files_video), PHOTO(R.string.files_photo), DOCUMENT(R.string.files_document), BIG(R.string.files_big), WHATSAPP(R.string.files_whatsapp),
     MOMENTS(R.string.files_moments), DOWNLOADS(R.string.files_downloads), TWINS(R.string.files_twins),
 }
 

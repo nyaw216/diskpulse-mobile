@@ -48,6 +48,7 @@ Tidak ada yang tercentang sebelum kamu yang memilih. Tahan satu gambar lalu gese
 | Tab | Isinya |
 | --- | --- |
 | Semua video, Semua foto | Diurutkan menurut ukuran, tanggal, atau nama. Bisa ditonton dulu sebelum dihapus |
+| Semua dokumen | Semua PDF, Word, Excel, dan file teks di satu tempat, lengkap dengan letaknya. Tekan untuk membukanya dulu |
 | File besar | File di atas 100 MB |
 | WhatsApp | Salinan video, foto, dan dokumen yang pernah kamu kirim, dan yang kamu terima. Isi chat-nya tidak disentuh |
 | Beruntun | Foto, video, dan rekaman layar dari momen yang sama. DiskPulse menandai yang sebaiknya disimpan, dan kamu bisa membandingkannya |

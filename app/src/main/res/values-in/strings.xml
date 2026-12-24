@@ -96,6 +96,7 @@
     <string name="welcome_3">Tanpa internet, jadi tidak ada data yang keluar dari HP-mu.</string>
     <string name="start">Mulai periksa</string>
     <string name="welcome_ask_title">Nyalakan satu izin</string>
+    <string name="welcome_ask_why">Supaya foto, unduhan, dan file WhatsApp di HP-mu bisa dilihat ukurannya. Tidak ada yang dihapus tanpa persetujuanmu.</string>
     <string name="welcome_ask_text">Di layar berikutnya, nyalakan tombol seperti ini. Lalu kembali ke DiskPulse.</string>
     <string name="android_all_files">Izinkan akses untuk mengelola semua file</string>
     <string name="open_permission">Buka izin</string>
@@ -134,12 +135,12 @@
     <string name="app_cache">Cache aplikasi</string>
     <string name="app_cache_short">Simpanan sementara aplikasi</string>
     <string name="app_cache_asks">Android akan meminta persetujuanmu</string>
-    <string name="app_cache_what">Simpanan sementara semua aplikasi, misalnya gambar yang sudah pernah dimuat.</string>
+    <string name="app_cache_what">Simpanan sementara yang boleh dibersihkan sekaligus, misalnya gambar yang sudah pernah dimuat. Sisanya dibersihkan dari halaman tiap aplikasi.</string>
     <string name="app_cache_effect">Aplikasi membuatnya lagi saat dibutuhkan. Login dan isinya tidak berubah.</string>
     <string name="see_size">Lihat ukurannya</string>
-    <string name="clean_apk">APK yang sudah terpasang</string>
+    <string name="clean_apk">File pemasang yang sudah dipakai</string>
     <string name="clean_apk_what">File pemasang dari aplikasi yang sudah ada di HP ini, dengan versi yang sama atau lebih lama.</string>
-    <string name="clean_apk_effect">Aplikasinya tetap ada. Untuk memasang ulang, file APK-nya harus diunduh lagi.</string>
+    <string name="clean_apk_effect">Aplikasinya tetap ada. Untuk memasang ulang, file pemasangnya harus diunduh lagi.</string>
     <string name="clean_failed">Unduhan gagal</string>
     <string name="clean_failed_what">Potongan file yang unduhannya berhenti lebih dari dua hari lalu.</string>
     <string name="clean_failed_effect">Unduhannya harus diulang dari awal bila masih dibutuhkan.</string>
@@ -198,6 +199,9 @@
     <plurals name="restored">
         <item quantity="other">%s file kembali ke tempatnya</item>
     </plurals>
+    <plurals name="left_items">
+        <item quantity="other">%s item tidak dihapus</item>
+    </plurals>
     <plurals name="left_behind">
         <item quantity="other">%s file tidak dihapus</item>
     </plurals>
@@ -222,7 +226,7 @@
     <string name="forever">Hapus permanen</string>
     <string name="forever_sub">Ruangnya langsung lega. Tidak bisa dikembalikan.</string>
     <string name="no_trash_here">Tidak bisa dikembalikan, karena penyimpanan ini tidak punya Sampah.</string>
-    <string name="cloud_note">Cadangannya di cloud bisa ikut terhapus</string>
+    <string name="cloud_note">Kalau galeri tersinkron ke cloud, di sana bisa ikut terhapus</string>
     <string name="kept_backup">Cadangan chat terbaru tetap disimpan</string>
     <plurals name="skipped">
         <item quantity="other">%s file dilindungi, tidak ikut dihapus</item>
@@ -234,17 +238,18 @@
 
     <!-- Isi HP -->
     <string name="used_of">%1$s dari %2$s terpakai</string>
-    <string name="zone_system">Sistem</string>
+    <string name="zone_system">Sistem dan lainnya</string>
     <string name="zone_app">Aplikasi</string>
     <string name="zone_game">Game</string>
     <string name="zone_mine">File kamu</string>
-    <string name="zone_app_data">Data aplikasi</string>
+    <string name="zone_app_data">Data aplikasi dan folder tersembunyi</string>
     <string name="apps_and_system">Aplikasi dan sistem</string>
     <string name="files_of">File %s</string>
     <string name="small_rest">Lainnya yang kecil</string>
     <string name="folder_empty">Folder ini kosong</string>
     <string name="why_not">Mengapa %s tidak bisa dihapus</string>
     <string name="why_locked">Ada di folder yang kamu kunci. Buka kuncinya di Setelan.</string>
+    <string name="holds_locked">Berisi folder yang kamu kunci: %s</string>
     <string name="why_main">Folder bawaan Android.</string>
     <string name="why_backup">Cadangan chat terbaru. Tanpa ini, chat tidak bisa dipulihkan.</string>
     <string name="why_system">Milik Android dan aplikasi lain. Menghapusnya bisa merusak HP.</string>
@@ -258,6 +263,7 @@
     <!-- File saya -->
     <string name="files_video">Semua video</string>
     <string name="files_photo">Semua foto</string>
+    <string name="files_document">Semua dokumen</string>
     <string name="files_big">File besar</string>
     <string name="files_whatsapp">WhatsApp</string>
     <string name="files_moments">Beruntun</string>
@@ -339,7 +345,7 @@
     <string name="mark">Tandai untuk dihapus</string>
     <string name="marked">Ditandai</string>
     <string name="swipe_open">Geser untuk hapus atau simpan</string>
-    <string name="swipe_hint">Geser kiri untuk hapus, kanan untuk simpan</string>
+    <string name="swipe_hint">Kiri ditandai dulu, belum dihapus. Kanan disimpan.</string>
     <string name="swipe_done">Semuanya sudah dipilah</string>
     <string name="swipe_marked">%1$s ditandai untuk dihapus, %2$s</string>
     <string name="swipe_all_kept">Semuanya sudah kamu simpan</string>
@@ -373,7 +379,7 @@
 
     <!-- Percepat -->
     <string name="slow_full">Penyimpanan hampir penuh</string>
-    <string name="slow_full_text">HP melambat bila ruang kosongnya di bawah 10%.</string>
+    <string name="slow_full_text">HP bisa melambat bila ruang kosongnya di bawah 10%.</string>
     <string name="slow_hot">HP sedang kepanasan</string>
     <string name="slow_hot_text">Android menurunkan kecepatannya sampai dingin. Lepas dari charger dan casing, lalu istirahatkan sebentar.</string>
     <string name="slow_saver">Mode hemat baterai menyala</string>
@@ -387,7 +393,8 @@
     <string name="stuck_how">Tekan aplikasinya, lalu tekan %s.</string>
     <string name="stuck_list">Lihat semua aplikasi</string>
     <string name="no_ram">Kenapa tidak ada pembersih RAM?</string>
-    <string name="no_ram_text">Android sudah mengatur RAM sendiri, dan sejak Android 14 aplikasi biasa tidak bisa lagi menutup aplikasi lain. Memaksanya hanya membuat aplikasi dimuat ulang: HP lebih lambat, baterai lebih boros.</string>
+    <string name="no_ram_text">Android sudah mengatur RAM sendiri. Menutup paksa semua aplikasi hanya membuatnya dimuat ulang: HP lebih lambat, baterai lebih boros.</string>
+    <string name="no_ram_14">Sejak Android 14, aplikasi biasa juga tidak bisa lagi menutup aplikasi lain.</string>
     <string name="open_settings">Buka setelannya</string>
     <string name="see_apps">Lihat aplikasinya</string>
     <string name="checked_things">Yang diperiksa</string>
