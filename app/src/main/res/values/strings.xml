@@ -106,11 +106,11 @@
     <!-- Layar pertama -->
     <string name="welcome_title">See what fills up your phone, then delete what you don’t need</string>
     <string name="welcome_1">You’re always asked before anything is deleted.</string>
-    <string name="welcome_2">Files moved to the trash can be restored for 30 days.</string>
+    <string name="welcome_2">Files moved to trash can be restored within 30 days.</string>
     <string name="welcome_3">No internet access, so nothing ever leaves your phone.</string>
     <string name="start">Start checking</string>
     <string name="welcome_ask_title">Turn on one permission</string>
-    <string name="welcome_ask_text">On the next screen, turn on the switch shown below. Then come back to DiskPulse.</string>
+    <string name="welcome_ask_text">On the next screen, turn on a switch like this one. Then come back to DiskPulse.</string>
     <string name="android_all_files">Allow access to manage all files</string>
     <string name="open_permission">Open permission</string>
     <string name="later">Not now</string>
@@ -119,6 +119,8 @@
     <string name="checking">Checking…</string>
     <string name="can_clean">%s can be cleaned up</string>
     <string name="all_clean">All clean</string>
+    <string name="only_inner">Only app-by-app cache left</string>
+    <string name="only_empty">Only empty folders left</string>
     <string name="not_checked">Not checked yet</string>
     <string name="amount_plus_cache">%s + cache</string>
     <string name="cache_word">Cache</string>
@@ -136,7 +138,6 @@
     <string name="contents">What it is</string>
     <string name="effect">What happens</string>
     <string name="app_cache">App cache</string>
-    <string name="app_cache_unknown">You’ll see the size after cleaning up</string>
     <string name="app_cache_short">Temporary files kept by apps</string>
     <string name="app_cache_asks">Android will ask you to confirm</string>
     <string name="app_cache_what">Temporary files from all your apps, such as images they have already loaded.</string>
@@ -155,11 +156,11 @@
     <string name="clean_empty_what">Folders with nothing in them at all.</string>
     <string name="clean_empty_effect">This frees no space, it only tidies up.</string>
     <string name="clean_backup">Old %s chat backups</string>
-    <string name="clean_backup_short">Fills up again within days</string>
+    <string name="clean_backup_short">WhatsApp makes new ones within days</string>
     <string name="clean_backup_what">Older daily backups. The latest one is never included.</string>
     <string name="clean_backup_effect">You can only restore chats from the latest backup.</string>
     <string name="clean_trash">Trash</string>
-    <string name="clean_trash_short">Can’t be restored afterwards</string>
+    <string name="clean_trash_short">Can’t be restored once emptied</string>
     <string name="clean_trash_what">Files you already deleted from DiskPulse, your gallery and other apps.</string>
     <string name="clean_trash_effect">Gone for good now, instead of after 30 days.</string>
     <string name="clean_leftover">Leftovers from an uninstalled app</string>
@@ -167,7 +168,7 @@
     <string name="clean_leftover_what">A folder from an app that is no longer installed.</string>
     <string name="clean_leftover_effect">Any photos or downloads that app kept here are deleted too.</string>
     <string name="one_by_one">Clear cache app by app</string>
-    <string name="cache_how">Tap an app, open Storage, then Clear cache.</string>
+    <string name="cache_how">Tap an app, open %1$s, then %2$s.</string>
     <string name="cache_progress">%1$s of %2$s, %3$s freed</string>
     <string name="cache_cleared">%s freed</string>
     <string name="look_in_files">Free up more in My files</string>
@@ -186,8 +187,9 @@
     <string name="nothing_removed">Nothing was deleted</string>
     <string name="free_before">Free before</string>
     <string name="free_after">Free now</string>
-    <string name="trashed_note">The space is freed once the trash is emptied. Android does that within 30 days, or you can do it now in Clean up.</string>
+    <string name="trashed_note">The space is freed once the trash is emptied. Until then, restore from ⋮, History.</string>
     <string name="cache_declined">The app cache was not cleared.</string>
+    <string name="cache_little">There was almost no app cache to clear.</string>
     <string name="undo">Undo</string>
     <plurals name="restored">
         <item quantity="one">%s file is back in place</item>
@@ -214,14 +216,20 @@
     <string name="delete_forever_amount">Delete %s permanently</string>
     <string name="move_to_trash_amount">Move %s to trash</string>
     <string name="to_trash">Move to trash</string>
-    <string name="to_trash_sub">Restorable for 30 days. The space is freed once the trash is emptied.</string>
+    <string name="to_trash_sub">Can be restored for 30 days. Frees space once the trash is emptied.</string>
     <string name="forever">Delete permanently</string>
     <string name="forever_sub">Frees the space right away. This can’t be undone.</string>
-    <string name="no_trash_here">This storage has no trash, so files can only be deleted permanently.</string>
-    <string name="cloud_note">If your photos and videos are backed up to the cloud, the copies there may be deleted too.</string>
+    <string name="no_trash_here">This can’t be undone, because this storage has no trash.</string>
+    <string name="cloud_note">Cloud backups may be deleted too</string>
+    <string name="kept_backup">The latest chat backup is kept</string>
+    <plurals name="skipped">
+        <item quantity="one">%s protected file is kept</item>
+        <item quantity="other">%s protected files are kept</item>
+    </plurals>
+    <string name="interrupted">This was cut short because the app closed.</string>
     <plurals name="spared">
-        <item quantity="one">%s main copy is kept.</item>
-        <item quantity="other">%s main copies are kept.</item>
+        <item quantity="one">%s main copy is kept</item>
+        <item quantity="other">%s main copies are kept</item>
     </plurals>
 
     <!-- Isi HP -->
@@ -244,13 +252,15 @@
     <string name="why_unreadable">Android won’t let apps look inside.</string>
     <string name="why_downloading">Another app is still downloading it.</string>
     <string name="empty_trash">Empty the trash</string>
+    <string name="empty_trash_ask">Empty the trash?</string>
+    <string name="empty_trash_amount">Empty %s</string>
 
     <!-- File saya -->
     <string name="files_video">All videos</string>
     <string name="files_photo">All photos</string>
     <string name="files_big">Large files</string>
     <string name="files_whatsapp">WhatsApp</string>
-    <string name="files_moments">Retakes</string>
+    <string name="files_moments">Similar shots</string>
     <string name="files_downloads">Old downloads</string>
     <string name="files_twins">Duplicates</string>
     <string name="sort">Sort</string>
@@ -264,8 +274,9 @@
     <string name="search_hint">File or folder name</string>
     <string name="search_apps">Search apps</string>
     <string name="close_search">Close search</string>
+    <string name="clear_search">Clear search</string>
     <string name="nothing_found">Nothing matches “%s”</string>
-    <string name="clear">Clear</string>
+    <string name="clear">Deselect</string>
     <string name="select">Select</string>
     <string name="select_x">Select %s</string>
     <string name="preview">Preview</string>
@@ -283,7 +294,7 @@
     </plurals>
     <string name="twins_note">One copy always stays, even if you select them all.</string>
     <string name="empty_list">No files here</string>
-    <string name="empty_moments">No repeated photos or recordings</string>
+    <string name="empty_moments">No similar photos or recordings</string>
     <string name="empty_downloads">No old downloads</string>
     <string name="empty_twins">No duplicates</string>
     <string name="empty_whatsapp">No WhatsApp files here</string>
@@ -326,7 +337,7 @@
     <string name="wa_voice">Voice and video messages</string>
     <string name="wa_audio">Audio</string>
     <string name="wa_sticker">Stickers</string>
-    <string name="wa_note">Once deleted, these can’t be opened from the chat.</string>
+    <string name="wa_note">Messages stay, but the files disappear from the chat too</string>
 
     <!-- Pratinjau -->
     <string name="mark">Mark for deletion</string>
@@ -381,6 +392,7 @@
     <string name="empty_history_text">What you delete is listed here, and you can restore anything that went to the trash.</string>
     <string name="was_deleted">Deleted permanently</string>
     <string name="was_trashed">Moved to trash</string>
+    <string name="was_emptied">Trash emptied</string>
     <string name="was_restored">Restored</string>
     <string name="partly_restored">Partly restored</string>
     <string name="restore_all">Restore all</string>
@@ -397,7 +409,7 @@
     <string name="theme_dark">Dark</string>
     <string name="when_deleting">Default when deleting files</string>
     <string name="locked_folders">Locked folders</string>
-    <string name="locked_folders_sub">Never offered and can’t be deleted from here</string>
+    <string name="locked_folders_sub">DiskPulse won’t suggest or delete anything inside</string>
     <string name="empty_locks">No locked folders yet</string>
     <string name="add_folder">Add a folder</string>
     <string name="choose_folder">Choose a folder</string>
@@ -420,29 +432,31 @@
     <string name="internal">Internal storage</string>
 
     <!-- Panduan -->
+    <string name="example">Example</string>
     <string name="example_folder">Old recordings</string>
     <string name="example_app">Sample app</string>
     <string name="android_storage">Storage</string>
     <string name="android_clear_cache">Clear cache</string>
-    <string name="android_clear_data">Don’t press Clear data</string>
+    <string name="android_clear_data">Clear data</string>
+    <string name="not_clear_data">Don’t press %1$s</string>
     <string name="android_allow_restricted">Allow restricted settings</string>
     <string name="help_clean_1">Safe items are already ticked. Untick anything you’re unsure about.</string>
     <string name="help_clean_2">Tap a name to see what it is and what happens.</string>
     <string name="help_clean_3">Tap Clean up. You’ll see the list once more before anything is deleted.</string>
     <string name="help_cache_1">Tap an app. Its app info page opens.</string>
-    <string name="help_cache_2">Tap Storage, or Storage usage.</string>
-    <string name="help_cache_3">Tap Clear cache, then come back here. Clear data is different: it erases your login and everything in the app.</string>
+    <string name="help_cache_2">Tap %1$s. On some phones the name is slightly different.</string>
+    <string name="help_cache_3">Tap %1$s, then come back here. %2$s is different: it erases your login and everything in the app.</string>
     <string name="help_disk_1">The bigger the box, the more space it takes. Tap it to look inside.</string>
     <string name="help_disk_2">Delete right from here. You’re always asked first.</string>
     <string name="help_disk_3">Locked items can’t be deleted. Tap the lock to find out why.</string>
     <string name="help_files_1">Tap a picture to view or play it.</string>
     <string name="help_files_2">Tap the checkbox to select it.</string>
-    <string name="help_files_3">Auto select ticks what you don’t need and leaves the best one.</string>
-    <string name="help_files_4">Tap Delete, then choose the trash or permanent.</string>
+    <string name="help_files_3">Auto select ticks what you don’t need and keeps the best one.</string>
+    <string name="help_files_4">Tap Delete, then choose Move to trash or Delete permanently.</string>
     <string name="help_apps_1">Tap a name to see the size of the app, its data and its cache.</string>
     <string name="help_apps_2">Uninstall removes the app and its data.</string>
-    <string name="help_usage_1">Open usage access and turn on DiskPulse. If the switch is greyed out, tap it once.</string>
-    <string name="help_usage_2">If it was greyed out: open app info, tap ⋮ at the top right, then Allow restricted settings.</string>
+    <string name="help_usage_1">Open usage access and turn on DiskPulse. If the switch is grey and won’t move, tap it once.</string>
+    <string name="help_usage_2">Only if it was grey: open app info, tap ⋮ at the top right, then %1$s.</string>
     <string name="help_usage_3">Go back to usage access and turn it on.</string>
     <string name="help_usage_plain">Open usage access, choose DiskPulse, then turn it on.</string>
     <string name="open_usage">Open usage access</string>

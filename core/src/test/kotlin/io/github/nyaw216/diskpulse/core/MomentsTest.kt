@@ -9,12 +9,17 @@ private fun rec(time: String, folder: String = "Movies") = "$folder/Screen_Recor
 private fun shot(time: String) = "Pictures/Screenshots/Screenshot_20261224_${time}_App.jpg"
 private fun photo(time: String, ext: String = "jpg") = "DCIM/Camera/IMG_20261224_$time.$ext"
 
+/** Semua gambar tampak sama, kecuali test-nya menyebut lain. */
+private fun flat(sharpness: Double = 1.0, level: Int = 100) = Look(sharpness, IntArray(256) { level + it % 16 * 4 })
+
+private fun each(look: (FileRec) -> Look?): (List<FileRec>) -> Map<FileRec, Look> = { files -> files.mapNotNull { file -> look(file)?.let { file to it } }.toMap() }
+
 class MomentsTest {
     private val tree = Tree()
     private val claims = Claims()
 
-    private fun find(zone: ZoneId = JAKARTA, sharpness: (FileRec) -> Double? = { null }) =
-        repeats(tree.library(zone = zone), claims, sharpness)
+    private fun find(zone: ZoneId = JAKARTA, look: (FileRec) -> Look? = { flat() }) =
+        repeats(tree.library(zone = zone), claims, each(look))
 
     private fun Group.reason(path: String) = single { it.at == path }.reason
     private fun Group.keeper() = single { it.keep }.at
@@ -57,7 +62,7 @@ class MomentsTest {
             tree.file(rec("100000"), size = 9_000_000, durationMs = 2_000)
             tree.file(rec("100005"), size = 50_000_000, durationMs = unknown)
             tree.file(rec("100007"), size = 1_000_000, durationMs = 1_000)
-            val found = repeats(tree.library(), Claims())
+            val found = repeats(tree.library(), Claims(), each { flat() })
             val moment = found.moments.single()
             assertEquals(rec("100005"), moment.keeper())
             assertEquals(Reason.KeptLargest, moment.reason(rec("100005")))
@@ -80,7 +85,7 @@ class MomentsTest {
     fun aCameraBurstKeepsTheSharpestWhenEveryOneIsMeasured() {
         for (time in listOf("100000", "100001", "100002")) tree.file(photo(time))
         val scores = mapOf("IMG_20261224_100000.jpg" to 3.0, "IMG_20261224_100001.jpg" to 9.0, "IMG_20261224_100002.jpg" to 5.0)
-        val moment = find { scores[it.name] }.moments.single()
+        val moment = find { flat(scores[it.name]!!) }.moments.single()
         assertEquals(photo("100001"), moment.keeper())
         assertEquals(Reason.KeptSharpest, moment.reason(photo("100001")))
         assertEquals(Reason.SecondsAfter(1), moment.reason(photo("100002")))
@@ -88,11 +93,43 @@ class MomentsTest {
     }
 
     @Test
-    fun oneUnmeasuredPhotoMeansKeepTheLast() {
+    fun aPhotoThatCannotBeReadIsNeverCalledTheSameMoment() {
         for (time in listOf("100000", "100001")) tree.file(photo(time))
-        val moment = find { if ("100000" in it.name) 9.0 else null }.moments.single()
-        assertEquals(photo("100001"), moment.keeper())
-        assertEquals(Reason.KeptLast, moment.reason(photo("100001")))
+        assertEquals(emptyList<Group>(), find { if ("100000" in it.name) flat() else null }.moments)
+    }
+
+    @Test
+    fun screenshotsOfDifferentScreensAreNotTheSameMoment() {
+        for (time in listOf("100000", "100001", "100002", "100003")) tree.file(shot(time))
+        // Dua layar pertama sama. Yang ketiga hanya berbeda di sebagian kecil: isi obrolan yang lain.
+        val other = IntArray(256) { 100 + it % 16 * 4 + if (it in 40..70) 45 else 0 }
+        val moment = find { file -> if (file.name.contains("_100002_")) Look(1.0, other) else if (file.name.contains("_100003_")) flat(level = 160) else flat() }.moments.single()
+        assertEquals(setOf(shot("100000"), shot("100001")), moment.map { it.at }.toSet())
+    }
+
+    @Test
+    fun aHandheldBurstMayDifferALittle() {
+        for (time in listOf("100000", "100001")) tree.file(photo(time))
+        assertEquals(1, find { if ("100000" in it.name) flat(level = 100) else flat(level = 112) }.moments.size)
+        assertEquals(0, find { if ("100000" in it.name) flat(level = 100) else flat(level = 160) }.moments.size)
+    }
+
+    @Test
+    fun recordingsOfDifferentScreensAreShownButNotTicked() {
+        tree.file(rec("100000"), durationMs = 90_000)
+        tree.file(rec("100020"), durationMs = 20_000)
+        tree.file(rec("100025"), durationMs = 2_000) // salah pencet: tetap disarankan apa pun isinya
+        val moment = find { if ("_100000_" in it.name) flat() else flat(level = 200) }.moments.single()
+        assertEquals(3, moment.size)
+        assertEquals(setOf(rec("100025")), moment.ticked())
+    }
+
+    @Test
+    fun onlyNeighboursInTimeAreEverOpened() {
+        val opened = ArrayList<String>()
+        for (time in listOf("100000", "110000", "120000", "120001")) tree.file(photo(time))
+        find { opened += it.name; flat() }
+        assertEquals(listOf("120000", "120001"), opened.map { it.substring(13, 19) }.sorted())
     }
 
     @Test
@@ -197,7 +234,7 @@ class MomentsTest {
         val unrecorded = Tree()
         unrecorded.file(first)
         unrecorded.file(second)
-        assertEquals(emptyList<Group>(), repeats(unrecorded.library(zone = newYork), Claims()).moments)
+        assertEquals(emptyList<Group>(), repeats(unrecorded.library(zone = newYork), Claims(), each { flat() }).moments)
     }
 
     @Test
@@ -253,7 +290,7 @@ class MomentsTest {
         }
         val library = tree.library()
         duplicates(library, claims, bytes)
-        val moment = repeats(library, claims).moments.single()
+        val moment = repeats(library, claims, each { flat() }).moments.single()
         assertEquals(emptySet<String>(), moment.ticked())
         assertTrue(first.path !in claims.gone)
     }
@@ -270,7 +307,7 @@ class MomentsTest {
         val library = big.library()
         val started = System.nanoTime()
         val named = library.files.count { parseName(it.name) != null }
-        val found = repeats(library, Claims())
+        val found = repeats(library, Claims(), each { flat() })
         val seconds = (System.nanoTime() - started) / 1e9
         assertEquals(40_000, named)
         assertEquals(2, found.moments.size)

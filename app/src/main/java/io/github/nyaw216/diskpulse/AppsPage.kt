@@ -86,7 +86,7 @@ fun AppsPage() {
             item(span = { GridItemSpan(maxLineSpan) }) {
                 Column {
                     OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), placeholder = { Text(t(R.string.search_apps)) }, leadingIcon = { Glyph(R.drawable.ic_search) }, singleLine = true, shape = MaterialTheme.shapes.medium,
-                        trailingIcon = if (query.isEmpty()) null else ({ IconTap(R.drawable.ic_x, t(R.string.clear)) { query = "" } }))
+                        trailingIcon = if (query.isEmpty()) null else ({ IconTap(R.drawable.ic_x, t(R.string.clear_search)) { query = "" } }))
                     if (usage) FlowRow(Modifier.fillMaxWidth().padding(vertical = 4.dp), Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
                         SortMenu(AppSort.entries.map { it.label }, sort.ordinal) { sort = AppSort.entries[it] }
                         val unused = mine.count { it.rare() }
@@ -176,7 +176,7 @@ fun AppCachePage() {
                 Column(Modifier.padding(bottom = 12.dp), Arrangement.spacedBy(12.dp)) {
                     val n = rows.count { done(it) }
                     Text(if (n > 0) t(R.string.cache_progress, count(n), count(rows.size), sz(freed)) else sz(before.values.sum()), style = MaterialTheme.typography.headlineMedium)
-                    Text(t(R.string.cache_how), style = MaterialTheme.typography.bodyLarge)
+                    Text(t(R.string.cache_how, android(R.string.android_storage), android(R.string.android_clear_cache)), style = MaterialTheme.typography.bodyLarge)
                 }
             }
             items(rows, { it.pkg }) { app ->

@@ -133,5 +133,8 @@ fun Folder.everyFile(): List<FileRec> = ArrayList<FileRec>(count).also { found -
     add(this)
 }
 
+/** Berhenti di file pertama yang cocok, jadi murah untuk folder berisi ribuan file. */
+fun Folder.hasFile(test: (FileRec) -> Boolean): Boolean = files.any { !it.downloading && test(it) } || folders.any { it.hasFile(test) }
+
 /** Folder di alamat relatif itu, tanpa membedakan huruf besar dan kecil. */
 fun Folder.find(relative: String): Folder? = relative.split('/').fold(this as Folder?) { at, name -> at?.folders?.firstOrNull { it.name.equals(name, ignoreCase = true) } }

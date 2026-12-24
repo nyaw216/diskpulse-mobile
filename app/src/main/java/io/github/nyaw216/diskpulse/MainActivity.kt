@@ -3,6 +3,7 @@ package io.github.nyaw216.diskpulse
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.graphics.Color
 import android.os.Bundle
 import android.os.storage.StorageManager
@@ -79,8 +80,13 @@ class MainActivity : ComponentActivity() {
         super.onCreate(state)
         setContent {
             // Penampil foto dan video selalu gelap, jadi ikon status di atasnya harus terang.
-            val dark = isDark(pulse.theme) || pulse.nav.over.lastOrNull().let { it is Over.View || it is Over.Compare }
-            LaunchedEffect(dark) {
+            val watching = pulse.nav.over.lastOrNull().let { it is Over.View || it is Over.Compare }
+            val dark = isDark(pulse.theme) || watching
+            // HP tetap tegak, kecuali saat melihat foto dan video. Tablet dan HP lipat bebas berputar.
+            val turns = watching || LocalConfiguration.current.smallestScreenWidthDp >= 600
+            LaunchedEffect(turns) { requestedOrientation = if (turns) ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT }
+            // Setelah layar diputar, Android memakai lagi warna yang pertama, jadi dipasang ulang.
+            LaunchedEffect(dark, LocalConfiguration.current) {
                 val bars = if (dark) SystemBarStyle.dark(Color.TRANSPARENT) else SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
                 enableEdgeToEdge(bars, bars)
             }
@@ -96,8 +102,8 @@ class MainActivity : ComponentActivity() {
 
 val LocalPulse = staticCompositionLocalOf<Pulse> { error("Pulse belum disediakan") }
 
-/** Tablet, HP lipat, dan posisi mendatar memakai menu samping. */
-@Composable fun isWide() = LocalConfiguration.current.let { it.screenWidthDp >= 600 }
+/** Tablet dan HP lipat memakai menu samping. */
+@Composable fun isWide() = LocalConfiguration.current.screenWidthDp >= 600
 
 @Composable
 private fun Root() {

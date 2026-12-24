@@ -130,10 +130,11 @@ class History(private val file: File) {
         rewrite()
     }
 
-    /** Pekerjaan yang terputus karena aplikasi ditutup sistem: hasilnya dibaca dari keadaan file yang sebenarnya. */
-    fun reconcile(disk: Disk, roots: List<String>, time: Long) {
+    /** Pekerjaan yang terputus karena aplikasi ditutup sistem: hasilnya dibaca dari keadaan file yang sebenarnya. Mengembalikan yang baru selesai dicocokkan. */
+    fun reconcile(disk: Disk, roots: List<String>, time: Long): List<Job> {
         val trash = InTrash(disk, roots)
-        for (job in kept.filter { !it.finished }) {
+        val open = kept.filter { !it.finished }
+        for (job in open) {
             val waiting = job.items.filter { it.outcome == null }
             // Isi kartu yang sedang dicabut tidak bisa dinilai. Pekerjaannya menunggu sampai kartunya terpasang lagi.
             if (waiting.any { item -> roots.none { item.path.startsWith("$it/") } }) continue
@@ -147,6 +148,7 @@ class History(private val file: File) {
             }
             finish(job, time, null)
         }
+        return open.filter { it.finished }
     }
 }
 

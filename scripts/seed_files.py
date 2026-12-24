@@ -16,6 +16,8 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFilter
 
+from scenery import render, scene
+
 MB = 1024 * 1024
 WA = "Android/media/com.whatsapp/WhatsApp"
 WB = "Android/media/com.whatsapp.w4b/WhatsApp Business"
@@ -39,25 +41,6 @@ def find_ffmpeg(work):
 def colour(rng, saturation=0.65, value=0.9, alpha=255):
     rgb = colorsys.hsv_to_rgb(rng.random(), saturation, value)
     return (*(int(c * 255) for c in rgb), alpha)
-
-
-def scene(rng, w, h):
-    """A background plus big overlapping circles and fine dots (the dots show sharpness)."""
-    shapes = [(rng.uniform(0, w), rng.uniform(0, h), rng.uniform(h / 14, h / 4), colour(rng, alpha=165))
-              for _ in range(14)]
-    shapes += [(rng.uniform(0, w), rng.uniform(0, h), rng.uniform(2, 6), colour(rng, 0.9, 0.3))
-               for _ in range(220)]
-    return colour(rng, 0.45, 0.85)[:3], shapes
-
-
-def render(picture, size, shift=(0, 0)):
-    background, shapes = picture
-    image = Image.new("RGB", size, background)
-    draw = ImageDraw.Draw(image, "RGBA")
-    for x, y, r, fill in shapes:
-        x, y = x + shift[0], y + shift[1]
-        draw.ellipse((x - r, y - r, x + r, y + r), fill=fill, outline=(255, 255, 255, 200))
-    return image
 
 
 def screen(rng):
@@ -94,26 +77,25 @@ def run(ffmpeg, *args):
     subprocess.run([ffmpeg, "-v", "error", "-y", *map(str, args)], check=True)
 
 
-def loop_video(ffmpeg, path, rng, w, h, fps=15, seconds=10):
-    """Circles orbiting on a plain background; one seamless loop, later repeated without re-encoding."""
-    background = colour(rng, 0.5, 0.55)[:3]
-    balls = [(rng.uniform(0, w), rng.uniform(0, h), rng.uniform(20, w / 4), rng.uniform(w / 16, w / 6),
-              rng.choice([-2, -1, 1, 2]), rng.uniform(0, 6.3), colour(rng, alpha=180)) for _ in range(7)]
+def loop_video(ffmpeg, path, w, h, draw, fps=12, seconds=8):
+    """One seamless loop, later repeated without re-encoding. `draw` gets the moment as 0..1."""
     encoder = subprocess.Popen(
         [ffmpeg, "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{w}x{h}", "-r", str(fps),
          "-i", "-", "-c:v", "libx264", "-preset", "veryfast", "-bf", "0", "-g", str(fps),
          "-pix_fmt", "yuv420p", str(path)], stdin=subprocess.PIPE)
     for frame in range(fps * seconds):
-        image = Image.new("RGB", (w, h), background)
-        draw = ImageDraw.Draw(image, "RGBA")
-        for x, y, orbit, r, turns, phase, fill in balls:
-            angle = phase + turns * 2 * math.pi * frame / (fps * seconds)
-            cx, cy = x + orbit * math.cos(angle), y + orbit * math.sin(angle)
-            draw.ellipse((cx - r, cy - r, cx + r, cy + r), fill=fill)
-        encoder.stdin.write(image.tobytes())
+        encoder.stdin.write(draw(frame / (fps * seconds)).tobytes())
     encoder.stdin.close()
     if encoder.wait():
         sys.exit("ffmpeg could not encode the sample video.")
+
+
+def scrolling(rng, w, h):
+    """A screen recording: an app page scrolled down and back up."""
+    page = Image.new("RGB", (w, h * 2))
+    page.paste(screen(rng).resize((w, h)), (0, 0))
+    page.paste(screen(rng).resize((w, h)), (0, h))
+    return lambda t: page.crop((0, top := int(h * (.5 - .5 * math.cos(2 * math.pi * t))), w, top + h))
 
 
 def free_box(path, size):
@@ -216,9 +198,10 @@ def build(root, profile, now, work, apk):
     wide = [loops / f"wide{i}.mp4" for i in range(8)]
     tall = [loops / f"tall{i}.mp4" for i in range(5)]
     for path in wide:
-        loop_video(ffmpeg, path, rng, 640, 360)
+        picture = scene(rng)
+        loop_video(ffmpeg, path, 640, 360, lambda t: render(picture, (640, 360), t=t))
     for path in tall:
-        loop_video(ffmpeg, path, rng, 360, 780)
+        loop_video(ffmpeg, path, 360, 780, scrolling(rng, 360, 780))
 
     def video(category, rel, start, seconds, loop, size=0, visible=True):
         """`start` is when recording began; the file time is when it ended."""
@@ -232,11 +215,15 @@ def build(root, profile, now, work, apk):
         if visible:
             tree.videos.append((rel, seconds))
 
-    def photo(category, rel, taken, picture=None, blur=0, shift=(0, 0), size=(1200, 900)):
-        image = render(picture or scene(rng, *size), size, shift)
+    def photo(category, rel, taken, picture=None, blur=0, shift=(0, 0), size=(1200, 900), weight=0.0):
+        """`weight` in MB: the drawn picture is padded to the size a real camera would give it."""
+        image = render(picture or scene(rng), size, shift)
         if blur:
             image = image.filter(ImageFilter.GaussianBlur(blur))
         jpeg(image, tree.path(rel), taken)
+        if weight:
+            with open(root / rel, "ab") as out:  # JPEG readers stop at the end marker
+                out.write(bytes(max(0, int(weight * MB) - (root / rel).stat().st_size)))
         tree.done(category, rel, taken)
 
     # --- camera photos: four makers' naming styles, spread over three years, then two bursts
@@ -248,28 +235,28 @@ def build(root, profile, now, work, apk):
     for i in range(52):
         taken = tree.ago(2 + i * 21, seconds=rng.randrange(60000))
         rel = f"DCIM/Camera/{camera_name(taken, i % 4)}"
-        photo("camera photos", rel, taken)
+        photo("camera photos", rel, taken, weight=rng.uniform(1.6, 5.4))
         singles.append(rel)
     for days, sharp in ((6, 2), (140, 1)):
-        base, start = scene(rng, 1200, 900), tree.ago(days, hours=3)
+        base, start = scene(rng), tree.ago(days, hours=3)
         for i in range(4):
             taken = start + timedelta(seconds=i)
             photo("camera photos", f"DCIM/Camera/{camera_name(taken, 2)}", taken, base,
-                  blur=0 if i == sharp else 3 + i, shift=(i * 6, i * 3))
+                  blur=0 if i == sharp else 3 + i, shift=(i * 6, i * 3), weight=rng.uniform(2.4, 3.6))
 
-    # --- screenshots: OPPO and Samsung style names in two folders, and one burst
-    def screenshot(taken, oppo, folder):
+    # --- screenshots: OPPO and Samsung style names in two folders, then two bursts: one of the same screen, one not
+    def screenshot(taken, oppo, folder, image=None):
         name = (f"Screenshot_{taken:%Y-%m-%d-%H-%M-%S}-{rng.randrange(100):02}_{rng.randbytes(16).hex()}.jpg"
                 if oppo else f"Screenshot_{taken:%Y%m%d_%H%M%S}_{rng.choice(['Catatan', 'Peramban', 'Galeri'])}.jpg")
-        jpeg(screen(rng), tree.path(f"{folder}/{name}"), taken)
+        jpeg(image or screen(rng), tree.path(f"{folder}/{name}"), taken)
         tree.done("screenshots", f"{folder}/{name}", taken)
 
     for i in range(21):
         screenshot(tree.ago(1 + i * 17, seconds=rng.randrange(60000)), i % 2 == 0,
                    "Pictures/Screenshots" if i % 3 else "DCIM/Screenshots")
-    burst = tree.ago(4, hours=2)
-    for i in range(4):
-        screenshot(burst + timedelta(seconds=i), True, "DCIM/Screenshots")
+    for days, same in ((4, screen(rng)), (8, None)):
+        for i in range(3):
+            screenshot(tree.ago(days, hours=2, seconds=-i), True, "DCIM/Screenshots", same)
 
     # --- camera videos: (days old, seconds, size in MB for full, for small)
     camera = [(1, 8, 0, 0), (3, 12, 0, 0), (9, 90, 400, 130), (16, 45, 130, 0), (30, 15, 0, 0),
@@ -281,17 +268,17 @@ def build(root, profile, now, work, apk):
                 f"PXL_{start:%Y%m%d_%H%M%S}{rng.randrange(1000):03}"][i % 4]
         video("camera videos", f"DCIM/Camera/{name}.mp4", start, seconds, wide[i % 8], big if full else little)
 
-    # --- screen recordings: a moment with 4 takes, one with 2, three lone very short clips
+    # --- screen recordings: a moment with 4 takes, one with 2, three lone very short clips; takes share their picture
     def record(start, seconds, loop):
         name = f"Record_{start:%Y-%m-%d-%H-%M-%S}_{rng.randbytes(16).hex()}.mp4"
         video("screen recordings", f"Movies/ScreenRecord/{name}", start, seconds, tall[loop % 5])
 
     first = tree.ago(2, hours=5)
-    for i, (offset, seconds) in enumerate(((0, 9), (12, 22), (37, 6), (45, 48))):
-        record(first + timedelta(seconds=offset), seconds, i)
+    for offset, seconds in ((0, 9), (12, 5), (20, 7), (30, 48)):
+        record(first + timedelta(seconds=offset), seconds, 0)
     second = tree.ago(11, hours=4)
-    for i, (offset, seconds) in enumerate(((0, 14), (19, 33))):
-        record(second + timedelta(seconds=offset), seconds, i + 2)
+    for offset, seconds in ((0, 14), (19, 33)):
+        record(second + timedelta(seconds=offset), seconds, 2)
     for i, (days, seconds) in enumerate(((5, 1), (23, 2), (61, 3))):
         record(tree.ago(days, hours=6), seconds, i + 1)
 
@@ -304,7 +291,7 @@ def build(root, profile, now, work, apk):
     def pictures(category, folder, days, first_number=1, size=(800, 600)):
         for number, age in enumerate(days, first_number):
             when = tree.ago(age, hours=2, minutes=number)
-            photo(category, f"{folder}/IMG-{when:%Y%m%d}-WA{number:04}.jpg", when, size=size)
+            photo(category, f"{folder}/IMG-{when:%Y%m%d}-WA{number:04}.jpg", when, size=size, weight=rng.uniform(.1, .5))
 
     def clips(folder, items, visible=True):
         for number, (days, seconds, big) in enumerate(items, 1):
@@ -452,7 +439,7 @@ def build(root, profile, now, work, apk):
     for days, prefix, padding in ((3, "IMG", 0), (12, "PANO", 45 if full else 25)):
         taken = tree.ago(days, hours=7)
         rel = f"DCIM/Camera/{prefix}_{taken:%Y%m%d_%H%M%S}.jpg"
-        jpeg(render(scene(rng, 1200, 900), (1200, 900)), tree.path(rel), taken)
+        jpeg(render(scene(rng), (1200, 900)), tree.path(rel), taken)
         with open(root / rel, "ab") as out:  # JPEG readers stop at the end marker
             out.write(bytes(padding * MB))
         tree.done("trash", rel, taken)

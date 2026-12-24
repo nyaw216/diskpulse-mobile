@@ -29,6 +29,10 @@ class Prefs(context: Context) {
     var reminder: Boolean by flag("reminder")
     var reminded: Boolean by flag("reminded")
     var started: Boolean by flag("started")
+    /** Kapan cache semua aplikasi terakhir dibersihkan dari sini. */
+    var cacheCleared: Long
+        get() = store.getLong("cacheCleared", 0)
+        set(value) = store.edit().putLong("cacheCleared", value).apply()
     var locked: Set<String>
         get() = store.getStringSet("locked", null).orEmpty().toSet()
         set(value) = store.edit().putStringSet("locked", value).apply()

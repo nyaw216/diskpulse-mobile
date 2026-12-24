@@ -43,28 +43,36 @@ private fun day(time: Long): String = when {
 private fun clock(time: Long): String = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(LocalLanguage.current).format(Instant.ofEpochMilli(time).atZone(ZoneId.systemDefault()))
 
 private val Job.done: List<Item> get() = items.filter { it.outcome == Outcome.DONE }
-private val Job.amount: Long get() = if (page == Page.APP_CACHE) ((freeAfter ?: freeBefore) - freeBefore).coerceAtLeast(0) else removed
+private val Job.amount: Long get() = if (page == Page.APP_CACHE) ((freeAfter ?: freeBefore) - freeBefore).takeIf { it >= 1_000_000 } ?: 0 else removed
+
+/** Sampah bisa dikosongkan dari Galeri atau oleh Android. Yang ada di kartu yang sedang dicabut tidak bisa dinilai. */
+private fun Job.emptied(roots: List<String>): Boolean = done.filter { !it.restored }.let { left ->
+    left.isNotEmpty() && left.all { item -> item.trashed?.let { at -> roots.any { at.startsWith("$it/") } && PhoneDisk.stat(at) == null } == true }
+}
 
 @Composable
 private fun name(job: Job): String = when (job.page) {
     Page.APP_CACHE -> t(R.string.app_cache)
     Page.CLEAN -> t(R.string.tab_clean)
-    else -> things((job.done.ifEmpty { job.items }).filter { !it.folder }.map { it.name })
+    else -> job.done.ifEmpty { job.items }.let { all -> all.filter { !it.folder }.ifEmpty { all } }.map { it.name }.let { it.singleOrNull() ?: things(it) }
 }
 
 @Composable
-private fun state(job: Job): String = when {
+private fun state(job: Job, emptied: Boolean): String = when {
     job.page != Page.APP_CACHE && job.done.isEmpty() -> t(R.string.nothing_removed)
     job.mode == Mode.PERMANENT -> t(R.string.was_deleted)
     job.done.all { it.restored } -> t(R.string.was_restored)
     job.done.any { it.restored } -> t(R.string.partly_restored)
+    emptied -> t(R.string.was_emptied)
     else -> t(R.string.was_trashed)
 }
 
 @Composable
 fun PastPage() {
     val pulse = LocalPulse.current
-    val jobs = remember(pulse.historyVersion) { pulse.history.jobs.filter { it.finished } }
+    val jobs = remember(pulse.historyVersion) { pulse.history.jobs.filter { it.finished && (it.page != Page.APP_CACHE || it.amount > 0) } }
+    val roots = pulse.volumes.map { it.root }
+    val emptied by produceState(emptySet<Long>(), jobs, roots) { value = withContext(Dispatchers.IO) { jobs.filter { it.mode == Mode.TRASH && it.emptied(roots) }.mapTo(HashSet()) { it.id } } }
     Column(Modifier.fillMaxSize()) {
         TitleBar(t(R.string.history), back = true)
         if (jobs.isEmpty()) return@Column Blank(R.drawable.ic_history, t(R.string.empty_history), t(R.string.empty_history_text))
@@ -77,7 +85,7 @@ fun PastPage() {
                             if (n > 0) Split(70.dp)
                             val open: (() -> Unit)? = if (job.items.isEmpty()) null else ({ pulse.nav.open(Over.PastJob(job.id)) })
                             Line(
-                                name(job), sub = state(job) + " · " + clock(job.time), size = if (job.amount > 0) sz(job.amount) else null, onClick = open, onClickLabel = t(R.string.details),
+                                name(job), sub = state(job, job.id in emptied) + " · " + clock(job.time), size = if (job.amount > 0) sz(job.amount) else null, onClick = open, onClickLabel = t(R.string.details),
                                 leading = { Tile(if (job.page == Page.CLEAN || job.page == Page.APP_CACHE) R.drawable.ic_sparkles else R.drawable.ic_trash_2) },
                                 trailing = if (open != null) ({ Glyph(R.drawable.ic_chevron_right, size = 20.dp, modifier = Modifier.padding(end = 12.dp)) }) else null,
                             )
@@ -94,7 +102,7 @@ fun PastJobPage(id: Long) {
     val pulse = LocalPulse.current
     val job = remember(pulse.historyVersion) { pulse.history.jobs.firstOrNull { it.id == id } } ?: return
     // Sampah bisa dikosongkan dari Galeri atau oleh Android, jadi keadaannya dibaca dari disk.
-    val there by produceState(emptySet<Int>(), pulse.historyVersion) { value = withContext(Dispatchers.IO) { job.items.filter { !it.restored && it.trashed?.let(PhoneDisk::stat) != null }.mapTo(HashSet()) { it.n } } }
+    val there by produceState<Set<Int>?>(null, pulse.historyVersion) { value = withContext(Dispatchers.IO) { job.items.filter { !it.restored && it.trashed?.let(PhoneDisk::stat) != null }.mapTo(HashSet()) { it.n } } }
     var problem by remember { mutableStateOf<Restored?>(null) }
     val answer = { _: Int, why: Restored? -> problem = why }
     val roots = pulse.volumes.map { it.root }
@@ -104,24 +112,25 @@ fun PastJobPage(id: Long) {
             item {
                 Column(Modifier.padding(bottom = 12.dp), Arrangement.spacedBy(6.dp)) {
                     if (job.removed > 0) Text(sz(job.removed), style = MaterialTheme.typography.headlineMedium)
-                    Muted(state(job) + " · " + day(job.time) + ", " + clock(job.time))
+                    Muted(state(job, there != null && there.orEmpty().isEmpty() && job.mode == Mode.TRASH && roots.any { job.items.firstOrNull()?.path?.startsWith("$it/") == true }) + " · " + day(job.time) + ", " + clock(job.time))
                     restoreProblem(problem)?.let { Muted(it, color = ink.warn) }
                 }
             }
-            items(job.items.filter { !it.folder }.sortedByDescending { it.size }.take(1000), { it.n }) { item ->
+            // Folder kosong hanya disebut bila memang itu yang dihapus.
+            items(job.items.filter { !it.folder }.ifEmpty { job.items }.sortedByDescending { it.size }.take(1000), { it.n }) { item ->
                 Line(
-                    item.name, inset = 0.dp, leading = { Glyph(iconOf(io.github.nyaw216.diskpulse.core.kindOf(item.name)), size = 26.dp) }, size = sz(item.size),
+                    item.name, inset = 0.dp, leading = { Glyph(if (item.folder) R.drawable.ic_folder else iconOf(io.github.nyaw216.diskpulse.core.kindOf(item.name)), size = 26.dp) }, size = if (item.folder) null else sz(item.size),
                     sub = when {
                         item.restored -> t(R.string.was_restored)
                         item.outcome != null && item.outcome != Outcome.DONE -> outcomeText(item.outcome!!)
                         else -> shortPath(item.path.substringBeforeLast('/'), roots)
                     },
                     subColor = if (item.restored) ink.greenText else ink.muted,
-                    trailing = if (item.n in there) ({ IconTap(R.drawable.ic_undo_2, t(R.string.restore_x, item.name), enabled = !pulse.restoring) { pulse.restore(job, listOf(item), answer) } }) else null,
+                    trailing = if (item.n in there.orEmpty()) ({ IconTap(R.drawable.ic_undo_2, t(R.string.restore_x, item.name), enabled = !pulse.restoring) { pulse.restore(job, listOf(item), answer) } }) else null,
                 )
                 Split(40.dp)
             }
         }
-        if (there.size > 1) BottomBar { Secondary(t(R.string.restore_all), Modifier.fillMaxWidth(), R.drawable.ic_undo_2, enabled = !pulse.restoring) { pulse.restore(job, job.items.filter { it.n in there }, answer) } }
+        if (there.orEmpty().size > 1) BottomBar { Secondary(t(R.string.restore_all), Modifier.fillMaxWidth(), R.drawable.ic_undo_2, enabled = !pulse.restoring) { pulse.restore(job, job.items.filter { it.n in there.orEmpty() }, answer) } }
     }
 }

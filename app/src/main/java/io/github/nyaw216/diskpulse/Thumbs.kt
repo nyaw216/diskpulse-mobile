@@ -4,6 +4,7 @@ import android.content.ContentUris
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.ImageDecoder
+import android.media.MediaMetadataRetriever
 import android.media.ThumbnailUtils
 import android.os.CancellationSignal
 import android.provider.MediaStore
@@ -13,6 +14,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import io.github.nyaw216.diskpulse.core.FileRec
 import io.github.nyaw216.diskpulse.core.Kind
+import io.github.nyaw216.diskpulse.core.Look
 import io.github.nyaw216.diskpulse.core.Media
 import java.io.File
 import java.io.IOException
@@ -76,20 +78,26 @@ fun picture(path: String, side: Int): Bitmap? = try {
     null
 }
 
-/** Ketajaman menurut selisih tiap titik dengan tetangganya (varians Laplacian). Makin besar makin tajam. */
-fun sharpness(file: FileRec): Double? {
+/** Gambar diringkas menjadi 16 × 16 petak. */
+private const val SIDE = 16
+
+/** Isi gambar secara garis besar, dan ketajamannya menurut selisih tiap titik dengan tetangganya (varians Laplacian). Video dinilai dari awal rekamannya. */
+fun look(file: FileRec): Look? {
     val image = try {
-        ImageDecoder.decodeBitmap(ImageDecoder.createSource(File(file.path))) { decoder, info, _ ->
+        if (file.kind == Kind.VIDEO) MediaMetadataRetriever().use { it.setDataSource(file.path); it.getScaledFrameAtTime(0, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, 320, 320) } ?: return null
+        else ImageDecoder.decodeBitmap(ImageDecoder.createSource(File(file.path))) { decoder, info, _ ->
             decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
             decoder.setTargetSampleSize((maxOf(info.size.width, info.size.height) / 640).coerceAtLeast(1))
         }
     } catch (_: Exception) {
         return null
+    } catch (_: OutOfMemoryError) {
+        return null
     }
     val (w, h) = image.width to image.height
     val pixels = IntArray(w * h).also { image.getPixels(it, 0, w, 0, 0, w, h) }
     image.recycle()
-    if (w < 3 || h < 3) return null
+    if (w < SIDE || h < SIDE) return null
     val gray = IntArray(w * h) { val c = pixels[it]; ((c shr 16 and 255) * 299 + (c shr 8 and 255) * 587 + (c and 255) * 114) / 1000 }
     var sum = 0.0
     var squares = 0.0
@@ -100,5 +108,7 @@ fun sharpness(file: FileRec): Double? {
         squares += edge * edge
     }
     val n = (w - 2.0) * (h - 2.0)
-    return squares / n - (sum / n) * (sum / n)
+    val (total, points) = LongArray(SIDE * SIDE) to IntArray(SIDE * SIDE)
+    for (y in 0 until h) for (x in 0 until w) (y * SIDE / h * SIDE + x * SIDE / w).let { total[it] += gray[y * w + x].toLong(); points[it]++ }
+    return Look(squares / n - (sum / n) * (sum / n), IntArray(SIDE * SIDE) { (total[it] / points[it]).toInt() })
 }

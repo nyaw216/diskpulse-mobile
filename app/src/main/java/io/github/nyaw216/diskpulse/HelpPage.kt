@@ -5,6 +5,7 @@ import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -56,9 +57,12 @@ fun Step(n: Int, modifier: Modifier = Modifier) = Box(modifier.size(28.dp).backg
 
 /** Gambar panduan dari komponen asli aplikasi, tetapi tidak bisa ditekan dan tidak dibacakan. */
 @Composable
-private fun Picture(content: @Composable ColumnScope.() -> Unit) = Box(Modifier.fillMaxWidth().widthIn(max = 520.dp).background(ink.canvas, RoundedCornerShape(18.dp)).border(1.dp, ink.line, RoundedCornerShape(18.dp)).padding(16.dp).clearAndSetSemantics {}) {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { content() }
-    Box(Modifier.matchParentSize().pointerInput(Unit) {})
+private fun Picture(press: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) = Box(Modifier.fillMaxWidth().widthIn(max = 520.dp).background(ink.canvas, RoundedCornerShape(18.dp)).border(1.dp, ink.line, RoundedCornerShape(18.dp)).clearAndSetSemantics {}) {
+    Column(Modifier.padding(16.dp), Arrangement.spacedBy(12.dp)) {
+        Text(t(R.string.example), color = ink.muted, style = MaterialTheme.typography.labelMedium)
+        content()
+    }
+    Box(Modifier.matchParentSize().pointerInput(press) { detectTapGestures { press?.invoke() } })
 }
 
 @Composable
@@ -137,15 +141,15 @@ fun CacheSteps() {
     Picture {
         Marked(1) { Sheet { Line(t(R.string.example_app), size = sz(2_100_000_000), leading = { Tile(R.drawable.ic_app_window) }) } }
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            Marked(2, Modifier.weight(1f)) { Secondary(t(R.string.android_storage), Modifier.fillMaxWidth()) {} }
-            Marked(3, Modifier.weight(1f)) { Secondary(t(R.string.android_clear_cache), Modifier.fillMaxWidth()) {} }
+            Marked(2, Modifier.weight(1f)) { Secondary(android(R.string.android_storage), Modifier.fillMaxWidth()) {} }
+            Marked(3, Modifier.weight(1f)) { Secondary(android(R.string.android_clear_cache), Modifier.fillMaxWidth()) {} }
         }
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
             Glyph(R.drawable.ic_x, ink.red, 22.dp)
-            Muted(t(R.string.android_clear_data), color = ink.red)
+            Muted(t(R.string.not_clear_data, android(R.string.android_clear_data)), color = ink.red)
         }
     }
-    Steps(t(R.string.help_cache_1), t(R.string.help_cache_2), t(R.string.help_cache_3))
+    Steps(t(R.string.help_cache_1), t(R.string.help_cache_2, android(R.string.android_storage)), t(R.string.help_cache_3, android(R.string.android_clear_cache), android(R.string.android_clear_data)))
 }
 
 @Composable
@@ -205,9 +209,9 @@ private fun UsageHelp() {
                 }
             }
         }
-        if (restricted) Marked(2, Modifier.align(Alignment.End)) { Sheet(Modifier.widthIn(max = 260.dp)) { Row(Modifier.padding(14.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) { Glyph(R.drawable.ic_ellipsis_vertical, ink.text); Text(t(R.string.android_allow_restricted), style = MaterialTheme.typography.bodyLarge) } } }
+        if (restricted) Marked(2, Modifier.align(Alignment.End)) { Sheet(Modifier.widthIn(max = 260.dp)) { Row(Modifier.padding(14.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) { Glyph(R.drawable.ic_ellipsis_vertical, ink.text); Text(android(R.string.android_allow_restricted), style = MaterialTheme.typography.bodyLarge) } } }
     }
-    if (restricted) Steps(t(R.string.help_usage_1), t(R.string.help_usage_2), t(R.string.help_usage_3)) else Steps(t(R.string.help_usage_plain))
+    if (restricted) Steps(t(R.string.help_usage_1), t(R.string.help_usage_2, android(R.string.android_allow_restricted)), t(R.string.help_usage_3)) else Steps(t(R.string.help_usage_plain))
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Primary(t(R.string.open_usage), Modifier.fillMaxWidth()) { context.askUsage() }
         if (restricted) Secondary(t(R.string.open_app_info), Modifier.fillMaxWidth()) { context.openApp(context.packageName) }
@@ -235,6 +239,7 @@ fun Welcome() {
     val activity = LocalActivity.current
     var asking by rememberSaveable { mutableStateOf(false) }
     val english = LocalLanguage.current.language == "en"
+    val grant: () -> Unit = { pulse.start(); context.askFiles() }
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing), horizontalAlignment = Alignment.CenterHorizontally) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), Arrangement.End) { Quiet(if (english) "Bahasa Indonesia" else "English", color = ink.muted) { setLanguage(activity, pulse.prefs, if (english) "in" else "en") } }
         Column(Modifier.weight(1f).widthIn(max = 560.dp).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp), Arrangement.spacedBy(20.dp)) {
@@ -243,10 +248,10 @@ fun Welcome() {
             Text(t(if (asking) R.string.welcome_ask_title else R.string.welcome_title), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineLarge)
             if (asking) {
                 Text(t(R.string.welcome_ask_text), color = ink.muted, style = MaterialTheme.typography.bodyLarge)
-                Picture {
+                Picture(grant) {
                     Sheet {
                         Row(Modifier.fillMaxWidth().padding(16.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-                            Text(t(R.string.android_all_files), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                            Text(android(R.string.android_all_files), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
                             Switch(true, null, colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = ink.green))
                         }
                     }
@@ -258,7 +263,7 @@ fun Welcome() {
         }
         Column(Modifier.widthIn(max = 560.dp).fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp), Arrangement.spacedBy(4.dp)) {
             if (asking) {
-                Primary(t(R.string.open_permission), Modifier.fillMaxWidth()) { pulse.start(); context.askFiles() }
+                Primary(t(R.string.open_permission), Modifier.fillMaxWidth(), onClick = grant)
                 Quiet(t(R.string.later), Modifier.fillMaxWidth(), ink.text) { pulse.start() }
             } else Primary(t(R.string.start), Modifier.fillMaxWidth()) { if (pulse.filesAllowed) pulse.start() else asking = true }
         }

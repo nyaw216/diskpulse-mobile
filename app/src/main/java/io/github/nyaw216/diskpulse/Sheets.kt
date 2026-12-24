@@ -1,5 +1,6 @@
 package io.github.nyaw216.diskpulse
 
+import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -12,13 +13,20 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.relocation.BringIntoViewRequester
@@ -29,16 +37,19 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -47,18 +58,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -69,6 +81,7 @@ import io.github.nyaw216.diskpulse.core.Item
 import io.github.nyaw216.diskpulse.core.Kind
 import io.github.nyaw216.diskpulse.core.Mode
 import io.github.nyaw216.diskpulse.core.Outcome
+import io.github.nyaw216.diskpulse.core.Refusal
 import io.github.nyaw216.diskpulse.core.Restored
 import io.github.nyaw216.diskpulse.core.Rule
 import io.github.nyaw216.diskpulse.core.Target
@@ -83,8 +96,17 @@ import kotlinx.coroutines.launch
 fun BottomSheet(title: String, close: () -> Unit, foot: @Composable ColumnScope.(hide: (() -> Unit) -> Unit) -> Unit, content: @Composable ColumnScope.() -> Unit) {
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
-    val hide: (() -> Unit) -> Unit = { then -> scope.launch { state.hide() }.invokeOnCompletion { then() } }
-    ModalBottomSheet(close, sheetState = state, containerColor = ink.sheet, contentColor = ink.text, sheetMaxWidth = 600.dp) {
+    // Ketukan kedua dari ketuk ganda jatuh di tombol yang baru muncul. Ketukan baru dianggap sungguhan setelah jari berhenti sejenak.
+    var last by remember { mutableLongStateOf(Long.MAX_VALUE) }
+    var leaving by remember { mutableStateOf(false) }
+    LaunchedEffect(state.currentValue) { if (state.currentValue == SheetValue.Expanded) last = SystemClock.uptimeMillis() }
+    val hide: (() -> Unit) -> Unit = { then ->
+        val now = SystemClock.uptimeMillis()
+        val meant = last != Long.MAX_VALUE && now - last > 500
+        if (last != Long.MAX_VALUE) last = now
+        if (meant && !leaving) { leaving = true; scope.launch { state.hide() }.invokeOnCompletion { then() } }
+    }
+    ModalBottomSheet(close, sheetState = state, contentWindowInsets = { BottomSheetDefaults.modalWindowInsets.union(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)) }, containerColor = ink.sheet, contentColor = ink.text, sheetMaxWidth = 600.dp) {
         Column(Modifier.padding(horizontal = 20.dp)) {
             Text(title, Modifier.semantics { heading() }.padding(bottom = 12.dp), style = MaterialTheme.typography.headlineMedium)
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), content = content)
@@ -100,11 +122,13 @@ fun CleanSheet(cleaning: Cleaning) {
     val (items, cache) = cleaning.items.sortedByDescending { it.size } to cleaning.cache
     val label = cleanAmount(items.sumOf { it.size } + if (cache) cleaning.cacheSize ?: 0 else 0, cache && cleaning.cacheSize == null)
     val close = { pulse.nav.cleaning = null }
+    // Isi Sampah tadinya file pribadi, jadi tombolnya merah seperti menghapus.
+    val trash = !cache && items.isNotEmpty() && items.all { it.rule == Rule.TRASH }
     BottomSheet(
-        if (label.isEmpty()) t(R.string.clean_ask) else t(R.string.clean_ask_amount, label), close,
+        if (trash) t(R.string.empty_trash_ask) else if (label.isEmpty()) t(R.string.clean_ask) else t(R.string.clean_ask_amount, label), close,
         foot = { hide ->
             if (items.isNotEmpty()) Muted(t(R.string.clean_forever), Modifier.fillMaxWidth().padding(bottom = 6.dp), align = TextAlign.Center)
-            Primary(if (label.isEmpty()) t(R.string.clean) else t(R.string.clean_amount, label), Modifier.fillMaxWidth()) { hide { close(); pulse.clean(cleaning.items, cache) } }
+            Primary(if (trash) t(R.string.empty_trash_amount, label) else if (label.isEmpty()) t(R.string.clean) else t(R.string.clean_amount, label), Modifier.fillMaxWidth(), red = trash) { hide { close(); pulse.clean(cleaning.items, cache) } }
             Quiet(t(R.string.cancel), Modifier.fillMaxWidth(), ink.text) { hide(close) }
         },
     ) {
@@ -153,7 +177,10 @@ fun things(names: List<String>): String {
 
 /** Yang akan dihapus dan yang disisakan, dipastikan sekali saat lembarnya terbuka: yang dihapus persis yang tertulis di sana. */
 private class Doomed(asking: Asking, guard: Guard, groups: List<Group>) {
-    private val all = asking.folder?.everyFile()?.filter { guard.refuses(it.path, false) == null } ?: asking.files
+    private val inside = asking.folder?.everyFile().orEmpty().groupBy { guard.refuses(it.path, false) }
+    private val all = if (asking.folder == null) asking.files else inside[null].orEmpty()
+    /** Yang tetap tinggal di folder itu, menurut alasannya. */
+    val refused: Map<Refusal, Int> = inside.entries.mapNotNull { (why, files) -> why?.let { it to files.size } }.toMap()
     private val keep = spare(groups, all.mapTo(HashSet()) { it.path })
     val files = all.filter { it.path in keep }.sortedByDescending { it.size }
     val spared = all.size - files.size
@@ -192,22 +219,24 @@ fun DeleteSheet(asking: Asking) {
             Quiet(t(R.string.cancel), Modifier.fillMaxWidth(), ink.text) { hide(close) }
         },
     ) {
-        Column(Modifier.selectableGroup(), Arrangement.spacedBy(8.dp)) {
-            if (hasTrash) Choice(!forever, t(R.string.to_trash), t(R.string.to_trash_sub)) { forever = false }
-            Choice(forever, t(R.string.forever), t(R.string.forever_sub)) { forever = true }
+        if (hasTrash) TrashOrForever(forever) { forever = it } else Muted(t(R.string.no_trash_here))
+        // Folder yang sama untuk semua file cukup disebut sekali.
+        val one = files.mapTo(HashSet()) { it.folder.path }.singleOrNull()
+        Column(Modifier.padding(top = 14.dp, bottom = 10.dp), Arrangement.spacedBy(8.dp)) {
+            for ((why, n) in doomed.refused) Note(R.drawable.ic_lock, if (why == Refusal.LATEST_BACKUP) t(R.string.kept_backup) else many(R.plurals.skipped, n))
+            if (doomed.spared > 0) Note(R.drawable.ic_circle_check, many(R.plurals.spared, doomed.spared), ink.greenText)
+            if (files.any { it.kind == Kind.PHOTO || it.kind == Kind.VIDEO }) Note(R.drawable.ic_cloud, t(R.string.cloud_note))
+            if (files.any { "/com.whatsapp" in it.path && "/Media/" in it.path }) Note(R.drawable.ic_message_circle, t(R.string.wa_note))
+            if (one != null && files.size > 1 && asking.folder == null) Note(R.drawable.ic_folder, shortPath(one, roots))
         }
-        if (!hasTrash) Muted(t(R.string.no_trash_here), Modifier.padding(top = 10.dp))
-        if (doomed.spared > 0) Muted(many(R.plurals.spared, doomed.spared), Modifier.padding(top = 10.dp), color = ink.greenText)
-        if (files.any { it.kind == Kind.PHOTO || it.kind == Kind.VIDEO }) Muted(t(R.string.cloud_note), Modifier.padding(top = 10.dp))
-        if (files.any { "/com.whatsapp" in it.path }) Muted(t(R.string.wa_note), Modifier.padding(top = 10.dp))
-        Spacer(Modifier.height(14.dp))
         var all by rememberSaveable { mutableStateOf(false) }
         val shown = files.take(if (all) 200 else 4)
         for (file in shown) Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
             Thumb(file, pulse.found?.library?.media?.get(file.path), Modifier.size(44.dp).clip(RoundedCornerShape(8.dp)), 22.dp)
             Column(Modifier.weight(1f)) {
-                Text(file.name, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.MiddleEllipsis, style = MaterialTheme.typography.bodyMedium)
-                Muted(shortPath(file.folder.path, roots), maxLines = 1)
+                Text(file.name, maxLines = 1, overflow = TextOverflow.MiddleEllipsis, style = MaterialTheme.typography.bodyMedium)
+                val where = if (asking.folder == null) shortPath(file.folder.path, roots) else file.folder.path.removePrefix(asking.folder.path).trimStart('/')
+                if ((one == null || files.size == 1) && where.isNotEmpty()) Text(where, color = ink.muted, maxLines = 1, overflow = TextOverflow.StartEllipsis, style = MaterialTheme.typography.bodyMedium)
             }
             Muted(sz(file.size), maxLines = 1)
         }
@@ -215,17 +244,22 @@ fun DeleteSheet(asking: Asking) {
     }
 }
 
+/** Ke Sampah atau permanen. Hanya akibat pilihan yang sedang dipakai yang ditulis. */
 @Composable
-fun Choice(on: Boolean, title: String, sub: String?, onClick: () -> Unit) = Row(
-    Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (on) ink.raised else Color.Transparent).border(if (on) 2.dp else 1.dp, if (on) ink.text else ink.line, RoundedCornerShape(14.dp))
-        .selectable(on, role = Role.RadioButton, onClick = onClick).heightIn(min = 56.dp).padding(14.dp),
-    Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
-) {
-    Glyph(if (on) R.drawable.ic_circle_dot else R.drawable.ic_circle, if (on) ink.text else ink.muted, 22.dp)
-    Column(Modifier.weight(1f)) {
-        Text(title, style = MaterialTheme.typography.titleMedium)
-        if (sub != null) Muted(sub)
+fun TrashOrForever(forever: Boolean, set: (Boolean) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).background(ink.raised, RoundedCornerShape(14.dp)).padding(4.dp).selectableGroup(), Arrangement.spacedBy(4.dp)) {
+        for ((permanent, label) in listOf(false to R.string.to_trash, true to R.string.forever)) Box(
+            Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(11.dp)).background(if (forever == permanent) ink.text else Color.Transparent)
+                .selectable(forever == permanent, role = Role.RadioButton) { set(permanent) }.heightIn(min = 48.dp).padding(horizontal = 8.dp, vertical = 6.dp), Alignment.Center,
+        ) { Text(t(label), color = if (forever == permanent) ink.canvas else ink.text, textAlign = TextAlign.Center, style = MaterialTheme.typography.titleSmall) }
     }
+    Muted(t(if (forever) R.string.forever_sub else R.string.to_trash_sub), Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+}
+
+@Composable
+private fun Note(icon: Int, text: String, color: Color = ink.muted) = Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    Glyph(icon, color, 18.dp)
+    Muted(text, color = color)
 }
 
 /** Selama menghapus, tidak ada yang bisa ditekan selain Berhenti. */
@@ -292,6 +326,7 @@ fun ReportSheet(report: Report) {
         if (trashed && done.isNotEmpty() && restored == null) Quiet(t(R.string.undo), Modifier.fillMaxWidth(), ink.text, enabled = !pulse.restoring) { pulse.restore(job, done) { n, why -> restored = n; problem = why } }
     }) {
         Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }, Arrangement.spacedBy(12.dp)) {
+            if (report.interrupted) Muted(t(R.string.interrupted))
             // Angka sebelum dan sesudah hanya ditampilkan bila memang berubah.
             if (!trashed && gained >= 1_000_000) {
                 Freed(report, gained)
@@ -300,7 +335,13 @@ fun ReportSheet(report: Report) {
                     Figure(t(R.string.free_after), sz(report.after), if (good) ink.greenText else ink.text)
                 }
             }
-            if (trashed && done.isNotEmpty() && restored == null) Muted(t(R.string.trashed_note))
+            if (trashed && done.isNotEmpty() && restored == null) {
+                Muted(t(R.string.trashed_note))
+                // Isi Sampah yang baru diketahui setelah pemeriksaan ulang selesai.
+                val full = if (pulse.checking) emptyList() else pulse.found?.clean.orEmpty().filter { it.rule == Rule.TRASH }
+                Secondary(t(R.string.empty_trash), icon = R.drawable.ic_trash_2, tint = ink.red, enabled = full.isNotEmpty() && !pulse.restoring) { close(); pulse.nav.cleaning = Cleaning(full, false, null) }
+            }
+            if (report.cacheAllowed == true && report.cache < 1_000_000) Muted(t(R.string.cache_little))
             restoreProblem(problem)?.let { Muted(it, color = ink.warn) }
             if (report.cacheAllowed == false) Muted(t(R.string.cache_declined))
             for ((outcome, items) in left.groupBy { it.outcome }.entries.sortedByDescending { it.value.size }) if (outcome != null) Problem(outcomeText(outcome), items)

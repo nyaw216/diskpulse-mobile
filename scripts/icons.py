@@ -25,7 +25,7 @@ folder folder-open folder-lock file file-text file-archive file-video file-image
 package package-check package-x play volume-2 volume-x columns-2 refresh-cw triangle-alert
 circle-check circle-alert shield-check external-link thermometer battery-low power
 smartphone message-circle send download scroll-text bell arrow-down-wide-narrow list-checks
-database sticker mic music plus circle circle-dot gamepad-2 undo-2 app-window
+database sticker mic music plus gamepad-2 undo-2 app-window cloud
 """.split()
 
 # Names that Lucide has since renamed. The drawable keeps the name on the left.

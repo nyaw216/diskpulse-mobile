@@ -53,6 +53,14 @@ private fun emptyFolders(at: Folder): List<Folder> = at.folders.flatMap {
     }
 }
 
+/** Null bila ada isinya yang boleh dihapus. Folder yang seluruh isinya ditolak disebut memakai alasan isinya. */
+fun Guard.refuses(folder: Folder): Refusal? {
+    refuses(folder.path, automatic = false)?.let { return it }
+    var why: Refusal? = null
+    val some = folder.hasFile { file -> refuses(file.path, automatic = false).let { if (why == null) why = it; it == null } }
+    return if (some) null else why
+}
+
 /** Yang akan dihapus dari satu folder: isinya, lalu foldernya bila dihapus permanen. Yang ditolak penjaga tidak ikut. */
 fun targetsOf(folder: Folder, guard: Guard, mode: Mode): List<Target> {
     val files = folder.everyFile().filter { guard.refuses(it.path, false) == null }.map { Target(it.path, it.size, it.modified) }

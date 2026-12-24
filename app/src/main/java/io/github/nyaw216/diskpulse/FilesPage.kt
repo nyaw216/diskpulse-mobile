@@ -98,7 +98,8 @@ fun FilesPage() {
     val inside = nav.whatsApp
     val holder = rememberSaveableStateHolder()
     Column(Modifier.fillMaxSize()) {
-        if (inside == null) TitleBar(t(R.string.tab_files), help = Topic.FILES) { Refresh() } else TitleBar(waPartName(inside.second), back = true, help = Topic.FILES)
+        if (inside == null) TitleBar(t(R.string.tab_files), help = Topic.FILES) { Refresh() }
+        else TitleBar(waPartName(inside.second) + if (found?.whatsApps.orEmpty().count { it.value.isNotEmpty() } > 1) " · " + whatsAppName(inside.first) else "", back = true, help = Topic.FILES)
         if (inside == null) VolumeTabs()
         when {
             !pulse.filesAllowed -> NeedFiles()
@@ -118,7 +119,7 @@ fun FilesPage() {
                             FilesTab.PHOTO -> Files(found.photos)
                             FilesTab.BIG -> Files(found.big, rows = true)
                             FilesTab.WHATSAPP -> WhatsAppList(found)
-                            FilesTab.MOMENTS -> Moments(found)
+                            FilesTab.MOMENTS -> Moments()
                             FilesTab.DOWNLOADS -> Groups(found.downloads, flat = true, empty = R.string.empty_downloads)
                             FilesTab.TWINS -> Twins()
                         }
@@ -136,13 +137,13 @@ private fun Tabs(found: Found) {
     fun Group.size() = sumOf { it.file.size }
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup().padding(horizontal = 16.dp), Arrangement.spacedBy(8.dp)) {
         for (tab in FilesTab.entries) {
-            val size = remember(found, pulse.twins, tab) {
+            val size = remember(found, pulse.twins, pulse.moments, tab) {
                 when (tab) {
                     FilesTab.VIDEO -> found.videos.sumOf { it.size }
                     FilesTab.PHOTO -> found.photos.sumOf { it.size }
                     FilesTab.BIG -> found.big.sumOf { it.size }
                     FilesTab.WHATSAPP -> found.whatsApps.values.sumOf { parts -> parts.values.sumOf { files -> files.sumOf { it.size } } }
-                    FilesTab.MOMENTS -> found.repeats.moments.sumOf { it.size() } + found.repeats.shortClips.size()
+                    FilesTab.MOMENTS -> pulse.moments?.let { all -> all.moments.sumOf { it.size() } + all.shortClips.size() } ?: 0
                     FilesTab.DOWNLOADS -> found.downloads.sumOf { it.size() }
                     FilesTab.TWINS -> pulse.twins?.sumOf { group -> group.size() - group[0].file.size } ?: 0
                 }
@@ -251,10 +252,10 @@ fun SortMenu(labels: List<Int>, at: Int, choose: (Int) -> Unit) = Box {
 
 /** Kotak bergambar: menekan gambarnya membuka pratinjau, menekan centangnya memilih. */
 @Composable
-fun FileTile(file: FileRec, media: Media?, modifier: Modifier = Modifier, ratio: Float = 1f, open: () -> Unit) {
+fun FileTile(file: FileRec, media: Media?, modifier: Modifier = Modifier, ratio: Float = 1f, where: String? = null, open: () -> Unit) {
     val pulse = LocalPulse.current
     val on = file.path in pulse.picked
-    val says = file.name + ", " + sz(file.size)
+    val says = listOfNotNull(file.name, sz(file.size), where).joinToString()
     Box(modifier.aspectRatio(ratio).clip(RoundedCornerShape(10.dp)).then(if (on) Modifier.border(3.dp, ink.red, RoundedCornerShape(10.dp)) else Modifier)) {
         Box(Modifier.fillMaxSize().clickable(onClickLabel = t(R.string.preview), onClick = open).semantics { contentDescription = says }) {
             Thumb(file, media, Modifier.fillMaxSize().then(if (on) Modifier.padding(3.dp) else Modifier))
@@ -282,9 +283,10 @@ fun FileRow(file: FileRec, entry: Entry?, last: Boolean = false, open: () -> Uni
     val on = file.path in pulse.picked
     val roots = pulse.volumes.map { it.root }
     val stacked = LocalDensity.current.fontScale >= 1.3f
+    val where = if (entry?.reason?.copy == true) shortPath(file.folder.path, roots) else null
     Column {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Check(on, file.name + ", " + sz(file.size), color = ink.red, onColor = ink.onRed) { pulse.toggle(file, it) }
+            Check(on, listOfNotNull(file.name, sz(file.size), where).joinToString(), color = ink.red, onColor = ink.onRed) { pulse.toggle(file, it) }
             Row(
                 Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).clickable(onClickLabel = t(if (file.visual) R.string.preview else R.string.select)) { if (file.visual) open() else pulse.toggle(file, !on) }.heightIn(min = 64.dp).padding(vertical = 8.dp),
                 Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
@@ -295,7 +297,7 @@ fun FileRow(file: FileRec, entry: Entry?, last: Boolean = false, open: () -> Uni
                     if (stacked) Text(sz(file.size), style = MaterialTheme.typography.titleSmall)
                     if (entry?.reason != null) {
                         Muted(reasonText(entry.reason!!), color = if (entry.keep) ink.greenText else ink.muted)
-                        if (entry.reason!!.copy) Muted(shortPath(file.folder.path, roots), maxLines = 2)
+                        if (where != null) Muted(where, maxLines = 2)
                     }
                     else Muted(listOf(shortPath(file.folder.path, roots).takeIf { it != file.folder.path }, ago(file.modified)).filterNotNull().joinToString(" · "), maxLines = 2)
                 }
@@ -343,8 +345,10 @@ private fun PickSuggested(entries: List<Entry>) {
 }
 
 @Composable
-private fun Moments(found: Found) {
-    val (moments, clips) = found.repeats.moments to found.repeats.shortClips
+private fun Moments() {
+    val pulse = LocalPulse.current
+    val all = pulse.moments ?: return Comparing(pulse.momentsProgress)
+    val (moments, clips) = all.moments to all.shortClips
     if (moments.isEmpty() && clips.isEmpty()) return Blank(R.drawable.ic_circle_check, t(R.string.empty_moments), tint = ink.greenText)
     GroupGrid {
         full { PickSuggested(moments.flatten() + clips) }
@@ -358,15 +362,16 @@ private fun Moments(found: Found) {
 }
 
 @Composable
+private fun Comparing(progress: Float?) = Column(Modifier.fillMaxWidth().padding(16.dp), Arrangement.spacedBy(12.dp)) {
+    Text(t(R.string.comparing), style = MaterialTheme.typography.titleMedium)
+    LinearProgressIndicator({ progress ?: 0f }, Modifier.fillMaxWidth(), ink.green, ink.raised, drawStopIndicator = {})
+}
+
+@Composable
 private fun Twins() {
     val pulse = LocalPulse.current
     LaunchedEffect(pulse.found) { pulse.findTwins() }
-    val twins = pulse.twins
-    if (twins == null) return Column(Modifier.fillMaxWidth().padding(16.dp), Arrangement.spacedBy(12.dp)) {
-        Text(t(R.string.comparing), style = MaterialTheme.typography.titleMedium)
-        LinearProgressIndicator({ pulse.twinsProgress ?: 0f }, Modifier.fillMaxWidth(), ink.green, ink.raised, drawStopIndicator = {})
-    }
-    Groups(twins, empty = R.string.empty_twins, note = t(R.string.twins_note))
+    Groups(pulse.twins ?: return Comparing(pulse.twinsProgress), empty = R.string.empty_twins, note = t(R.string.twins_note))
 }
 
 @Composable
@@ -428,7 +433,7 @@ private fun Entries(entries: List<Entry>, modifier: Modifier) {
     Column(modifier) {
         for (pair in shown.chunked(2)) Row(Modifier.padding(bottom = 12.dp), Arrangement.spacedBy(10.dp)) {
             for (entry in pair) Column(Modifier.weight(1f)) {
-                FileTile(entry.file, media[entry.file.path], Modifier.fillMaxWidth(), 1.35f) { pulse.nav.open(Over.View(files, files.indexOf(entry.file))) }
+                FileTile(entry.file, media[entry.file.path], Modifier.fillMaxWidth(), 1.35f, if (entry.reason?.copy == true) shortPath(entry.file.folder.path, roots) else null) { pulse.nav.open(Over.View(files, files.indexOf(entry.file))) }
                 entry.reason?.let { Muted(reasonText(it), Modifier.padding(top = 6.dp), color = if (entry.keep) ink.greenText else ink.text) }
                 if (entries[0].reason == Reason.KeptMain) Muted(shortPath(entry.file.folder.path, roots).let { if (it == entry.file.folder.path) entry.file.name else it }, maxLines = 2)
             }

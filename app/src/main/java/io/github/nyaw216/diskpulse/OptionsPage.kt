@@ -79,10 +79,7 @@ fun OptionsPage() {
                 }
             }
             Part(t(R.string.when_deleting)) {
-                Column(Modifier.selectableGroup(), Arrangement.spacedBy(8.dp)) {
-                    Choice(!permanent, t(R.string.to_trash), t(R.string.to_trash_sub)) { permanent = false; prefs.permanent = false }
-                    Choice(permanent, t(R.string.forever), t(R.string.forever_sub)) { permanent = true; prefs.permanent = true }
-                }
+                TrashOrForever(permanent) { permanent = it; prefs.permanent = it }
             }
             Sheet {
                 Line(t(R.string.locked_folders), sub = t(R.string.locked_folders_sub), leading = { Tile(R.drawable.ic_folder_lock) }, size = prefs.locked.size.takeIf { it > 0 }?.let { count(it) }, trailing = { Glyph(R.drawable.ic_chevron_right, size = 20.dp, modifier = Modifier.padding(end = 12.dp)) }) { pulse.nav.open(Over.Locks) }

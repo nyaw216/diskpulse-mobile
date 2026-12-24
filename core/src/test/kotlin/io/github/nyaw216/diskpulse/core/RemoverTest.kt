@@ -115,7 +115,8 @@ class RemoverTest {
         try { Remover(disk, dying, history, { free }, { 5000 }).run(guard, Mode.TRASH, Page.FILES, listOf(target("a"), target("b"), target("c"))) } catch (_: IllegalStateException) {}
         val again = History(log)
         assertFalse(again.jobs.single().finished)
-        again.reconcile(disk, listOf(ROOT), 9000)
+        assertEquals(again.jobs, again.reconcile(disk, listOf(ROOT), 9000))
+        assertEquals(emptyList<Job>(), again.reconcile(disk, listOf(ROOT), 9000))
         val job = History(log).jobs.single()
         assertTrue(job.finished)
         assertEquals(listOf(Outcome.DONE, Outcome.DONE, Outcome.STOPPED), outcomes(job))

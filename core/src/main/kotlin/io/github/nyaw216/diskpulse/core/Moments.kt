@@ -6,6 +6,24 @@ import kotlin.math.abs
 
 class Repeats(val moments: List<Group>, val shortClips: List<Entry>)
 
+/** Ringkasan satu gambar: ketajamannya, dan terang tiap petak dari 16 × 16 petak (0 sampai 255). */
+class Look(val sharpness: Double, val tiles: IntArray)
+
+/** Seberapa jauh dua gambar boleh berbeda: rata-rata semua petak, dan petak yang paling berbeda. */
+private class Likeness(val average: Int, val most: Int) {
+    fun of(a: Look?, b: Look?): Boolean {
+        if (a == null || b == null || a.tiles.size != b.tiles.size) return false
+        var sum = 0
+        for (i in a.tiles.indices) abs(a.tiles[i] - b.tiles[i]).let { if (it > most) return false; sum += it }
+        return sum <= average * a.tiles.size
+    }
+}
+
+/** Dua tangkapan layar obrolan sekilas mirip padahal isinya lain, jadi harus nyaris sama. */
+private val SCREEN = Likeness(3, 30)
+/** Tangan bergerak sedikit di antara dua jepretan. */
+private val HANDHELD = Likeness(20, 120)
+
 private const val RECORDING_GAP = 120_000L
 private const val RETRY_GAP = 30_000L
 private const val BURST_GAP = 3_000L
@@ -65,36 +83,50 @@ private fun distance(shot: Shot, keeper: Shot): Reason {
     }
 }
 
-private fun recording(chain: List<Shot>, claims: Claims): Group {
+/** Rangkaian yang dekat waktunya belum tentu berisi hal yang sama: dipotong di tempat gambarnya berganti. */
+private fun split(chain: List<Shot>, looks: Map<FileRec, Look>, limit: Likeness): List<List<Shot>> {
+    val out = ArrayList<List<Shot>>()
+    var from = 0
+    for (i in 1..chain.size) {
+        if (i < chain.size && limit.of(looks[chain[i - 1].file], looks[chain[i].file])) continue
+        if (i - from > 1) out += chain.subList(from, i)
+        from = i
+    }
+    return out
+}
+
+private fun recording(chain: List<Shot>, claims: Claims, looks: Map<FileRec, Look>): Group {
     val known = chain.all { it.duration != null }
     val keeper = chain.maxWith(compareBy<Shot> { if (known) it.duration!! else 0L }.thenBy { it.file.size })
     return listOf(Entry(keeper.file, if (known) Reason.KeptLongest else Reason.KeptLargest, keep = true)) +
         chain.filter { it !== keeper }.map {
-            val retry = known && (abs(it.start!! - keeper.start!!) <= RETRY_GAP || it.duration!! <= ACCIDENT)
+            val retry = known && (it.duration!! <= ACCIDENT || abs(it.start!! - keeper.start!!) <= RETRY_GAP && HANDHELD.of(looks[it.file], looks[keeper.file]))
             Entry(it.file, distance(it, keeper), suggested = retry && !claims.protected(it.file.path))
         }
 }
 
-private fun burst(chain: List<Shot>, claims: Claims, sharpness: (FileRec) -> Double?): Group {
-    val scores = chain.map { shot -> sharpness(shot.file)?.takeUnless { it.isNaN() } }
-    val measured = scores.all { it != null }
-    // Dibalik supaya nilai yang seri jatuh ke yang paling akhir.
-    val keeper = chain[if (measured) chain.indices.reversed().maxBy { scores[it]!! } else chain.lastIndex]
-    return listOf(Entry(keeper.file, if (measured) Reason.KeptSharpest else Reason.KeptLast, keep = true)) +
-        chain.filter { it !== keeper }.map {
-            Entry(it.file, distance(it, keeper), suggested = !claims.protected(it.file.path))
-        }
-}
+private fun burst(chain: List<Shot>, claims: Claims, looks: Map<FileRec, Look>, limit: Likeness, keeper: Shot, why: Reason): Group =
+    listOf(Entry(keeper.file, why, keep = true)) + chain.filter { it !== keeper }.map {
+        Entry(it.file, distance(it, keeper), suggested = limit.of(looks[it.file], looks[keeper.file]) && !claims.protected(it.file.path))
+    }
 
-/** Rekaman yang diulang, jepretan beruntun, dan klip sangat pendek. */
-fun repeats(lib: Library, claims: Claims, sharpness: (FileRec) -> Double? = { null }): Repeats {
+/**
+ * Rekaman yang diulang, jepretan beruntun, dan klip sangat pendek.
+ * `look` dipanggil sekali untuk semua file yang berdekatan waktunya; yang tidak terbaca tidak pernah disebut sama.
+ */
+fun repeats(lib: Library, claims: Claims, look: (List<FileRec>) -> Map<FileRec, Look> = { emptyMap() }): Repeats {
     val shots = read(lib, claims)
     fun of(source: Source, kind: Kind) = shots.filter { it.source == source && it.file.kind == kind }
 
+    val recorded = chains(of(Source.RECORDER, Kind.VIDEO), RECORDING_GAP) { it.folder }
+    val screens = chains(of(Source.SCREENSHOT, Kind.PHOTO), BURST_GAP) { it.folder }
+    val photos = chains(of(Source.CAMERA, Kind.PHOTO), BURST_GAP) { it.folder to it.ext }
+    val looks = look((recorded + screens + photos).flatMap { chain -> chain.map { it.file } })
     val moments = (
-        chains(of(Source.RECORDER, Kind.VIDEO), RECORDING_GAP) { it.folder }.map { recording(it, claims) } +
-            chains(of(Source.SCREENSHOT, Kind.PHOTO), BURST_GAP) { it.folder }.map { burst(it, claims) { null } } +
-            chains(of(Source.CAMERA, Kind.PHOTO), BURST_GAP) { it.folder to it.ext }.map { burst(it, claims, sharpness) }
+        recorded.map { recording(it, claims, looks) } +
+            screens.flatMap { split(it, looks, SCREEN) }.map { burst(it, claims, looks, SCREEN, it.last(), Reason.KeptLast) } +
+            // Dibalik supaya nilai yang seri jatuh ke yang paling akhir.
+            photos.flatMap { split(it, looks, HANDHELD) }.map { burst(it, claims, looks, HANDHELD, it.asReversed().maxBy { shot -> looks.getValue(shot.file).sharpness }, Reason.KeptSharpest) }
         ).largestFirst()
 
     val grouped = moments.flatten().mapTo(HashSet()) { it.file }

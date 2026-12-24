@@ -2,6 +2,7 @@ package io.github.nyaw216.diskpulse.core
 
 import java.time.ZoneOffset
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -87,6 +88,17 @@ class CleaningTest {
         assertEquals(mapOf(WaPart.SENT_VIDEO to 2L, WaPart.SENT_DOCUMENT to 8L, WaPart.VIDEO to 1L, WaPart.PHOTO to 36L, WaPart.VOICE to 16L), main.sizes())
         assertEquals("com.whatsapp.w4b", other.pkg)
         assertEquals(mapOf(WaPart.SENT_PHOTO to 64L), other.sizes())
+    }
+
+    @Test fun `folder yang seluruh isinya dilindungi ikut dilindungi`() {
+        val media = "$ROOT/Android/media/com.whatsapp/WhatsApp"
+        val root = scan(FakeDisk(ROOT).file("$media/Databases/msgstore.db.crypt15", 9).file("$media/Media/a.jpg", 1), ROOT).root
+        val guard = Guard(listOf(ROOT))
+        val app = root.find("Android/media/com.whatsapp/WhatsApp")!!
+        assertEquals(Refusal.LATEST_BACKUP, guard.refuses(app.find("Databases")!!))
+        assertNull(guard.refuses(app.find("Media")!!))
+        assertNull(guard.refuses(app))
+        assertEquals(Refusal.MAIN_FOLDER, guard.refuses(scan(FakeDisk(ROOT).file("$ROOT/DCIM/a.jpg", 1), ROOT).root.find("DCIM")!!))
     }
 
     @Test fun `folder yang masih menyimpan sesuatu tidak ikut dihapus`() {

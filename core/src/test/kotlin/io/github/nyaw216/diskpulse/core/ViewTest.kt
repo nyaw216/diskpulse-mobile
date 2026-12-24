@@ -10,12 +10,12 @@ class ViewTest {
 
     @Test fun `ukuran seperti di Setelan Android`() {
         val cases = mapOf(
-            0L to "0 B", 999L to "999 B", 1000L to "1 KB", 999_499L to "999 KB", 999_500L to "1 MB", 1_400_000L to "1 MB",
+            0L to "0 B", 999L to "999 B", 1000L to "1 KB", 999_499L to "999 KB", 999_500L to "1 MB", 1_400_000L to "1,4 MB", 8_388_608L to "8,4 MB", 12_600_000L to "13 MB",
             999_600_000L to "1 GB", 1_234_000_000L to "1,23 GB", 2_400_000_000L to "2,4 GB", 12_340_000_000L to "12,3 GB",
             256_000_000_000L to "256 GB", 1_000_000_000_000L to "1 TB", -5L to "0 B",
         )
-        for ((bytes, text) in cases) assertEquals(text, size(bytes, id))
-        assertEquals("1.23 GB", size(1_234_000_000L, Locale.ENGLISH))
+        for ((bytes, text) in cases) assertEquals(text.replace(" ", "\u00A0"), size(bytes, id))
+        assertEquals("1.23\u00A0GB", size(1_234_000_000L, Locale.ENGLISH))
     }
 
     @Test fun `durasi`() {

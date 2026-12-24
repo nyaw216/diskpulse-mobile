@@ -51,6 +51,8 @@ class ScanTest {
         val root = scan(disk, ROOT).root
         assertEquals(55, root.size)
         assertEquals(listOf("a.pdf"), root.everyFile().map { it.name })
+        assertTrue(root.hasFile { it.name == "a.pdf" })
+        assertFalse(root.hasFile { it.name != "a.pdf" })
     }
 
     @Test fun `kemajuan terakhir selalu dikirim`() {

@@ -49,6 +49,8 @@ import io.github.nyaw216.diskpulse.core.Refusal
 import io.github.nyaw216.diskpulse.core.Rule
 import io.github.nyaw216.diskpulse.core.downloading
 import io.github.nyaw216.diskpulse.core.find
+import io.github.nyaw216.diskpulse.core.hasFile
+import io.github.nyaw216.diskpulse.core.refuses
 import io.github.nyaw216.diskpulse.core.relative
 import io.github.nyaw216.diskpulse.core.squarify
 import io.github.nyaw216.diskpulse.core.withoutShared
@@ -59,8 +61,11 @@ class Node(
     val opens: String? = null, @param:StringRes val lock: Int? = null, val count: Int = 0, val inside: List<Node> = emptyList(),
 )
 
+private fun List<AppInfo>.mediaOwner(pkg: String) = firstOrNull { it.pkg == pkg }?.label ?: nameWithoutApp(pkg)
+private fun Pulse.mediaOwner(pkg: String) = apps.orEmpty().mediaOwner(pkg)
+
 @StringRes
-private fun refusalText(refusal: Refusal): Int = when (refusal) {
+fun refusalText(refusal: Refusal): Int = when (refusal) {
     Refusal.LOCKED -> R.string.why_locked
     Refusal.MAIN_FOLDER -> R.string.why_main
     Refusal.LATEST_BACKUP -> R.string.why_backup
@@ -75,6 +80,7 @@ private fun Pulse.lockOf(node: Node): Int? = when {
     node.app != null -> if (node.app.system) R.string.why_preinstalled else null
     node.file?.downloading == true -> R.string.why_downloading
     node.folder?.readable == false -> R.string.why_unreadable
+    node.folder != null -> if (node.folder.hasFile { true }) found?.guard?.refuses(node.folder)?.let(::refusalText) else R.string.why_downloading
     else -> found?.guard?.refuses(node.id, false)?.let(::refusalText)
 }
 
@@ -108,7 +114,7 @@ private fun nodesAt(at: String, found: Found, apps: List<AppInfo>, usage: Boolea
             if (folder.name != "Android") { if (folder.count > 0) nodes += node(folder, folder.name + card); continue }
             // Media aplikasi, seperti WhatsApp, diangkat ke sini supaya tidak tersembunyi di dalam folder bernama Android.
             val media = folder.find("media")?.folders.orEmpty()
-            for (one in media) if (one.count > 0) nodes += node(one, words.getString(R.string.files_of, apps.firstOrNull { it.pkg == one.name }?.label ?: nameWithoutApp(one.name)) + card)
+            for (one in media) if (one.count > 0) nodes += node(one, words.getString(R.string.files_of, apps.mediaOwner(one.name)) + card)
             val rest = folder.size - media.sumOf { it.size }
             if (rest > 0) nodes += Node(folder.path, folder.name + card, rest, Zone.APP_DATA, lock = R.string.why_system)
         }
@@ -138,7 +144,7 @@ fun DiskPage() {
             "" -> t(R.string.tab_disk)
             "apps" -> t(R.string.zone_app)
             "games" -> t(R.string.zone_game)
-            else -> at.substringAfterLast('/')
+            else -> if (at.substringBeforeLast('/').endsWith("/Android/media")) t(R.string.files_of, pulse.mediaOwner(at.substringAfterLast('/'))) else at.substringAfterLast('/')
         }
         if (at.isEmpty()) TitleBar(title, help = Topic.DISK) { Refresh() }
         else TitleBar(title, back = true, help = Topic.DISK)

@@ -39,6 +39,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -72,6 +73,13 @@ import java.text.NumberFormat
 
 /** Tanpa isian, teksnya dibaca apa adanya, jadi "10%" tidak dikira penanda isian. */
 @Composable fun t(@StringRes id: Int, vararg args: Any) = if (args.isEmpty()) stringResource(id) else stringResource(id, *args)
+/** Nama tombol milik Android, dalam bahasa HP-nya. Bahasa DiskPulse bisa berbeda. */
+@Composable
+fun android(@StringRes id: Int): String {
+    val context = LocalContext.current
+    val locale = android.content.res.Resources.getSystem().configuration.locales[0]
+    return remember(id, locale) { context.inLanguage(locale).getString(id) }
+}
 @Composable fun many(id: Int, n: Int, vararg args: Any) = pluralStringResource(id, n, *(if (args.isEmpty()) arrayOf(count(n)) else args))
 @Composable fun sz(bytes: Long) = io.github.nyaw216.diskpulse.core.size(bytes, LocalLanguage.current)
 @Composable fun count(n: Int): String = NumberFormat.getIntegerInstance(LocalLanguage.current).format(n)

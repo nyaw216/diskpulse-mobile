@@ -31,6 +31,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -44,7 +45,7 @@ const val CACHE = "cache"
 
 /** Cache yang dibersihkan jendela Android sekaligus. Null bila ukurannya tidak bisa diketahui sebelumnya. */
 /** Folder kosong yang ditinggal Android pun memakan beberapa KB, jadi di bawah 1 MB dianggap sudah bersih. */
-val Pulse.sharedCache: Long? get() = if (!filesAllowed) 0 else if (Build.VERSION.SDK_INT < 31 || !usageAllowed) null else apps?.sumOf { it.size?.sharedCache ?: 0 }?.let { if (it < 1_000_000) 0 else it }
+val Pulse.sharedCache: Long? get() = if (!filesAllowed) 0 else if (Build.VERSION.SDK_INT < 31 || !usageAllowed) { if (System.currentTimeMillis() - cacheCleared < DAY) 0 else null } else apps?.sumOf { it.size?.sharedCache ?: 0 }?.let { if (it < 1_000_000) 0 else it }
 
 /** Cache yang hanya bisa dibersihkan dari halaman tiap aplikasi, dari yang terbesar. */
 fun Pulse.innerCaches(): List<AppInfo> = apps.orEmpty().filter { it.innerCache >= 50_000_000 }.sortedByDescending { it.innerCache }
@@ -92,13 +93,21 @@ fun CleanPage() {
     val action: @Composable () -> Unit = {
         if (ready && (chosen.isNotEmpty() || cacheOn)) Primary(if (label.isEmpty()) t(R.string.clean) else t(R.string.clean_amount, label), Modifier.fillMaxWidth()) { pulse.nav.cleaning = Cleaning(chosen, cacheOn, cacheSize) }
     }
-    val head: @Composable () -> Unit = { Head(ready, total, label, found?.volumes ?: pulse.volumes.filter { it.primary }) }
+    val primary = found?.volumes?.any { it.primary } ?: true
+    val title = when {
+        label.isNotEmpty() -> t(R.string.can_clean, label)
+        !pulse.filesAllowed || pulse.failed -> t(R.string.not_checked)
+        primary && pulse.innerCaches().isNotEmpty() -> t(R.string.only_inner)
+        chosen.isNotEmpty() -> t(R.string.only_empty)
+        else -> t(R.string.all_clean)
+    }
+    val head: @Composable () -> Unit = { Head(ready, total, title, found?.volumes ?: pulse.volumes.filter { it.primary }) }
     val list: LazyListScope.() -> Unit = {
         if (ready) {
             if (!pulse.filesAllowed) item { FilesAsk() }
             else if (pulse.failed) item { Failed() }
             item { SafeList(items.filter { it.rule.safe }, cacheSize) }
-            item { MoreCache() }
+            if (primary) item { MoreCache() }
             items.filter { !it.rule.safe }.let { own -> if (own.isNotEmpty()) item { OwnChoice(own) } }
             if (found != null) item { Doors() }
         }
@@ -127,9 +136,9 @@ fun cleanAmount(total: Long, unknownCache: Boolean): String = when {
 }
 
 @Composable
-private fun Head(ready: Boolean, total: Long, label: String, volumes: List<Volume>) {
+private fun Head(ready: Boolean, total: Long, title: String, volumes: List<Volume>) {
     val pulse = LocalPulse.current
-    Column(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 12.dp), Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 12.dp), Arrangement.spacedBy(12.dp)) {
         if (!ready) {
             Column(Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
                 Text(t(R.string.checking), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineLarge)
@@ -138,7 +147,7 @@ private fun Head(ready: Boolean, total: Long, label: String, volumes: List<Volum
             LinearProgressIndicator(Modifier.fillMaxWidth(), ink.green, ink.raised)
             return@Column
         }
-        Text(if (label.isEmpty()) t(if (pulse.filesAllowed && !pulse.failed) R.string.all_clean else R.string.not_checked) else t(R.string.can_clean, label), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineLarge)
+        Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineLarge)
         val (all, free) = volumes.sumOf { it.total } to volumes.sumOf { it.free }
         StorageBar(all - free, total, all)
         FlowRow(Modifier.fillMaxWidth(), Arrangement.spacedBy(18.dp), Arrangement.spacedBy(6.dp)) {
@@ -158,7 +167,7 @@ private fun SafeList(items: List<CleanItem>, cacheSize: Long?) {
     val all = ids.none { it in pulse.cleanOff }
     Heading(t(R.string.safe_to_clean), Modifier.padding(start = 4.dp)) {
         if (ids.size > 1) Row(verticalAlignment = Alignment.CenterVertically) {
-            Muted(t(R.string.select_all))
+            if (LocalDensity.current.fontScale < 1.3f) Muted(t(R.string.select_all), Modifier.clearAndSetSemantics {})
             Check(all, t(R.string.select_all)) { on -> if (on) pulse.cleanOff.removeAll(ids.toSet()) else pulse.cleanOff.addAll(ids) }
         }
     }
@@ -266,7 +275,7 @@ fun shortPath(path: String, roots: List<String>): String = roots.firstOrNull { p
 @Composable
 private fun CacheRow(size: Long?, checked: Boolean, set: (Boolean) -> Unit) {
     val pulse = LocalPulse.current
-    Row(CACHE, t(R.string.app_cache), size?.let { sz(it) }, R.drawable.ic_layout_grid, checked, set, t(if (size == null) R.string.app_cache_unknown else R.string.app_cache_short)) {
+    Row(CACHE, t(R.string.app_cache), size?.let { sz(it) }, R.drawable.ic_layout_grid, checked, set, t(R.string.app_cache_short)) {
         Detail(t(R.string.contents), t(R.string.app_cache_what))
         Detail(t(R.string.effect), t(R.string.app_cache_effect))
         if (size == null && Build.VERSION.SDK_INT >= 31) Quiet(t(R.string.see_size)) { pulse.nav.open(Over.Help(Topic.USAGE)) }

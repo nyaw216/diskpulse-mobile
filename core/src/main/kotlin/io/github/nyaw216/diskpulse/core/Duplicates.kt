@@ -16,8 +16,7 @@ interface Bytes {
 
 private const val EDGE = 64 * 1024L
 private const val BUFFER = 256 * 1024
-private const val MIN_DOCUMENT = 100_000L
-private const val MIN_OTHER = 1_000_000L
+private const val MIN = 100_000L
 
 /** Penanda salinan di ujung nama. Angkanya paling dua digit, supaya "(2023)" tidak ikut. */
 internal val COPY = Regex("""(?: \(\d{1,2}\)| - (?:copy|salinan)(?: \(\d{1,2}\))?| copy)$""", RegexOption.IGNORE_CASE)
@@ -119,7 +118,7 @@ fun duplicates(
     progress: (done: Long, total: Long) -> Unit = { _, _ -> },
 ): List<Group> {
     val candidates = lib.files
-        .filter { it.kind != Kind.OTHER && it.size >= if (it.kind == Kind.DOCUMENT) MIN_DOCUMENT else MIN_OTHER }
+        .filter { it.kind != Kind.OTHER && it.size >= MIN }
         .filter { !it.isOffLimits() && it.path !in claims.gone }
         .groupBy { it.size }.values
         .map { same -> same.distinctBy { it.path } } // terdaftar dua kali bukan berarti ada dua

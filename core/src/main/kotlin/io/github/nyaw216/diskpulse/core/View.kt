@@ -16,8 +16,8 @@ fun size(bytes: Long, locale: Locale): String {
         unit++
     }
     val number = NumberFormat.getInstance(locale)
-    number.maximumFractionDigits = if (unit < 3 || value >= 100) 0 else if (value >= 10) 1 else 2
-    return "${number.format(value)} ${UNITS[unit]}"
+    number.maximumFractionDigits = if (unit < 2 || value >= 100) 0 else if (unit == 2) (if (value < 10) 1 else 0) else if (value >= 10) 1 else 2
+    return "${number.format(value)}\u00A0${UNITS[unit]}"
 }
 
 fun duration(ms: Long): String {

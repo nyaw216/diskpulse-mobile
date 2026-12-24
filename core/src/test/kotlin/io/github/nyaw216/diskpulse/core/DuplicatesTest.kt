@@ -179,10 +179,10 @@ class DuplicatesTest {
     fun sizeFloorsAndUnknownTypes() {
         val disk = Contents()
         for (n in 1..2) {
-            disk.put("Pictures/kecil$n.jpg", blob(1, 999_999))
+            disk.put("Pictures/kecil$n.jpg", blob(1, 99_999))
             disk.put("Documents/kecil$n.pdf", blob(2, 99_999))
             disk.put("Documents/pas$n.docx", blob(3, 100_000))
-            disk.put("Music/pas$n.mp3", blob(4, 1_000_000))
+            disk.put("Music/pas$n.mp3", blob(4, 100_000))
             disk.put("Documents/x$n.dat", blob(5))
         }
         assertEquals(

@@ -84,6 +84,16 @@ fun Viewer(view: Over.View) {
     val file = view.files[pager.currentPage]
     val picking = pulse.nav.tab == Tab.FILES
     val on = file.path in pulse.picked
+    val short = LocalConfiguration.current.let { it.screenWidthDp > it.screenHeightDp && it.screenHeightDp < 480 }
+    val action: @Composable (Modifier) -> Unit = { modifier ->
+        if (picking) Row(
+            modifier.clip(RoundedCornerShape(14.dp)).background(if (on) ink.red else Color(0xFF262D35)).toggleable(on, role = Role.Checkbox) { pulse.toggle(file, it) }.heightIn(min = if (short) 48.dp else 56.dp).padding(horizontal = 16.dp),
+            Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally), Alignment.CenterVertically,
+        ) {
+            CheckMark(on, Color.White, ink.red, Color(0xFFB9C2CB))
+            Text(t(if (on) R.string.marked else R.string.mark), color = if (on) ink.onRed else Color.White, style = MaterialTheme.typography.labelLarge)
+        } else Primary(t(R.string.delete_dots), modifier, red = true) { pulse.nav.asking = Asking(listOf(file), null, Page.DISK) }
+    }
     Column(Modifier.fillMaxSize().background(Night).windowInsetsPadding(WindowInsets.safeDrawing)) {
         Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconTap(R.drawable.ic_arrow_left, t(R.string.back), Color.White) { pulse.back() }
@@ -92,20 +102,13 @@ fun Viewer(view: Over.View) {
                 Muted(sz(file.size) + " · " + ago(pulse.found?.library?.media?.get(file.path)?.taken ?: file.modified), color = Color(0xFFB9C2CB), maxLines = 1)
             }
             if (picking) IconTap(R.drawable.ic_trash_2, t(R.string.delete_x, file.name), Color.White) { pulse.nav.asking = Asking(listOf(file), null, Page.FILES) }
+            if (short) action(Modifier.padding(horizontal = 8.dp))
         }
         HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth(), key = { view.files[it].path }) { page ->
             val shown = view.files[page]
             if (shown.kind == Kind.VIDEO) Film(shown, active = page == pager.settledPage) else Photo(shown)
         }
-        Row(Modifier.fillMaxWidth().padding(12.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-            if (picking) Row(
-                Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(if (on) ink.red else Color(0xFF262D35)).toggleable(on, role = Role.Checkbox) { pulse.toggle(file, it) }.heightIn(min = 56.dp).padding(horizontal = 16.dp),
-                Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally), Alignment.CenterVertically,
-            ) {
-                CheckMark(on, Color.White, ink.red, Color(0xFFB9C2CB))
-                Text(t(if (on) R.string.marked else R.string.mark), color = if (on) ink.onRed else Color.White, style = MaterialTheme.typography.labelLarge)
-            } else Primary(t(R.string.delete_dots), Modifier.weight(1f), red = true) { pulse.nav.asking = Asking(listOf(file), null, Page.DISK) }
-        }
+        if (!short) action(Modifier.fillMaxWidth().padding(12.dp))
     }
 }
 
@@ -227,7 +230,7 @@ private fun Film(file: FileRec, active: Boolean) {
                     override fun onSurfaceTextureUpdated(texture: SurfaceTexture) = Unit
                 }
             }
-        }, Modifier.aspectRatio(ratio)) else Thumb(file, pulse.found?.library?.media?.get(file.path), Modifier.fillMaxWidth().aspectRatio(16f / 9))
+        }, Modifier.aspectRatio(ratio)) else Thumb(file, pulse.found?.library?.media?.get(file.path), Modifier.aspectRatio(16f / 9))
         val says = t(if (playing) R.string.pause else R.string.play)
         Box(Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, null, role = Role.Button, onClick = press).semantics { contentDescription = says }, Alignment.Center) {
             if (!playing) Box(Modifier.size(72.dp).background(Color(0xB30E1114), CircleShape), Alignment.Center) { Glyph(R.drawable.ic_play, Color.White, 34.dp) }
