@@ -82,6 +82,7 @@ import io.github.nyaw216.diskpulse.core.Reason
 import io.github.nyaw216.diskpulse.core.Trashed
 import io.github.nyaw216.diskpulse.core.WaPart
 import io.github.nyaw216.diskpulse.core.duration
+import io.github.nyaw216.diskpulse.core.extras
 import java.time.Instant
 import java.time.YearMonth
 import java.time.ZoneId
@@ -212,7 +213,7 @@ private fun amount(found: Found, tab: FilesTab): Amount? {
         val files = pulse.filesIn(found, tab) ?: return@remember null
         // Yang ada sarannya: sama dengan "Pilih otomatis" di dalamnya. Tanpa saran, semua yang bukan salinan utama.
         val entries = pulse.groupsIn(found, tab)?.flatten()
-        val spare = entries?.let { all -> all.filter { it.suggested }.ifEmpty { all.filter { !it.keep } }.map { it.file } } ?: files
+        val spare = entries?.let { all -> all.filter { it.suggested }.map { it.file }.ifEmpty { all.extras() } } ?: files
         Amount(spare.sumOf { it.size }, files.isEmpty())
     }
 }
@@ -547,7 +548,7 @@ private fun Groups(groups: List<Group>, empty: Int, flat: Boolean = false, note:
             full {
                 Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.weight(1f)) { if (entries.any { it.suggested }) PickSuggested(entries) else Text(t(R.string.select_all), Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.titleMedium) }
-                    PickAll(entries.map { it.file }, t(R.string.select_all))
+                    PickAll(entries.extras(), t(R.string.select_all))
                 }
             }
             items(entries, { it.file.path }) { FileRow(it.file, it) { pulse.nav.open(Over.View(view, view.indexOf(it.file))) } }
@@ -562,7 +563,7 @@ private fun Groups(groups: List<Group>, empty: Int, flat: Boolean = false, note:
 @Composable
 private fun GroupCard(group: Group) {
     val pulse = LocalPulse.current
-    val rest = group.filter { !it.keep }.map { it.file }
+    val rest = group.extras()
     val all = rest.all { it.path in pulse.picked }
     val visual = group.all { it.file.visual }
     val title = when (group[0].reason) {

@@ -90,6 +90,15 @@ class DownloadsTest {
     }
 
     @Test
+    fun selectingAllLeavesTheNewestInstaller() {
+        apk("Download/v1.apk", 1)
+        val newest = apk("Download/v2.apk", 2)
+        val all = find().flatten()
+        assertEquals(setOf("Download/v1.apk", "Download/v2.apk"), all.map { it.at }.toSet())
+        assertEquals(all.map { it.file } - newest, all.extras())
+    }
+
+    @Test
     fun theVersionCodeStandsInForAMissingVersionName() {
         apk("Download/v1.apk", 1)
         apk("Download/v2.apk", 12)

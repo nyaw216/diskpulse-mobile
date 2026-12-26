@@ -102,6 +102,9 @@ data class Entry(
     val keep: Boolean = false,
 )
 
+/** Yang ikut tercentang oleh Pilih semua dan Pilih sisanya: semuanya, kecuali yang disimpan. */
+fun List<Entry>.extras(): List<FileRec> = filter { !it.keep }.map { it.file }
+
 /** Kelompok yang dibandingkan bersama, atau satu file sendirian. */
 typealias Group = List<Entry>
 
