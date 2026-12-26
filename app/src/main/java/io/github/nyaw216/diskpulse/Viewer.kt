@@ -39,6 +39,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -52,6 +53,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.ContentScale
@@ -69,6 +71,7 @@ import io.github.nyaw216.diskpulse.core.Group
 import io.github.nyaw216.diskpulse.core.Kind
 import io.github.nyaw216.diskpulse.core.Page
 import io.github.nyaw216.diskpulse.core.duration
+import java.io.FileInputStream
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -76,33 +79,37 @@ import kotlinx.coroutines.withContext
 
 val Night = Color(0xFF07090B)
 
-/** Satu foto atau video per layar. Geser untuk yang berikutnya, tandai yang mau dihapus, lalu konfirmasi sekali di akhir. */
+/** Satu foto atau video per layar. Geser untuk yang berikutnya, pilih yang mau dihapus, lalu konfirmasi sekali di akhir. */
 @Composable
 fun Viewer(view: Over.View) {
     val pulse = LocalPulse.current
     if (view.files.isEmpty()) return LaunchedEffect(Unit) { pulse.back() }
     val pager = rememberPagerState(view.start.coerceIn(view.files.indices)) { view.files.size }
     val file = view.files[pager.currentPage]
-    val picking = pulse.nav.tab == Tab.FILES
     val on = file.path in pulse.picked
+    // Yang dilindungi hanya bisa dilihat, disertai alasannya.
+    val why = remember(file, pulse.found) { pulse.found?.guard?.refuses(file.path, false) }
     val short = LocalConfiguration.current.let { it.screenWidthDp > it.screenHeightDp && it.screenHeightDp < 480 }
     val action: @Composable (Modifier) -> Unit = { modifier ->
-        if (picking) Row(
+        if (why != null) Row(modifier.padding(horizontal = 12.dp, vertical = 8.dp), Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) {
+            Glyph(R.drawable.ic_lock, Color(0xFFB9C2CB), 20.dp)
+            Muted(t(refusalText(why)), color = Color(0xFFB9C2CB))
+        } else Row(
             modifier.clip(RoundedCornerShape(14.dp)).background(if (on) ink.red else Color(0xFF262D35)).toggleable(on, role = Role.Checkbox) { pulse.toggle(file, it) }.heightIn(min = if (short) 48.dp else 56.dp).padding(horizontal = 16.dp),
             Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally), Alignment.CenterVertically,
         ) {
-            CheckMark(on, Color.White, ink.red, Color(0xFFB9C2CB))
-            Text(t(if (on) R.string.marked else R.string.mark), color = if (on) ink.onRed else Color.White, style = MaterialTheme.typography.labelLarge)
-        } else Primary(t(R.string.delete_dots), modifier, red = true) { pulse.ask(Asking(listOf(file), null, Page.DISK)) }
+            CheckMark(on, ink.onRed, ink.red, Color(0xFFB9C2CB))
+            Text(t(if (on) R.string.picked_title else R.string.select), color = if (on) ink.onRed else Color.White, style = MaterialTheme.typography.labelLarge)
+        }
     }
     Column(Modifier.fillMaxSize().background(Night).windowInsetsPadding(WindowInsets.safeDrawing)) {
         Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconTap(R.drawable.ic_arrow_left, t(R.string.back), Color.White) { pulse.back() }
             Column(Modifier.weight(1f).padding(start = 4.dp)) {
                 Text(file.name, color = Color.White, maxLines = 1, overflow = TextOverflow.MiddleEllipsis, style = MaterialTheme.typography.titleSmall)
-                Muted(sz(file.size) + " · " + date(pulse.found?.library?.media?.get(file.path)?.taken ?: file.modified), color = Color(0xFFB9C2CB), maxLines = 1)
+                Muted(sz(file.size) + " · " + date(file.taken), color = Color(0xFFB9C2CB), maxLines = 1)
             }
-            if (picking) IconTap(R.drawable.ic_trash_2, t(R.string.delete_x, file.name), Color.White) { pulse.ask(Asking(listOf(file), null, Page.FILES)) }
+            if (why == null) IconTap(R.drawable.ic_trash_2, t(R.string.delete_x, file.name), Color.White) { pulse.ask(Asking(listOf(file), emptyList(), if (pulse.nav.tab == Tab.DISK) Page.DISK else Page.FILES)) }
             if (short) action(Modifier.padding(horizontal = 8.dp))
         }
         HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth(), key = { view.files[it].path }) { page ->
@@ -125,10 +132,10 @@ fun ComparePage(group: Group) {
         val file = entry.file
         val on = file.path in pulse.picked
         Column(modifier) {
-            Box(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color.Black)) { if (file.kind == Kind.VIDEO) Film(file, active = true) else Photo(file) }
+            Box(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color.Black)) { key(file.path) { if (file.kind == Kind.VIDEO) Film(file, active = true) else Photo(file) } }
             Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f).padding(start = 4.dp)) {
-                    entry.reason?.let { Muted(reasonText(it), color = if (entry.keep) Color(0xFF56D38C) else Color.White, maxLines = 2) }
+                    Why(entry, kept = Color(0xFF56D38C), color = Color.White, maxLines = 2)
                     Muted(listOfNotNull(sz(file.size), pulse.found?.library?.media?.get(file.path)?.durationMs?.let { duration(it) }).joinToString(" · "), color = Color(0xFFB9C2CB), maxLines = 1)
                 }
                 if (group.size > 2) {
@@ -157,11 +164,16 @@ fun Photo(file: FileRec) {
     var zoom by remember { mutableFloatStateOf(1f) }
     var shift by remember { mutableStateOf(Offset.Zero) }
     Box(Modifier.fillMaxSize().clip(RoundedCornerShape(0.dp)).pointerInput(Unit) {
+        var last: PointerInputChange? = null
         // Satu jari dibiarkan untuk berpindah foto selama belum diperbesar.
         awaitEachGesture {
-            awaitFirstDown(requireUnconsumed = false)
+            val down = awaitFirstDown(requireUnconsumed = false)
+            var tap: PointerInputChange? = null
             do {
                 val event = awaitPointerEvent()
+                val one = event.changes.singleOrNull()
+                // Di HP yang sedang berat, geseran kilat bisa sampai hanya sebagai sentuh lalu lepas, jadi jaraknya ikut diperiksa.
+                tap = one?.takeIf { (it.position - down.position).getDistance() < viewConfiguration.touchSlop && it.uptimeMillis - down.uptimeMillis < viewConfiguration.longPressTimeoutMillis }
                 if (event.changes.count { it.pressed } > 1 || zoom > 1f) {
                     zoom = (zoom * event.calculateZoom()).coerceIn(1f, 6f)
                     val limit = Offset(size.width * (zoom - 1) / 2, size.height * (zoom - 1) / 2)
@@ -169,6 +181,13 @@ fun Photo(file: FileRec) {
                     event.changes.forEach { if (it.positionChanged()) it.consume() }
                 }
             } while (event.changes.any { it.pressed })
+            // Ketuk dua kali membesarkan tepat di tempat yang diketuk, lalu kembali.
+            val twice = last?.let { tap != null && down.uptimeMillis - it.uptimeMillis < viewConfiguration.doubleTapTimeoutMillis && (down.position - it.position).getDistance() < 100.dp.toPx() } == true
+            last = tap.takeIf { !twice }
+            if (twice) {
+                zoom = if (zoom > 1f) 1f else 3f
+                shift = if (zoom > 1f) (Offset(size.width / 2f, size.height / 2f) - down.position) * (zoom - 1) else Offset.Zero
+            }
         }
     }, Alignment.Center) {
         when (val made = image) {
@@ -225,7 +244,8 @@ fun Film(file: FileRec, active: Boolean) {
                         val made = MediaPlayer()
                         player = made
                         try {
-                            made.setDataSource(file.path)
+                            // Lewat alamatnya, nama yang memuat titik dua dikira alamat internet.
+                            FileInputStream(file.path).use { made.setDataSource(it.fd) }
                             made.setSurface(Surface(texture))
                             made.setOnVideoSizeChangedListener { _, w, h -> if (w > 0 && h > 0) ratio = w.toFloat() / h }
                             made.setOnPreparedListener { length = it.duration.toLong(); if (at in 1 until length) it.seekTo(at.toInt()); it.start(); playing = true }

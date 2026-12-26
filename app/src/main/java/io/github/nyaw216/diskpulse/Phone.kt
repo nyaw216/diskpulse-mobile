@@ -9,6 +9,7 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
+import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.net.Uri
@@ -70,14 +71,13 @@ class AppInfo(
     val pkg: String,
     val label: String,
     val system: Boolean,
-    val game: Boolean,
     val launchable: Boolean,
     val installed: Long,
     val size: AppSize?,
     /** Null bila Android tidak punya catatannya. */
     val lastOpened: Long?,
 ) {
-    fun withData(data: Long) = AppInfo(pkg, label, system, game, launchable, installed, size?.let { AppSize(it.app, data, it.cache, it.sharedCache) }, lastOpened)
+    fun withData(data: Long) = AppInfo(pkg, label, system, launchable, installed, size?.let { AppSize(it.app, data, it.cache, it.sharedCache) }, lastOpened)
 }
 
 /** Nama paket ke nomor versinya. `kept`: termasuk yang diarsipkan atau dilepas tetapi datanya disimpan. */
@@ -101,13 +101,10 @@ fun apps(context: Context): List<AppInfo> {
         }
         AppInfo(
             info.packageName, manager.getApplicationLabel(info).toString(), info.flags and ApplicationInfo.FLAG_SYSTEM != 0,
-            isGame(info), info.packageName in launchable, found.firstInstallTime, size, opened[info.packageName],
+            info.packageName in launchable, found.firstInstallTime, size, opened[info.packageName],
         )
     }.toArray().filterIsInstance<AppInfo>()
 }
-
-@Suppress("DEPRECATION") // Game lama hanya memakai tanda ini.
-private fun isGame(info: ApplicationInfo) = info.category == ApplicationInfo.CATEGORY_GAME || info.flags and ApplicationInfo.FLAG_IS_GAME != 0
 
 /** Catatan harian, mingguan, bulanan, dan tahunan digabung: yang harian saja hanya mengenal sepertiganya. */
 private fun lastOpened(context: Context): Map<String, Long> {
@@ -133,28 +130,36 @@ suspend fun Context.read(file: FileRec) {
     if (uri == null || !open(Intent(Intent.ACTION_VIEW).setDataAndType(uri, contentResolver.getType(uri)).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))) Toast.makeText(this, R.string.no_viewer, Toast.LENGTH_LONG).show()
 }
 
-/** Tiga yang terakhir dibuka: yang paling mungkin sedang macet. Layar utama dan Setelan bukan salah satunya. */
-fun recentApps(context: Context, apps: List<AppInfo>): List<AppInfo> {
-    val homes = context.packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0).mapTo(HashSet()) { it.activityInfo.packageName }
-    return apps.filter { it.launchable && it.lastOpened != null && it.pkg != context.packageName && it.pkg !in homes }.sortedByDescending { it.lastOpened }.take(3)
-}
-
 fun appIcon(context: Context, pkg: String, px: Int): Bitmap? = try {
     context.packageManager.getApplicationIcon(pkg).toBitmap(px, px)
 } catch (_: PackageManager.NameNotFoundException) {
     null
 }
 
-/** Membaca isi APK dan ZIP tanpa mengekstraknya. */
-class PhoneArchives(private val context: Context) : Archives {
+/** False bila HP ini hanya memperlihatkan aplikasi bawaannya. */
+fun seesApps(context: Context): Boolean = context.packageManager.getInstalledApplications(0).any { it.flags and ApplicationInfo.FLAG_SYSTEM == 0 && it.packageName != context.packageName }
+
+/** Membaca isi APK dan ZIP tanpa mengekstraknya. `signed`: tanda tangan yang sudah pernah diperiksa, karena seluruh isi APK-nya harus dibaca. */
+class PhoneArchives(private val context: Context, private val signed: MutableMap<String, Set<String>>) : Archives {
     override fun apk(file: FileRec): ApkInfo? {
         val manager = context.packageManager
         val found = manager.getPackageArchiveInfo(file.path, 0) ?: return null
         val info = found.applicationInfo ?: return null
         info.sourceDir = file.path
         info.publicSourceDir = file.path
-        return ApkInfo(found.packageName, manager.getApplicationLabel(info).toString(), found.longVersionCode, found.versionName)
+        // Isinya ditulis pembuat APK-nya, jadi panjangnya tidak bisa dipercaya.
+        return ApkInfo(found.packageName, manager.getApplicationLabel(info).toString().take(80), found.longVersionCode, found.versionName?.take(40))
     }
+
+    @Suppress("DEPRECATION") // Android 11 baru memeriksa APK yang belum terpasang bila penanda lamanya ikut diminta.
+    override fun makers(file: FileRec): Set<String>? {
+        val key = "${file.size}|${file.modified}|${file.path}"
+        return signed[key] ?: makers(context.packageManager.getPackageArchiveInfo(file.path, PackageManager.GET_SIGNING_CERTIFICATES or PackageManager.GET_SIGNATURES))?.also { signed[key] = it }
+    }
+
+    override fun makers(pkg: String): Set<String>? = try { makers(context.packageManager.getPackageInfo(pkg, PackageManager.GET_SIGNING_CERTIFICATES)) } catch (_: PackageManager.NameNotFoundException) { null }
+
+    private fun makers(info: PackageInfo?): Set<String>? = info?.signingInfo?.let { if (it.hasMultipleSigners()) it.apkContentsSigners else it.signingCertificateHistory }?.mapTo(HashSet()) { it.toCharsString() }
 
     override fun zip(file: FileRec): Map<String, Long>? = try {
         ZipFile(file.path).use { zip -> if (zip.size() > 100_000) null else zip.entries().asSequence().filter { !it.isDirectory }.associate { it.name to it.size } }
@@ -188,12 +193,12 @@ fun Context.open(vararg choices: Intent): Boolean {
 }
 
 private fun Context.self(): Uri = Uri.fromParts("package", packageName, null)
-fun appDetails(pkg: String) = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", pkg, null))
+/** Dikunci ke Setelan bawaan HP, karena aplikasi lain juga bisa mendaftarkan halaman ini. */
+fun Context.appDetails(pkg: String) = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", pkg, null)).apply { setPackage(packageManager.queryIntentActivities(this, PackageManager.MATCH_SYSTEM_ONLY).firstOrNull()?.activityInfo?.packageName) }
 
 fun Context.askFiles() = open(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, self()), Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION), appDetails(packageName))
 fun Context.askUsage() = open(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS, self()), Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS), appDetails(packageName))
 fun Context.openApp(pkg: String) = open(appDetails(pkg), Intent(Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS))
-fun Context.openAppList() = open(Intent(Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS), Intent(Settings.ACTION_SETTINGS))
 fun Context.uninstall(pkg: String) = open(Intent(Intent.ACTION_DELETE, Uri.fromParts("package", pkg, null)), appDetails(pkg))
 fun Context.openBatterySaver() = open(Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS), Intent(Settings.ACTION_SETTINGS))
 fun Context.openPage(url: String) = open(Intent(Intent.ACTION_VIEW, Uri.parse(url)))

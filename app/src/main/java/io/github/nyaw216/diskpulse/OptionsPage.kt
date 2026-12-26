@@ -33,8 +33,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import io.github.nyaw216.diskpulse.core.Folder
@@ -90,7 +90,7 @@ fun OptionsPage() {
                         Text(t(R.string.reminder), style = MaterialTheme.typography.bodyLarge)
                         Muted(t(R.string.reminder_sub))
                     }
-                    Switch(reminder, null, colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = ink.green, uncheckedThumbColor = ink.muted, uncheckedTrackColor = ink.raised, uncheckedBorderColor = ink.muted))
+                    Switch(reminder, null, colors = SwitchDefaults.colors(checkedThumbColor = ink.onGreen, checkedTrackColor = ink.green, uncheckedThumbColor = ink.muted, uncheckedTrackColor = ink.raised, uncheckedBorderColor = ink.muted))
                 }
             }
             Part(t(R.string.permissions)) {
@@ -124,7 +124,6 @@ fun LocksPage() {
     val pulse = LocalPulse.current
     var locked by remember { mutableStateOf(pulse.prefs.locked) }
     var at by remember { mutableStateOf<Folder?>(null) }
-    val roots = pulse.volumes.map { it.root }
     val root = pulse.found?.library?.roots?.firstOrNull()
     val here = at
     if (here != null) {
@@ -145,7 +144,7 @@ fun LocksPage() {
         TitleBar(t(R.string.locked_folders), back = true)
         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 16.dp)) {
             if (locked.isEmpty()) item { Blank(R.drawable.ic_folder_lock, t(R.string.empty_locks), t(R.string.locked_folders_sub)) }
-            items(locked.sorted(), { it }) { path -> Line(shortPath(path, roots), leading = { Tile(R.drawable.ic_folder_lock) }, trailing = { IconTap(R.drawable.ic_lock_open, t(R.string.unlock_x, path.substringAfterLast('/'))) { pulse.lock(path, false); locked = pulse.prefs.locked } }); Split(70.dp) }
+            items(locked.sorted(), { it }) { path -> Line(shortPath(path, pulse.volumes), leading = { Tile(R.drawable.ic_folder_lock) }, trailing = { IconTap(R.drawable.ic_lock_open, t(R.string.unlock_x, path.substringAfterLast('/'))) { pulse.lock(path, false); locked = pulse.prefs.locked } }); Split(70.dp) }
         }
         if (root != null) BottomBar { Secondary(t(R.string.add_folder), Modifier.fillMaxWidth(), R.drawable.ic_plus) { at = root } }
     }
@@ -153,7 +152,7 @@ fun LocksPage() {
 
 @Composable
 fun LicensesPage() = Column(Modifier.fillMaxSize()) {
-    val text = LocalContext.current.resources.let { words -> remember { words.openRawResource(R.raw.licenses).bufferedReader().use { it.readText() } } }
+    val text = LocalResources.current.let { words -> remember { words.openRawResource(R.raw.licenses).bufferedReader().use { it.readText() } } }
     TitleBar(t(R.string.licenses), back = true)
     Text(text, Modifier.verticalScroll(rememberScrollState()).padding(16.dp), ink.muted, style = MaterialTheme.typography.bodyMedium)
 }

@@ -26,61 +26,27 @@ fun duration(ms: Long): String {
     return if (h > 0) "%d:%02d:%02d".format(Locale.ROOT, h, m, s) else "%d:%02d".format(Locale.ROOT, m, s)
 }
 
-data class Cell<T>(val of: T, val x: Float, val y: Float, val w: Float, val h: Float)
+enum class Slow { HOT, BUSY, SAVER, FULL, UPTIME, FINE }
 
-/** Membagi persegi panjang sesuai ukuran, dengan kotak sedekat mungkin ke bujur sangkar (Bruls, Huizing, van Wijk). */
-fun <T> squarify(blocks: List<T>, width: Float, height: Float, sizeOf: (T) -> Long): List<Cell<T>> {
-    val sorted = blocks.filter { sizeOf(it) > 0 }.sortedByDescending(sizeOf)
-    val cells = ArrayList<Cell<T>>(sorted.size)
-    val scale = width.toDouble() * height / sorted.sumOf(sizeOf)
-    var x = 0.0
-    var y = 0.0
-    var w = width.toDouble()
-    var h = height.toDouble()
-    var from = 0
-    while (from < sorted.size && w > 0 && h > 0) {
-        val side = min(w, h)
-        val first = sizeOf(sorted[from]) * scale
-        var to = from
-        var area = 0.0
-        var shape = Double.MAX_VALUE
-        while (to < sorted.size) {
-            val here = sizeOf(sorted[to]) * scale
-            val next = area + here
-            val worst = max(side * side * first / (next * next), next * next / (side * side * here))
-            if (worst > shape) break
-            area = next
-            shape = worst
-            to++
-        }
-        val thick = area / side
-        var along = 0.0
-        for (of in sorted.subList(from, to)) {
-            val long = sizeOf(of) * scale / thick
-            cells += if (w >= h) Cell(of, x.toFloat(), (y + along).toFloat(), thick.toFloat(), long.toFloat()) else Cell(of, (x + along).toFloat(), y.toFloat(), long.toFloat(), thick.toFloat())
-            along += long
-        }
-        if (w >= h) { x += thick; w -= thick } else { y += thick; h -= thick }
-        from = to
-    }
-    return cells
-}
-
-enum class Slow { FULL, HOT, SAVER, UPTIME, UNUSED_APPS, FINE }
-
-/** Satu penyebab utama, yang pertama cocok. `thermal` dari PowerManager: 2 berarti Android sudah mengurangi kecepatan. */
-fun slowCause(free: Long, total: Long, thermal: Int, saver: Boolean, uptimeDays: Int, unusedApps: Long): Slow = when {
-    total > 0 && free < total / 10 -> Slow.FULL
+/** Satu penyebab yang disebut lebih dulu. `busy`: banyaknya aplikasi yang membebani. Ruang baru dihitung bila memang hampir habis. */
+fun slowCause(thermal: Int, busy: Int, saver: Boolean, uptimeDays: Int, free: Long, total: Long): Slow = when {
     thermal >= 2 -> Slow.HOT
+    busy > 0 -> Slow.BUSY
     saver -> Slow.SAVER
+    free < min(total / 20, 5_000_000_000) -> Slow.FULL
     uptimeDays > 14 -> Slow.UPTIME
-    unusedApps >= 1_000_000_000 -> Slow.UNUSED_APPS
     else -> Slow.FINE
 }
 
 /** Yang boleh dihapus dari pilihan: bila satu kelompok kembar terpilih semuanya, salinan utamanya ditinggal. */
 fun spare(twins: List<Group>, picked: Set<String>): Set<String> =
     picked - twins.filter { group -> group.all { it.file.path in picked } }.mapNotNull { group -> group.firstOrNull { it.keep }?.file?.path }.toSet()
+
+/** Kembaran yang masih berlaku setelah penyimpanan diperiksa ulang. Yang hilang atau berubah bukan salinan lagi, dan yang tinggal sendiri tidak punya kembaran. */
+fun stillTwins(twins: List<Group>, files: List<FileRec>): List<Group> {
+    val here = stillPicked(twins.flatten().associate { it.file.path to it.file }, files)
+    return twins.map { group -> group.mapNotNull { entry -> here[entry.file.path]?.let { entry.copy(file = it) } } }.filter { it.size > 1 }
+}
 
 /** Data milik penyimpan media Android. Di Android lama, jumlahnya ikut memuat semua file pribadi, sehingga terhitung dua kali. */
 fun withoutShared(data: Long, shared: Long): Long = if (data > shared / 10 * 8) (data - shared).coerceAtLeast(0) else data

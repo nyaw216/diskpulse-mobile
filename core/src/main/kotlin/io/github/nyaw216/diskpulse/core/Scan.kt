@@ -25,6 +25,8 @@ interface Disk {
 /** File di Sampah Android. `name` nama aslinya, `expires` waktu Android menghapusnya sendiri. */
 class Trashed(val folder: Folder, val file: String, val name: String, val size: Long, val modified: Long, val expires: Long) {
     val path: String get() = folder.path + "/" + file
+    /** Alamatnya sebelum dibuang. */
+    val home: String get() = folder.path.replaceFirst("/$TRASH_FOLDER", "") + "/" + name
 }
 
 /** Sejak Android 17, isi Sampah dipindah ke sini dengan susunan folder yang sama. Sebelumnya hanya berganti nama di tempat. */
@@ -34,6 +36,8 @@ class Scan(val root: Folder, val trash: List<Trashed>)
 
 private val TRASHED = Regex("""\.trashed-(\d{1,12})-(.+)""", RegexOption.DOT_MATCHES_ALL)
 private const val PENDING = ".pending-"
+/** Penanda supaya isi foldernya tidak muncul di Galeri. Bukan milik pengguna, dan Android menolak membuangnya. */
+private const val MARKER = ".nomedia"
 
 /** Nama asli dan batas waktunya, atau null bila bukan nama file di Sampah. */
 fun trashedName(file: String): Pair<String, Long>? = TRASHED.matchEntire(file)?.destructured?.let { (expires, name) -> name to expires.toLong() * 1000 }
@@ -77,7 +81,7 @@ fun scan(disk: Disk, root: String, cancelled: () -> Boolean = { false }, progres
             }
             val inside = ArrayList<Read>()
             for (name in names) {
-                val stat = disk.stat("$path/$name")
+                val stat = if (name == MARKER) null else disk.stat("$path/$name")
                 when (stat?.type) {
                     Type.FOLDER -> {
                         val trashed = inTrash || relative.isEmpty() && name == TRASH_FOLDER
@@ -135,6 +139,15 @@ fun Folder.everyFile(): List<FileRec> = ArrayList<FileRec>(count).also { found -
 
 /** Berhenti di file pertama yang cocok, jadi murah untuk folder berisi ribuan file. */
 fun Folder.hasFile(test: (FileRec) -> Boolean): Boolean = files.any { !it.downloading && test(it) } || folders.any { it.hasFile(test) }
+
+/** Yang terlihat di dalam sebuah folder: yang ada isinya, atau yang tidak bisa dibaca. */
+val Folder.shown: List<Folder> get() = folders.filter { it.count > 0 || !it.readable }
+
+/** Folder yang isinya cuma satu folder lagi dilewati, supaya tidak perlu ditekan berkali-kali. */
+tailrec fun Folder.landing(): Folder {
+    val only = if (files.isEmpty()) shown.singleOrNull() else null
+    return if (only == null || !only.readable) this else only.landing()
+}
 
 /** Folder di alamat relatif itu, tanpa membedakan huruf besar dan kecil. */
 fun Folder.find(relative: String): Folder? = relative.split('/').fold(this as Folder?) { at, name -> at?.folders?.firstOrNull { it.name.equals(name, ignoreCase = true) } }

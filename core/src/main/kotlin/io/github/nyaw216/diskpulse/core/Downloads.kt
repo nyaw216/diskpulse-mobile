@@ -10,6 +10,10 @@ interface Archives {
 
     /** Alamat di dalam zip ke ukuran asli, file saja. Null bila tidak terbaca. */
     fun zip(file: FileRec): Map<String, Long>?
+
+    /** Tanda tangan pembuatnya, termasuk yang lama bila pernah diganti resmi. Null bila tidak terbaca. */
+    fun makers(file: FileRec): Set<String>?
+    fun makers(pkg: String): Set<String>?
 }
 
 private const val DAY = 86_400_000L
@@ -73,17 +77,21 @@ fun oldDownloads(lib: Library, claims: Claims, installed: Map<String, Long>, arc
         .mapNotNull { file -> runCatching { archives.apk(file) }.getOrNull()?.let { file to it } }
         .toMap()
 
+    // Nama paket bisa dipakai siapa saja. Yang membuktikan pembuatnya sama hanya tanda tangannya.
+    val signed = HashMap<FileRec, Set<String>>()
+    fun makers(file: FileRec) = signed.getOrPut(file) { runCatching { archives.makers(file) }.getOrNull().orEmpty() }
+
     fun installedEntry(file: FileRec): Entry? {
         val apk = apks[file] ?: return null
         val have = installed[apk.pkg] ?: return null
-        return if (apk.versionCode <= have) Entry(file, Reason.Installed(apk.label), suggested = true) else null
+        return if (apk.versionCode <= have && archives.makers(apk.pkg).orEmpty().any { it in makers(file) }) Entry(file, Reason.Installed(apk.label), suggested = true) else null
     }
 
     for (same in apks.entries.groupBy { it.value.pkg }.values) {
         // Yang terlindung ikut dibandingkan (ia tetap ada), tetapi tidak ditampilkan.
         val newest = same.maxWith(compareBy({ it.value.versionCode }, { it.key.modified }))
         val top = newest.value
-        val older = same.filter { it.value.versionCode < top.versionCode && !claims.protected(it.key.path) }
+        val older = same.filter { it.value.versionCode < top.versionCode && !claims.protected(it.key.path) && makers(it.key).any { maker -> maker in makers(newest.key) } }
         if (older.isEmpty()) continue
         val version = top.versionName?.ifBlank { null } ?: top.versionCode.toString()
         val keeper = if (claims.protected(newest.key.path)) {

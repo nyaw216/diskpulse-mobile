@@ -1,0 +1,40 @@
+package io.github.nyaw216.diskpulse.core
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertSame
+import org.junit.Test
+
+class BasketTest {
+    @Test fun `setelah diperiksa ulang, yang hilang atau berubah tidak lagi terpilih`() {
+        val old = Tree().run { listOf(file("DCIM/a.jpg", 5), file("DCIM/b.jpg", 5), file("DCIM/c.jpg", 5), file("DCIM/d.jpg", 5)) }
+        val now = Tree().run { listOf(file("DCIM/a.jpg", 5), file("DCIM/b.jpg", 6), file("DCIM/c.jpg", 5, modified = 9)) }
+        val still = stillPicked(old.associateBy { it.path }, now)
+        assertEquals(setOf("$ROOT/DCIM/a.jpg"), still.keys)
+        assertSame("catatan yang baru, supaya foldernya juga yang baru", now[0], still.values.single())
+    }
+
+    @Test fun `file yang sama tetap dikenali setelah diperiksa ulang`() {
+        fun files() = Tree().run { listOf(file("A/a.jpg", 5), file("B/a.jpg", 5)) }
+        assertEquals(files(), files())
+        assertEquals("nama sama di folder lain adalah file lain", 2, (files() + files()).toHashSet().size)
+        assertNotEquals(Tree().file("A/a.jpg", 5), Tree().file("A/a.jpg", 6))
+    }
+
+    @Test fun `jumlah tiap folder termasuk isi subfoldernya`() {
+        val tree = Tree()
+        val files = listOf(tree.file("DCIM/Camera/a.jpg"), tree.file("DCIM/Camera/b.jpg"), tree.file("DCIM/Lain/c.jpg"), tree.file("d.jpg"))
+        val counts = perFolder(files)
+        assertEquals(mapOf("Camera" to 2, "Lain" to 1, "DCIM" to 3, ROOT to 4), counts.mapKeys { it.key.name })
+        assertEquals(emptyMap<Folder, Int>(), perFolder(emptyList()))
+    }
+
+    @Test fun `folder ikut dihapus hanya bila semua isinya ikut`() {
+        val tree = Tree()
+        val (a, b, c) = listOf(tree.file("Lama/a.jpg"), tree.file("Lama/Dalam/b.jpg"), tree.file("Lama/Dalam/c.jpg"))
+        val (folder, guard) = tree.roots[0].find("Lama")!! to Guard(listOf(ROOT))
+        assertEquals(listOf("$ROOT/Lama/Dalam", "$ROOT/Lama"), emptied(folder, setOf(a.path, b.path, c.path), guard).map { it.path })
+        assertEquals("satu file dibatalkan pilihannya", emptyList<String>(), emptied(folder, setOf(a.path, b.path), guard).map { it.path })
+        assertEquals("subfoldernya habis, induknya tidak", listOf("$ROOT/Lama/Dalam"), emptied(folder, setOf(b.path, c.path), guard).map { it.path })
+    }
+}

@@ -31,7 +31,7 @@ class Folder(val name: String, val parent: Folder?) {
     /** False bila isinya tidak bisa didaftar. */
     var readable = true
 
-    /** Isi lain yang tidak dihitung: file di Sampah, tautan, dan sejenisnya. */
+    /** Isi lain yang tidak dihitung: file di Sampah, penanda `.nomedia`, tautan, dan sejenisnya. */
     var others = 0
 
     /** Benar-benar tidak berisi apa pun, termasuk di dalam subfoldernya. */
@@ -46,6 +46,10 @@ class FileRec(val folder: Folder, val name: String, val size: Long, val modified
     val path: String get() = folder.path + "/" + name
     val ext: String get() = extOf(name)
     val kind: Kind get() = kindOf(name)
+
+    /** Hasil pemeriksaan ulang memakai catatan yang baru, padahal filenya masih yang itu juga. */
+    override fun equals(other: Any?) = this === other || other is FileRec && name == other.name && size == other.size && modified == other.modified && folder.path == other.folder.path
+    override fun hashCode() = name.hashCode()
 }
 
 /** Yang diketahui Android tentang foto atau video ini. Null bila tidak tercatat; `taken` waktu diambil dalam milidetik. */

@@ -202,6 +202,22 @@ class RemoverTest {
         assertEquals(Restored.Gone, remover.restore(job, job.items.single()))
     }
 
+    @Test fun `sebuah file bukan salinan bagi dirinya sendiri`() {
+        val a = "$ROOT/A/x.jpg"
+        disk.file(a)
+        assertEquals(listOf(Outcome.LAST_COPY), outcomes(remover.run(guard, Mode.PERMANENT, Page.FILES, listOf(target("A/x.jpg", twins = mapOf(a to 0L, "$ROOT/B/x.jpg" to 0L))))))
+        assertNotNull(disk.stat(a))
+    }
+
+    @Test fun `mengembalikan yang dibuang aplikasi lain tidak butuh riwayat`() {
+        disk.file("$ROOT/a", 1000)
+        val job = remover.run(guard, Mode.TRASH, Page.FILES, listOf(target("a")))
+        val at = job.items.single().trashed!!
+        assertEquals(Restored.Back("$ROOT/a"), remover.restore(at, "$ROOT/a"))
+        assertEquals(1000, disk.stat("$ROOT/a")!!.size)
+        assertEquals(Restored.Occupied, remover.restore(at, "$ROOT/a"))
+    }
+
     @Test fun `salinan yang diubah setelah dibandingkan tidak dianggap salinan lagi`() {
         val b = "$ROOT/B/x.jpg"
         disk.file("$ROOT/A/x.jpg").file(b, 1000, 77)

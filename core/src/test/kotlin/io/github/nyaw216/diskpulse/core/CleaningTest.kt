@@ -44,7 +44,7 @@ class CleaningTest {
     }
 
     @Test fun `folder kosong ditawarkan dari yang terdalam, folder bawaan dan milik aplikasi tidak`() {
-        disk.folder("$ROOT/Lama/Dalam/Sekali").folder("$ROOT/Pictures").folder("$ROOT/Documents/Kosong").folder("$ROOT/.penanda").folder("$ROOT/Android/media/com.ada")
+        disk.folder("$ROOT/Lama/Dalam/Sekali").folder("$ROOT/Pictures").folder("$ROOT/Documents/Kosong").folder("$ROOT/.penanda").folder("$ROOT/Android/media/com.ada").folder("$ROOT/LOST.DIR")
         disk.file("$ROOT/Isi/a.txt").folder("$ROOT/Isi/Hampa")
         val empty = items().single { it.rule == Rule.EMPTY }
         assertEquals(listOf("$ROOT/Isi/Hampa", "$ROOT/Lama/Dalam/Sekali", "$ROOT/Lama/Dalam", "$ROOT/Lama"), empty.targets.map { it.path })
@@ -104,8 +104,9 @@ class CleaningTest {
     @Test fun `folder yang masih menyimpan sesuatu tidak ikut dihapus`() {
         disk.file("$ROOT/X/a", 1).file("$ROOT/X/Kosong nanti/b", 1).file("$ROOT/X/Y/c", 1).file("$ROOT/X/Y/.trashed-1800000000-d", 1).file("$ROOT/X/Kunci/e", 1)
         val folder = scan(disk, ROOT).root.folders.single()
-        val targets = targetsOf(folder, Guard(listOf(ROOT), setOf("$ROOT/X/Kunci")), Mode.PERMANENT)
-        assertEquals(setOf("$ROOT/X/a", "$ROOT/X/Kosong nanti/b", "$ROOT/X/Y/c"), targets.filter { !it.folder }.map { it.path }.toSet())
-        assertEquals(listOf("$ROOT/X/Kosong nanti"), targets.filter { it.folder }.map { it.path })
+        val guard = Guard(listOf(ROOT), setOf("$ROOT/X/Kunci"))
+        val gone = folder.everyFile().map { it.path }.filter { guard.refuses(it, false) == null }.toSet()
+        assertEquals(setOf("$ROOT/X/a", "$ROOT/X/Kosong nanti/b", "$ROOT/X/Y/c"), gone)
+        assertEquals(listOf("$ROOT/X/Kosong nanti"), emptied(folder, gone, guard).map { it.path })
     }
 }

@@ -2,7 +2,9 @@ package io.github.nyaw216.diskpulse
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LocalRippleThemeConfiguration
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RippleDefaults
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
@@ -18,10 +20,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.util.Locale
 
-/** Jenis isi penyimpanan. Warnanya sama di semua halaman dan sudah diuji untuk buta warna. */
-enum class Zone { SYSTEM, APP, GAME, MINE, APP_DATA }
+/** Milik siapa isi penyimpanannya. Ketiga warnanya sudah diuji untuk buta warna. */
+enum class Zone { SYSTEM, APP, MINE }
 
-/** Palet yang sama dengan DiskPulse desktop. Tema terang dirancang sendiri, bukan kebalikan tema gelap. */
+/** Palet DiskPulse desktop, disetel untuk layar kecil. Teks minimal 4,5:1 (WCAG) dan sekitar 60 (APCA), batang dan ikon minimal 3:1. Tema terang dirancang sendiri, bukan kebalikan tema gelap. */
 class Ink(
     val dark: Boolean, val canvas: Color, val sheet: Color, val raised: Color, val line: Color, val text: Color, val muted: Color,
     val used: Color, val green: Color, val onGreen: Color, val greenText: Color, val step: Color, val warn: Color, val red: Color, val onRed: Color,
@@ -32,14 +34,14 @@ class Ink(
 }
 
 private val Dark = Ink(
-    true, Color(0xFF0E1114), Color(0xFF191E24), Color(0xFF262D35), Color(0xFF343D47), Color(0xFFEEF2F5), Color(0xFFA0ABB5),
-    Color(0xFF5E6B79), Color(0xFF56D38C), Color(0xFF071A0F), Color(0xFF56D38C), Color(0xFFFFC94D), Color(0xFFF3BA50), Color(0xFFFF7A6D), Color(0xFF2A0603),
-    listOf(Color(0xFF338CED), Color(0xFFE76624), Color(0xFF9887EF), Color(0xFFD28E05), Color(0xFFE24D8B)),
+    true, Color(0xFF0E1114), Color(0xFF191E24), Color(0xFF262D35), Color(0xFF343D47), Color(0xFFEEF2F5), Color(0xFFB4BEC7),
+    Color(0xFF5E6B79), Color(0xFF56D38C), Color(0xFF071A0F), Color(0xFF56D38C), Color(0xFFFFC94D), Color(0xFFF3BA50), Color(0xFFFF9084), Color(0xFF2A0603),
+    listOf(Color(0xFF338CED), Color(0xFFE24D8B), Color(0xFFD28E05)),
 )
 private val Light = Ink(
     false, Color(0xFFF4F6F9), Color(0xFFFFFFFF), Color(0xFFE7ECF1), Color(0xFFCDD5DD), Color(0xFF111820), Color(0xFF525E6A),
-    Color(0xFFA8B3BE), Color(0xFF10A060), Color(0xFF04180D), Color(0xFF087444), Color(0xFFFFBE2E), Color(0xFFB45309), Color(0xFFCC261E), Color.White,
-    listOf(Color(0xFF257DE0), Color(0xFFF47230), Color(0xFF6A4CE2), Color(0xFFF2A600), Color(0xFFEE7FAC)),
+    Color(0xFF98A4B0), Color(0xFF0C7D4A), Color.White, Color(0xFF087444), Color(0xFFFFBE2E), Color(0xFFA84B06), Color(0xFFCC261E), Color.White,
+    listOf(Color(0xFF257DE0), Color(0xFFD9477F), Color(0xFFC78300)),
 )
 
 val LocalInk = staticCompositionLocalOf { Dark }
@@ -51,6 +53,7 @@ private fun style(size: TextUnit, line: TextUnit, weight: FontWeight = FontWeigh
     TextStyle(fontSize = size, lineHeight = line, fontWeight = weight, fontFeatureSettings = "tnum")
 
 private val Type = Typography(
+    displaySmall = style(42.sp, 48.sp, FontWeight.SemiBold),
     headlineLarge = style(30.sp, 36.sp, FontWeight.SemiBold),
     headlineMedium = style(24.sp, 30.sp, FontWeight.SemiBold),
     titleLarge = style(20.sp, 26.sp, FontWeight.SemiBold),
@@ -77,7 +80,8 @@ fun PulseTheme(theme: Theme, language: Locale, content: @Composable () -> Unit) 
         surfaceContainerLowest = c.canvas, surfaceContainerLow = c.sheet, surfaceContainer = c.sheet, surfaceContainerHigh = c.sheet, surfaceContainerHighest = c.raised,
         surfaceTint = Color.Transparent, outline = c.muted, outlineVariant = c.line, error = c.red, onError = c.onRed, inverseSurface = c.text, inverseOnSurface = c.canvas, inversePrimary = c.greenText,
     )
-    CompositionLocalProvider(LocalInk provides c, LocalLanguage provides language) {
+    // Dengan papan ketik, tombol yang sedang dituju diberi cincin, karena selubung abu-abu bawaannya hampir tidak terlihat.
+    CompositionLocalProvider(LocalInk provides c, LocalLanguage provides language, LocalRippleThemeConfiguration provides RippleDefaults.InsetFocusRingThemeConfiguration) {
         MaterialTheme(scheme, shapes = Shapes(small = RoundedCornerShape(8.dp), medium = RoundedCornerShape(12.dp), large = RoundedCornerShape(16.dp)), typography = Type, content = content)
     }
 }

@@ -6,6 +6,7 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -27,7 +28,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -39,17 +43,20 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.layout.ContentScale
@@ -68,6 +75,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.github.nyaw216.diskpulse.core.FileRec
 import io.github.nyaw216.diskpulse.core.Kind
 import io.github.nyaw216.diskpulse.core.Media
@@ -115,6 +123,11 @@ fun Glyph(@DrawableRes id: Int, tint: Color = ink.muted, size: Dp = 24.dp, says:
 fun IconTap(@DrawableRes id: Int, says: String, tint: Color = ink.text, enabled: Boolean = true, onClick: () -> Unit) =
     IconButton(onClick, Modifier.size(48.dp), enabled) { Glyph(id, if (enabled) tint else ink.muted.copy(alpha = .5f), says = says) }
 
+/** Angka utama sebuah layar. Selalu satu baris: di huruf besar ia mengecil, bukan terpotong. */
+@Composable
+fun Big(text: String, modifier: Modifier = Modifier, color: Color = ink.text) =
+    BasicText(text, modifier, MaterialTheme.typography.displaySmall.copy(color = color), maxLines = 1, softWrap = false, autoSize = TextAutoSize.StepBased(24.sp, MaterialTheme.typography.displaySmall.fontSize, 1.sp))
+
 @Composable
 fun Heading(text: String, modifier: Modifier = Modifier, action: (@Composable () -> Unit)? = null) =
     Row(modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -139,27 +152,27 @@ fun Tile(@DrawableRes icon: Int, tint: Color = ink.text) =
 
 /** Judul, keterangan, dan ukuran di kanan. Bila huruf HP besar, ukurannya turun ke bawah judul supaya keduanya tetap terbaca. */
 @Composable
-fun RowScope.Words(title: String, sub: String?, size: String?, subColor: Color = ink.muted, titleLines: Int = 3, answer: Boolean = false) {
+fun RowScope.Words(title: String, sub: String?, size: String?, subColor: Color = ink.muted, file: Boolean = false, answer: Boolean = false) {
     val stacked = LocalDensity.current.fontScale >= 1.3f
     Column(Modifier.weight(1f)) {
-        Text(title, maxLines = titleLines, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge)
+        Text(title, maxLines = if (file && !stacked) 1 else 3, overflow = if (file && !stacked) TextOverflow.MiddleEllipsis else TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge)
         if (stacked && size != null) Text(size, style = MaterialTheme.typography.titleMedium)
         if (sub != null) Muted(sub, if (answer) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier, color = subColor, maxLines = if (stacked || answer) Int.MAX_VALUE else 3)
     }
     if (!stacked && size != null) Text(size, maxLines = 1, style = MaterialTheme.typography.titleMedium)
 }
 
-/** Baris daftar: gambar, judul, keterangan, ukuran, lalu isi di kanan. `answer`: keterangannya jawaban atas yang baru ditekan, jadi ditulis utuh dan dibacakan. */
+/** Baris daftar: gambar, judul, keterangan, ukuran, lalu isi di kanan. `file`: judulnya nama file, jadi akhirannya selalu terlihat. `answer`: keterangannya jawaban atas yang baru ditekan, jadi ditulis utuh dan dibacakan. */
 @Composable
 fun Line(
-    title: String, modifier: Modifier = Modifier, sub: String? = null, subColor: Color = ink.muted, size: String? = null, titleLines: Int = 3, inset: Dp = 16.dp, answer: Boolean = false,
+    title: String, modifier: Modifier = Modifier, sub: String? = null, subColor: Color = ink.muted, size: String? = null, file: Boolean = false, inset: Dp = 16.dp, answer: Boolean = false,
     leading: (@Composable () -> Unit)? = null, trailing: (@Composable RowScope.() -> Unit)? = null, onClickLabel: String? = null, onClick: (() -> Unit)? = null,
 ) = Row(
     (if (onClick != null) modifier.clickable(onClickLabel = onClickLabel, role = Role.Button, onClick = onClick) else modifier).fillMaxWidth().heightIn(min = 64.dp).padding(start = inset, end = if (trailing != null) 4.dp else inset, top = 10.dp, bottom = 10.dp),
     Arrangement.spacedBy(14.dp), Alignment.CenterVertically,
 ) {
     leading?.invoke()
-    Words(title, sub, size, subColor, titleLines, answer)
+    Words(title, sub, size, subColor, file, answer)
     trailing?.invoke(this)
 }
 
@@ -212,13 +225,6 @@ fun StorageBar(used: Long, clean: Long, total: Long, modifier: Modifier = Modifi
     }
 }
 
-@Composable
-fun Legend(color: Color, label: String, value: String, hollow: Boolean = false) = Row(verticalAlignment = Alignment.CenterVertically) {
-    Box(Modifier.size(12.dp).clip(RoundedCornerShape(3.dp)).background(if (hollow) ink.raised else color).then(if (hollow) Modifier.border(1.dp, ink.muted, RoundedCornerShape(3.dp)) else Modifier))
-    Text(label, Modifier.padding(start = 8.dp, end = 6.dp), ink.muted, style = MaterialTheme.typography.bodyMedium)
-    if (value.isNotEmpty()) Text(value, style = MaterialTheme.typography.titleSmall)
-}
-
 /** Keadaan kosong, gagal, atau butuh izin: satu kalimat dan paling banyak satu tombol. */
 @Composable
 fun Blank(@DrawableRes icon: Int, title: String, text: String? = null, modifier: Modifier = Modifier, tint: Color = ink.muted, action: (@Composable () -> Unit)? = null) =
@@ -246,22 +252,34 @@ fun iconOf(kind: Kind): Int = when (kind) {
     Kind.OTHER -> R.drawable.ic_file
 }
 
+/** Gambar yang disusulkan. Barisnya bisa berganti isi, jadi gambar milik isi yang lama tidak boleh tertinggal. */
+@Composable
+private fun loaded(id: String, load: suspend () -> ImageBitmap?): ImageBitmap? = key(id) { produceState(Thumbs.peek(id), id) { if (value == null) value = load() }.value }
+
 /** Gambar kecil foto atau video; jenis lain memakai ikonnya. */
 @Composable
 fun Thumb(file: FileRec, media: Media?, modifier: Modifier = Modifier, iconSize: Dp = 28.dp) {
     val context = LocalContext.current
-    val key = Thumbs.key(file)
-    val image by produceState(Thumbs.peek(key), key) { if (value == null) value = Thumbs.of(context, file, media) }
+    val image = loaded(Thumbs.key(file)) { Thumbs.of(context, file, media) }
     Box(modifier.background(ink.raised), Alignment.Center) {
         image?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) } ?: Glyph(iconOf(file.kind), size = iconSize)
+        // Dari gambarnya saja, video tidak bisa dibedakan dari foto.
+        if (image != null && file.kind == Kind.VIDEO) Box(Modifier.size(24.dp).background(Color(0xB30E1114), CircleShape), Alignment.Center) { Glyph(R.drawable.ic_play, Color.White, 13.dp) }
     }
 }
 
 @Composable
-fun AppIcon(pkg: String, size: Dp = 40.dp) {
+fun AppIcon(pkg: String, size: Dp = 40.dp, missing: @Composable () -> Unit = { Tile(R.drawable.ic_package) }) {
     val context = LocalContext.current
-    val image by produceState(Thumbs.peek("app:$pkg"), pkg) { if (value == null) value = Thumbs.icon(context, pkg) }
-    Box(Modifier.size(size), Alignment.Center) { image?.let { Image(it, null, Modifier.fillMaxSize()) } ?: Tile(R.drawable.ic_package) }
+    val image = loaded("app:$pkg") { Thumbs.icon(context, pkg) }
+    Box(Modifier.size(size), Alignment.Center) { image?.let { Image(it, null, Modifier.fillMaxSize()) } ?: missing() }
+}
+
+/** Memudar di tepi bawah selama masih ada lanjutannya, supaya yang terpotong tidak disangka sudah habis. Dipasang sebelum `verticalScroll`. */
+fun Modifier.fades(scroll: ScrollState, color: Color) = drawWithContent {
+    drawContent()
+    val high = 40.dp.toPx()
+    if (scroll.canScrollForward) drawRect(Brush.verticalGradient(listOf(color.copy(alpha = 0f), color), size.height - high, size.height), Offset(0f, size.height - high), Size(size.width, high))
 }
 
 /** Bidang bawah yang selalu terlihat, tempat tombol utama halaman. */

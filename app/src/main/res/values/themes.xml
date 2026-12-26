@@ -3,6 +3,6 @@
     <color name="canvas">#F4F6F9</color>
     <style name="Pulse" parent="@android:style/Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/canvas</item>
-        <item name="android:colorAccent">#10A060</item>
+        <item name="android:colorAccent">#0C7D4A</item>
     </style>
 </resources>

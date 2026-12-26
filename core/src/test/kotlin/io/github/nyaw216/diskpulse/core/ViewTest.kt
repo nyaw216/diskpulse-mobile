@@ -2,7 +2,6 @@ package io.github.nyaw216.diskpulse.core
 
 import java.util.Locale
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ViewTest {
@@ -24,30 +23,16 @@ class ViewTest {
         assertEquals("1:02:03", duration(3_723_000))
     }
 
-    @Test fun `kotak peta mengisi seluruh bidang tanpa tumpang tindih`() {
-        val cells = squarify(listOf(6L, 6, 4, 3, 2, 2, 1, 0), 600f, 400f) { it }
-        assertEquals(7, cells.size)
-        assertEquals(240_000f, cells.map { it.w * it.h }.sum(), 1f)
-        for (cell in cells) assertEquals(cell.of * 10_000f, cell.w * cell.h, 1f)
-        for (a in cells) for (b in cells) if (a !== b) {
-            val overlap = minOf(a.x + a.w, b.x + b.w) - maxOf(a.x, b.x) > .01f && minOf(a.y + a.h, b.y + b.h) - maxOf(a.y, b.y) > .01f
-            assertTrue("$a menimpa $b", !overlap)
-        }
-        // Contoh dari makalah aslinya: kotak pertama 300×200.
-        assertEquals(300f, cells[0].w, .01f)
-        assertEquals(200f, cells[0].h, .01f)
-        assertEquals(emptyList<Cell<Long>>(), squarify(emptyList<Long>(), 600f, 400f) { it })
-    }
-
     @Test fun `satu penyebab, yang pertama cocok`() {
-        fun cause(free: Long = 50, thermal: Int = 0, saver: Boolean = false, days: Int = 1, unused: Long = 0) = slowCause(free, 100, thermal, saver, days, unused)
-        assertEquals(Slow.FULL, cause(free = 9, thermal = 4, saver = true))
-        assertEquals(Slow.HOT, cause(thermal = 2, saver = true))
-        assertEquals(Slow.SAVER, cause(saver = true, days = 30))
-        assertEquals(Slow.UPTIME, cause(days = 15, unused = 9_000_000_000))
-        assertEquals(Slow.UNUSED_APPS, cause(unused = 2_000_000_000))
-        assertEquals(Slow.FINE, cause(free = 10, thermal = 1, days = 14, unused = 900_000_000))
-        assertEquals("ukuran tidak terbaca bukan berarti penuh", Slow.FINE, slowCause(0, 0, 0, false, 0, 0))
+        fun cause(thermal: Int = 0, busy: Int = 0, saver: Boolean = false, days: Int = 1, free: Long = 50_000_000_000, total: Long = 100_000_000_000) = slowCause(thermal, busy, saver, days, free, total)
+        assertEquals(Slow.HOT, cause(thermal = 2, busy = 3, saver = true))
+        assertEquals(Slow.BUSY, cause(thermal = 1, busy = 1, saver = true, free = 0))
+        assertEquals(Slow.SAVER, cause(saver = true, days = 30, free = 0))
+        assertEquals(Slow.FULL, cause(free = 4_900_000_000, days = 30))
+        assertEquals(Slow.UPTIME, cause(days = 15))
+        assertEquals(Slow.FINE, cause(days = 14, free = 5_100_000_000))
+        assertEquals("di HP besar, 5 GB sudah cukup", Slow.FINE, cause(free = 5_100_000_000, total = 500_000_000_000))
+        assertEquals("ukuran tidak terbaca bukan berarti penuh", Slow.FINE, cause(free = 0, total = 0))
     }
 
     @Test fun `memilih semua kembaran menyisakan salinan utama`() {
@@ -56,6 +41,15 @@ class ViewTest {
         val twins = listOf(Entry(file("a"), keep = true), Entry(file("b")), Entry(file("c")))
         assertEquals(setOf("$ROOT/b", "$ROOT/c", "$ROOT/z"), spare(listOf(twins), setOf("$ROOT/a", "$ROOT/b", "$ROOT/c", "$ROOT/z")))
         assertEquals(setOf("$ROOT/a", "$ROOT/b"), spare(listOf(twins), setOf("$ROOT/a", "$ROOT/b")))
+    }
+
+    @Test fun `setelah diperiksa ulang, kembaran yang hilang atau berubah tidak lagi dianggap salinan`() {
+        val before = Tree().run { listOf(file("A/x.jpg", 5), file("B/x.jpg", 5), file("C/x.jpg", 5), file("D/y.jpg", 7), file("E/y.jpg", 7)) }
+        val groups = listOf(before.take(3).map { Entry(it, keep = it === before[0]) }, before.drop(3).map(::Entry))
+        val now = Tree().run { listOf(file("A/x.jpg", 5), file("B/x.jpg", 5), file("C/x.jpg", 5, modified = 9), file("D/y.jpg", 7)) }
+        val left = stillTwins(groups, now)
+        assertEquals("C berubah, dan y tinggal satu", listOf(listOf("A/x.jpg", "B/x.jpg")), left.map { group -> group.map { it.at } })
+        assertEquals(emptyList<Group>(), stillTwins(groups, emptyList()))
     }
 
     @Test fun `file pribadi tidak dihitung lagi sebagai data milik Media Storage`() {

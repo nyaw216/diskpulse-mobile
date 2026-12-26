@@ -1,0 +1,162 @@
+package io.github.nyaw216.diskpulse
+
+import android.app.usage.StorageStatsManager
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageManager
+import android.content.res.Resources
+import android.net.Uri
+import android.os.Process
+import androidx.activity.compose.LocalActivity
+import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+
+/** Yang menurut aturan Android hanya bisa ditekan di Setelan. */
+enum class Errand { CACHE, STOP }
+
+/**
+ * Halaman Setelan beberapa aplikasi, dibuka bergiliran dan ditutup sendiri. Pengguna cukup menekan satu tombol di tiap halaman.
+ * `before`: ruang atau RAM kosong sebelum mulai. `already`: yang sudah selesai tanpa membuka halaman.
+ */
+class Rounds(val errand: Errand, val apps: List<AppInfo>, val before: Long, private val already: Int = 0) {
+    var at by mutableIntStateOf(0)
+        private set
+    var settled by mutableIntStateOf(0)
+        private set
+    var begun by mutableStateOf(false)
+    var running by mutableStateOf(false)
+
+    val next: AppInfo? get() = apps.getOrNull(at)
+    val done: Int get() = already + settled
+
+    /** `ok` false: pengguna kembali tanpa menekan tombolnya, jadi aplikasi itu dilewati. */
+    fun passed(ok: Boolean) {
+        if (ok) settled++
+        at++
+    }
+}
+
+/** Halaman yang memuat tombolnya. Halaman cache yang langsung baru ada sejak Android 12, sebelumnya lewat info aplikasi. */
+fun Context.pageOf(errand: Errand, pkg: String): Intent = if (errand == Errand.CACHE && hasCachePage()) cachePage(pkg) else appDetails(pkg)
+
+/** Hanya milik aplikasi Setelan sendiri, supaya aplikasi lain tidak bisa menyodorkan halaman tiruannya. */
+private fun cachePage(pkg: String) = Intent("com.android.settings.APP_STORAGE_SETTINGS", Uri.fromParts("package", pkg, null)).setPackage(SETTINGS)
+private fun Context.hasCachePage() = packageManager.resolveActivity(cachePage(packageName), 0)?.activityInfo?.exported == true
+
+/** Yang diawasi selama halamannya terbuka: sisa cache-nya, atau 1 selama aplikasinya belum berhenti. */
+fun Errand.left(context: Context, pkg: String): Long = try {
+    val info = context.packageManager.getApplicationInfo(pkg, 0)
+    if (this == Errand.CACHE) context.getSystemService(StorageStatsManager::class.java).queryStatsForPackage(info.storageUuid, pkg, Process.myUserHandle()).cacheBytes
+    else if (info.flags and ApplicationInfo.FLAG_STOPPED != 0) 0 else 1
+} catch (_: PackageManager.NameNotFoundException) {
+    0 // Di-uninstall dari halaman itu.
+} catch (_: Exception) {
+    Long.MAX_VALUE // Tidak terbaca, jadi belum bisa dianggap selesai.
+}
+
+/** Cache tidak pernah benar-benar nol, karena sebagian langsung dibuat lagi. */
+fun Errand.settled(begun: Long, left: Long): Boolean = if (this == Errand.STOP) left == 0L else left <= maxOf(begun / 10, 1_000_000)
+
+/** Tulisan tombol di Setelan HP ini, dibaca dari aplikasi Setelannya supaya sama persis. Bila tidak ada, dipakai terjemahan sendiri. */
+fun Context.settingsWord(name: String, @StringRes own: Int): String {
+    val locale = Resources.getSystem().configuration.locales[0]
+    val theirs = try {
+        createPackageContext(SETTINGS, 0).inLanguage(locale).resources.let { words -> words.getIdentifier(name, "string", SETTINGS).takeIf { it != 0 }?.let(words::getString) }
+    } catch (_: Exception) {
+        null
+    }
+    return theirs?.takeIf { it.isNotBlank() && '%' !in it } ?: inLanguage(locale).getString(own)
+}
+
+const val SETTINGS = "com.android.settings"
+
+/** Tombol yang dicari di tiap halaman, berurutan. */
+fun Context.buttonsOf(errand: Errand): List<String> = if (errand == Errand.STOP) listOf(settingsWord("force_stop", R.string.android_force_stop), Resources.getSystem().getString(android.R.string.ok))
+else listOfNotNull(if (hasCachePage()) null else settingsWord("storage_settings_for_app", R.string.android_storage), settingsWord("clear_cache_btn_text", R.string.android_clear_cache))
+
+/** Tombol di sebelahnya yang menghapus isi aplikasi. */
+fun Context.dangerButton(): String = settingsWord("clear_user_data_text", R.string.android_clear_data)
+
+/** Penjelasan sebelum mulai, kemajuan di sela dua halaman, dan lembar lanjutan bila pengguna kembali di tengah jalan. */
+@Composable
+fun RoundsUi(rounds: Rounds) {
+    val pulse = LocalPulse.current
+    val activity = LocalActivity.current as MainActivity
+    when {
+        rounds.running -> Dialog({}, DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false)) {
+            Surface(shape = MaterialTheme.shapes.large, color = ink.sheet, contentColor = ink.text, modifier = Modifier.widthIn(max = 420.dp)) {
+                Column(Modifier.padding(24.dp), Arrangement.spacedBy(16.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        val app = rounds.next ?: rounds.apps.last()
+                        AppIcon(app.pkg, 44.dp)
+                        Column {
+                            Text(app.label, maxLines = 2, style = MaterialTheme.typography.titleLarge)
+                            Muted(t(R.string.n_of_m, count((rounds.at + 1).coerceAtMost(rounds.apps.size)), count(rounds.apps.size)))
+                        }
+                    }
+                    LinearProgressIndicator({ rounds.at.toFloat() / rounds.apps.size }, Modifier.fillMaxWidth(), ink.green, ink.raised, drawStopIndicator = {})
+                }
+            }
+        }
+        !rounds.begun -> BottomSheet(
+            t(if (LocalContext.current.buttonsOf(rounds.errand).size > 1) R.string.rounds_two else R.string.rounds_one), { pulse.rounds = null },
+            main = { modifier, hide -> Primary(t(R.string.rounds_start), modifier) { hide { activity.go(rounds) } } },
+            other = { modifier, hide -> Quiet(t(R.string.cancel), modifier, ink.text) { hide { pulse.rounds = null } } },
+        ) { RoundsHelp(rounds.errand) }
+        else -> rounds.next?.let { next ->
+            BottomSheet(
+                t(R.string.rounds_so_far, count(rounds.settled), count(rounds.apps.size)), { pulse.finish(rounds) },
+                main = { modifier, hide -> Primary(t(R.string.rounds_go_on, next.label), modifier) { hide { activity.go(rounds) } } },
+                other = { modifier, hide -> Quiet(t(R.string.rounds_enough), modifier, ink.text) { hide { pulse.finish(rounds) } } },
+            ) { Muted(t(R.string.rounds_paused)) }
+        }
+    }
+}
+
+/** Tombolnya digambar seperti di Setelan, jadi yang dicari langsung dikenali. */
+@Composable
+fun RoundsHelp(errand: Errand) = Column(Modifier.padding(bottom = 4.dp), Arrangement.spacedBy(14.dp)) {
+    val context = LocalContext.current
+    val buttons = remember(errand) { context.buttonsOf(errand) }
+    val danger = remember { context.dangerButton() }
+    Picture {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Tile(R.drawable.ic_app_window)
+            Text(t(R.string.example_app), style = MaterialTheme.typography.titleMedium)
+        }
+        if (errand == Errand.CACHE && buttons.size > 1) Marked(1, Modifier.padding(top = 4.dp)) { Secondary(buttons[0], Modifier.fillMaxWidth()) {} }
+        Row(Modifier.padding(top = 4.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
+            if (errand == Errand.CACHE) Crossed(danger, Modifier.weight(1f)) else Marked(1, Modifier.weight(1.4f)) { Secondary(buttons[0], Modifier.fillMaxWidth()) {} }
+            Marked(if (errand == Errand.CACHE) buttons.size else 2, Modifier.weight(1f)) { Secondary(buttons.last(), Modifier.fillMaxWidth()) {} }
+        }
+    }
+    // Akibatnya tepat di bawah gambarnya, supaya tidak terlewat di layar pendek.
+    val cache = errand == Errand.CACHE
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Glyph(if (cache) R.drawable.ic_circle_alert else R.drawable.ic_bell, if (cache) ink.red else ink.muted, 20.dp)
+        Muted(if (cache) t(R.string.not_clear_data, danger) else t(R.string.stop_effect), color = ink.text)
+    }
+    Muted(t(R.string.rounds_how))
+}

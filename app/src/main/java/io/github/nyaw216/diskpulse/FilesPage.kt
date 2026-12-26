@@ -1,22 +1,29 @@
 package io.github.nyaw216.diskpulse
 
+import androidx.activity.compose.BackHandler
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
@@ -24,11 +31,12 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.LinearProgressIndicator
@@ -38,6 +46,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -59,7 +68,9 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.nyaw216.diskpulse.core.Entry
@@ -67,8 +78,8 @@ import io.github.nyaw216.diskpulse.core.FileRec
 import io.github.nyaw216.diskpulse.core.Group
 import io.github.nyaw216.diskpulse.core.Kind
 import io.github.nyaw216.diskpulse.core.Media
-import io.github.nyaw216.diskpulse.core.Page
 import io.github.nyaw216.diskpulse.core.Reason
+import io.github.nyaw216.diskpulse.core.Trashed
 import io.github.nyaw216.diskpulse.core.WaPart
 import io.github.nyaw216.diskpulse.core.duration
 import java.time.Instant
@@ -80,10 +91,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 enum class Sort(val label: Int) { BIGGEST(R.string.sort_biggest), NEWEST(R.string.sort_newest), OLDEST(R.string.sort_oldest), LONGEST(R.string.sort_longest), NAME(R.string.sort_name) }
-
-val FileRec.visual: Boolean get() = kind == Kind.PHOTO || kind == Kind.VIDEO
-
-fun Pulse.toggle(file: FileRec, on: Boolean) { if (on) picked[file.path] = file else picked.remove(file.path) }
 
 @Composable
 fun waPartName(part: WaPart): String = t(when (part) {
@@ -104,85 +111,178 @@ fun FilesPage() {
     val nav = pulse.nav
     val found = pulse.found
     val inside = nav.whatsApp
+    val tab = nav.files
     val holder = rememberSaveableStateHolder()
     Column(Modifier.fillMaxSize()) {
-        if (inside == null) TitleBar(t(R.string.tab_files), help = Topic.FILES) { Refresh() }
-        else TitleBar(waPartName(inside.second) + if (found?.whatsApps.orEmpty().count { it.value.isNotEmpty() } > 1) " · " + whatsAppName(inside.first) else "", back = true, help = Topic.FILES)
-        if (inside == null) VolumeTabs()
         when {
-            !pulse.filesAllowed -> NeedFiles()
-            found == null && pulse.failed -> Failed()
-            found == null -> Checking()
-            inside != null -> Box(Modifier.weight(1f)) {
-                holder.SaveableStateProvider("$inside") {
-                    Files(found.whatsApps[inside.first]?.get(inside.second).orEmpty(), note = t(R.string.wa_note))
+            inside != null -> TitleBar(waPartName(inside.second) + if (found?.whatsApps.orEmpty().count { it.value.isNotEmpty() } > 1) " · " + whatsAppName(inside.first) else "", back = true, help = Topic.FILES)
+            tab != null -> TitleBar(t(tab.label), back = true, help = Topic.FILES)
+            else -> TitleBar(t(R.string.tab_files), help = Topic.FILES) { Refresh() }
+        }
+        if (inside == null) VolumeTabs()
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            when {
+                !pulse.filesAllowed || found == null -> Column(Modifier.verticalScroll(rememberScrollState())) {
+                    if (!pulse.filesAllowed) NeedFiles() else if (pulse.failed) Failed() else Checking()
                 }
-            }
-            else -> {
-                Tabs(found)
-                Box(Modifier.weight(1f)) {
-                    holder.SaveableStateProvider(nav.files) {
-                        when (nav.files) {
-                            FilesTab.VIDEO -> Files(found.videos)
-                            FilesTab.PHOTO -> Files(found.photos)
-                            FilesTab.DOCUMENT -> Files(found.documents, rows = true)
-                            FilesTab.BIG -> Files(found.big, rows = true)
-                            FilesTab.WHATSAPP -> WhatsAppList(found)
-                            FilesTab.MOMENTS -> Moments()
-                            FilesTab.DOWNLOADS -> Groups(found.downloads, flat = true, empty = R.string.empty_downloads)
-                            FilesTab.TWINS -> Twins()
-                        }
+                // Tiap halaman menyimpan posisi gulir, urutan, dan pencariannya sendiri.
+                else -> holder.SaveableStateProvider(inside?.toString() ?: tab?.name ?: "home") {
+                    if (inside != null) Files(found.whatsApps[inside.first]?.get(inside.second).orEmpty(), note = t(R.string.wa_note))
+                    else when (tab) {
+                        null -> Home(found)
+                        FilesTab.SENT -> Files(found.sent, rows = false, note = t(R.string.sent_note))
+                        FilesTab.VIDEO -> Files(found.videos)
+                        FilesTab.PHOTO -> Files(found.photos)
+                        FilesTab.DOCUMENT -> Files(found.documents, rows = true)
+                        FilesTab.BIG -> Files(found.big, rows = true)
+                        FilesTab.WHATSAPP -> WhatsAppList(found)
+                        FilesTab.MOMENTS -> Moments()
+                        FilesTab.DOWNLOADS -> Groups(found.downloads, flat = true, empty = R.string.empty_downloads)
+                        FilesTab.TWINS -> Twins()
                     }
                 }
             }
         }
-        if (pulse.picked.isNotEmpty()) PickBar()
+        val listed = remember(found, pulse.twins, pulse.moments, tab, inside) {
+            if (found == null || tab == null) null else if (inside != null) found.whatsApps[inside.first]?.get(inside.second).orEmpty() else pulse.filesIn(found, tab).orEmpty()
+        }
+        PickBar(here = remember(listed) { { listed == null || pulse.picked.values.toHashSet().let { picked -> listed.any { it in picked } } } })
     }
 }
 
+/** Halaman awal: lima jalan tercepat membersihkan lebih dulu, lalu semua file menurut jenisnya. */
 @Composable
-private fun Tabs(found: Found) {
+private fun Home(found: Found) {
     val pulse = LocalPulse.current
-    fun Group.size() = sumOf { it.file.size }
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup().padding(horizontal = 16.dp), Arrangement.spacedBy(8.dp)) {
-        for (tab in FilesTab.entries) {
-            val size = remember(found, pulse.twins, pulse.moments, tab) {
-                when (tab) {
-                    FilesTab.VIDEO -> found.videos.sumOf { it.size }
-                    FilesTab.PHOTO -> found.photos.sumOf { it.size }
-                    FilesTab.DOCUMENT -> found.documents.sumOf { it.size }
-                    FilesTab.BIG -> found.big.sumOf { it.size }
-                    FilesTab.WHATSAPP -> found.whatsApps.values.sumOf { parts -> parts.values.sumOf { files -> files.sumOf { it.size } } }
-                    FilesTab.MOMENTS -> pulse.moments?.let { all -> all.moments.sumOf { it.size() } + all.shortClips.size() } ?: 0
-                    FilesTab.DOWNLOADS -> found.downloads.sumOf { it.size() }
-                    FilesTab.TWINS -> pulse.twins?.sumOf { group -> group.size() - group[0].file.size } ?: 0
+    // File kembar baru berguna kalau hasilnya terlihat di sini. Pencarian yang dibatalkan pemeriksaan ulang dimulai lagi.
+    LaunchedEffect(pulse.found, pulse.checking) { pulse.findTwins() }
+    val scroll = rememberScrollState()
+    val seen = remember { pulse.nav.upwards }
+    LaunchedEffect(pulse.nav.upwards) { if (pulse.nav.upwards != seen) scroll.animateScrollTo(0) }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val wide = maxWidth >= 600.dp
+        val large = LocalDensity.current.fontScale >= 1.3f
+        val (quick, rest) = FilesTab.entries.partition { it.quick }
+        Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(start = 16.dp, end = 16.dp, bottom = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(Modifier.widthIn(max = 720.dp).fillMaxWidth()) {
+                Heading(t(R.string.files_start), Modifier.padding(start = 4.dp))
+                Doors(found, quick)
+                Heading(t(R.string.files_all), Modifier.padding(start = 4.dp, top = 16.dp))
+                // Huruf besar di HP tidak muat dalam dua kolom: kata seperti "WhatsApp" akan terpotong.
+                val columns = if (large) (if (wide) 2 else 1) else if (wide) 4 else 2
+                if (columns == 1) Doors(found, rest)
+                else Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    for (row in rest.chunked(columns)) Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(10.dp)) {
+                        for (tab in row) Block(tab, amount(found, tab), Modifier.weight(1f).fillMaxHeight())
+                    }
                 }
+                if (found.trash.isNotEmpty()) TrashDoor(found.trash)
             }
-            Chip(t(tab.label), if (size > 0) sz(size) else null, pulse.nav.files == tab, follow = true) { pulse.show(tab) }
         }
     }
 }
 
-/** Jumlah yang dipilih dan satu tombol. Hanya muncul bila ada yang dipilih. */
+/** Isi satu kelompok: ukuran yang bisa dilepas, dan apakah memang tidak ada apa-apa. */
+private class Amount(val size: Long, val empty: Boolean)
+
+/** Kelompok yang filenya disertai saran. Null selama masih dibandingkan, atau bila isinya cuma daftar file. */
+private fun Pulse.groupsIn(found: Found, tab: FilesTab): List<Group>? = when (tab) {
+    FilesTab.TWINS -> twins
+    FilesTab.MOMENTS -> moments?.let { it.moments + listOf(it.shortClips) }
+    FilesTab.DOWNLOADS -> found.downloads
+    else -> null
+}
+
+/** Null selama masih dibandingkan. */
+private fun Pulse.filesIn(found: Found, tab: FilesTab): List<FileRec>? = when (tab) {
+    FilesTab.TWINS, FilesTab.MOMENTS, FilesTab.DOWNLOADS -> groupsIn(found, tab)?.flatMap { group -> group.map { it.file } }
+    FilesTab.SENT -> found.sent
+    FilesTab.BIG -> found.big
+    FilesTab.VIDEO -> found.videos
+    FilesTab.PHOTO -> found.photos
+    FilesTab.DOCUMENT -> found.documents
+    FilesTab.WHATSAPP -> found.whatsApps.values.flatMap { parts -> parts.values.flatten() }
+}
+
+/** Null selama masih dihitung. */
 @Composable
-private fun PickBar() {
+private fun amount(found: Found, tab: FilesTab): Amount? {
     val pulse = LocalPulse.current
-    val files = pulse.picked.values.toList()
-    BottomBar {
-        FlowRow(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Arrangement.spacedBy(6.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.padding(end = 8.dp)) {
-                Text(things(files.map { it.name }), style = MaterialTheme.typography.titleMedium)
-                Muted(sz(files.sumOf { it.size }))
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Quiet(t(R.string.clear), color = ink.text) { pulse.clearPicks() }
-                Primary(t(R.string.delete_dots), red = true, enabled = !pulse.settling) { pulse.ask(Asking(files, null, Page.FILES)) }
-            }
-        }
+    return remember(found, pulse.twins, pulse.moments, tab) {
+        val files = pulse.filesIn(found, tab) ?: return@remember null
+        // Yang ada sarannya: sama dengan "Pilih otomatis" di dalamnya. Tanpa saran, semua yang bukan salinan utama.
+        val entries = pulse.groupsIn(found, tab)?.flatten()
+        val spare = entries?.let { all -> all.filter { it.suggested }.ifEmpty { all.filter { !it.keep } }.map { it.file } } ?: files
+        Amount(spare.sumOf { it.size }, files.isEmpty())
     }
 }
 
-private val FileRec.taken: Long @Composable get() = LocalPulse.current.found?.library?.media?.get(path)?.taken ?: modified
+/** Yang sudah dibuang dicari orang di sini juga, bukan hanya di Isi HP. */
+@Composable
+private fun TrashDoor(files: List<Trashed>) {
+    val nav = LocalPulse.current.nav
+    val size = sz(remember(files) { files.sumOf { it.size } })
+    Sheet(Modifier.padding(top = 10.dp)) { Door(R.drawable.ic_trash_2, R.string.clean_trash, Modifier.clickable(role = Role.Button) { nav.open(Over.Trash) }) { Text(size, it, maxLines = 1, textAlign = TextAlign.End, style = MaterialTheme.typography.titleMedium) } }
+}
+
+@Composable
+private fun Doors(found: Found, tabs: List<FilesTab>) = Sheet {
+    tabs.forEachIndexed { n, tab ->
+        if (n > 0) Split(70.dp)
+        val amount = amount(found, tab)
+        Door(tab.icon, tab.label, Modifier.door(tab, amount), amount?.empty == true) { Value(tab, amount, it) }
+    }
+}
+
+/** Ukurannya, atau lingkaran kemajuan selama masih dibandingkan. */
+@Composable
+private fun Value(tab: FilesTab, amount: Amount?, modifier: Modifier = Modifier) {
+    if (amount != null) return Text(if (amount.empty) "" else sz(amount.size), modifier, maxLines = 1, textAlign = TextAlign.End, style = MaterialTheme.typography.titleMedium)
+    val pulse = LocalPulse.current
+    Box(modifier, Alignment.CenterEnd) { CircularProgressIndicator({ (if (tab == FilesTab.TWINS) pulse.twinsProgress else pulse.momentsProgress) ?: 0f }, Modifier.size(22.dp), ink.greenText, 3.dp, ink.raised) }
+}
+
+/** Yang ada isinya bisa dibuka. Yang kosong tetap di tempatnya, pudar, dengan centang. */
+@Composable
+private fun Modifier.door(tab: FilesTab, amount: Amount?): Modifier {
+    val pulse = LocalPulse.current
+    val none = t(R.string.files_none)
+    val busy = t(R.string.comparing)
+    return if (amount?.empty == true) semantics(mergeDescendants = true) { stateDescription = none }
+    else clickable(role = Role.Button) { pulse.show(tab) }.semantics { if (amount == null) stateDescription = busy }
+}
+
+@Composable
+private fun Door(@DrawableRes icon: Int, @StringRes label: Int, modifier: Modifier, empty: Boolean = false, value: @Composable (Modifier) -> Unit) {
+    val large = LocalDensity.current.fontScale >= 1.3f
+    val color = if (empty) ink.muted else ink.text
+    Row(modifier.fillMaxWidth().heightIn(min = 64.dp).padding(start = 16.dp, end = 8.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Tile(icon, color)
+        Column(Modifier.weight(1f).padding(start = 14.dp, end = 6.dp)) {
+            Text(t(label), color = color, style = MaterialTheme.typography.bodyLarge)
+            if (large) if (empty) Muted(t(R.string.files_none)) else value(Modifier)
+        }
+        // Lebar tetap, supaya nama tidak berpindah baris saat ukurannya muncul.
+        if (!large) value(Modifier.widthIn(min = 64.dp).padding(end = 4.dp))
+        Glyph(if (empty) R.drawable.ic_check else R.drawable.ic_chevron_right, size = 20.dp)
+    }
+}
+
+/** Ubin satu jenis file. */
+@Composable
+private fun Block(tab: FilesTab, amount: Amount?, modifier: Modifier) {
+    val empty = amount?.empty == true
+    val color = if (empty) ink.muted else ink.text
+    Sheet(modifier) {
+        Column(Modifier.fillMaxSize().door(tab, amount).padding(14.dp), Arrangement.spacedBy(6.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Glyph(tab.icon, color, 22.dp)
+                Text(t(tab.label), Modifier.weight(1f).padding(start = 8.dp), color, style = MaterialTheme.typography.bodyLarge)
+            }
+            if (empty) Glyph(R.drawable.ic_check, size = 20.dp) else Value(tab, amount)
+        }
+    }
+}
 
 @Composable
 private fun month(time: Long): String = DateTimeFormatter.ofPattern("LLLL yyyy", LocalLanguage.current).format(Instant.ofEpochMilli(time).atZone(ZoneId.systemDefault()))
@@ -215,32 +315,40 @@ private fun Files(files: List<FileRec>, rows: Boolean = files.none { it.visual }
     val media = pulse.found!!.library.media
     var sort by rememberSaveable { mutableStateOf(Sort.BIGGEST) }
     var query by rememberSaveable { mutableStateOf("") }
+    var searching by rememberSaveable { mutableStateOf(false) }
+    val unsearch = { query = ""; searching = false }
+    // Kembali menutup pencarian dulu, supaya daftarnya tidak diam-diam tetap tersaring.
+    BackHandler(searching) { unsearch() }
     val now by produceState(Arranged(files, Sort.BIGGEST, null), files, sort, query) { value = withContext(Dispatchers.Default) { arrange(files, media, sort, query).let { Arranged(it, sort, byMonth(it, media, sort)) } } }
     val shown = now.files
-    // Yang disembunyikan pencarian dilepas pilihannya: yang tidak terlihat tidak boleh ikut terhapus.
-    LaunchedEffect(shown) {
-        if (pulse.picked.isEmpty()) return@LaunchedEffect
-        val here = withContext(Dispatchers.Default) { shown.mapTo(HashSet()) { it.path } }
-        pulse.picked.keys.filter { it !in here }.forEach(pulse.picked::remove)
-    }
     val grid = rememberLazyGridState()
-    val seen = remember { pulse.nav.upwards }
-    LaunchedEffect(pulse.nav.upwards) { if (pulse.nav.upwards != seen) grid.scrollToItem(0) }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     if (files.isEmpty()) return Blank(R.drawable.ic_circle_check, t(R.string.empty_list), tint = ink.greenText)
     val scale = LocalDensity.current.fontScale.coerceIn(1f, 1.4f)
-    val view = shown.filter { it.visual }
+    val view = remember(shown) { shown.filter { it.visual } }
     LazyVerticalGrid(
         if (rows) GridCells.Adaptive(340.dp) else GridCells.Adaptive(104.dp * scale), Modifier.fillMaxSize().sweepToPick(grid, shown, pulse), grid, PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
         horizontalArrangement = Arrangement.spacedBy(if (rows) 16.dp else 6.dp), verticalArrangement = Arrangement.spacedBy(if (rows) 0.dp else 6.dp),
     ) {
-        full { Tools(files, shown, sort, { sort = it }, query) { query = it } }
+        full {
+            Column {
+                if (searching) SearchBox(query, { query = it }, unsearch)
+                Tools(files, shown, sort, { sort = it }, if (searching) null else ({ searching = true }))
+            }
+        }
         if (note != null) full { Muted(note, Modifier.padding(bottom = 8.dp)) }
-        if (!rows && view.size > 1) full { Secondary(t(R.string.swipe_open), Modifier.fillMaxWidth().padding(bottom = 6.dp), R.drawable.ic_gallery_horizontal) { pulse.nav.open(Over.Sort(view)) } }
+        // Dokumen tidak bisa dinilai sekali lihat, jadi yang ikut disebut jumlahnya.
+        if (!rows && view.size > 1) full { Secondary(t(R.string.swipe_open) + if (view.size < shown.size) " · " + things(remember(view) { view.map { it.name } }) else "", Modifier.fillMaxWidth().padding(bottom = 6.dp), R.drawable.ic_gallery_horizontal) { pulse.nav.open(Over.Sort(view)) } }
         if (shown.isEmpty()) full { Blank(R.drawable.ic_search, t(R.string.nothing_found, query)) }
         for (month in now.months ?: listOf(shown)) {
             if (now.months != null) full { MonthHead(month) }
-            if (rows) items(month, { it.path }) { FileRow(it, null) { pulse.nav.open(Over.View(view, view.indexOf(it))) } }
-            else items(month, { it.path }) { file -> FileTile(file, media[file.path]) { pulse.nav.open(Over.View(shown, shown.indexOf(file))) } }
+            if (rows) items(month, { it.path }) { FileRow(it) { pulse.nav.open(Over.View(view, view.indexOf(it))) } }
+            else items(month, { it.path }) { file ->
+                FileTile(file, media[file.path]) {
+                    if (file.visual) pulse.nav.open(Over.View(view, view.indexOf(file))) else if (file.readable) scope.launch { context.read(file) } else pulse.toggle(file, file.path !in pulse.picked)
+                }
+            }
         }
     }
     if (shown.size > 90) Grip(grid) { at ->
@@ -259,7 +367,7 @@ private fun Files(files: List<FileRec>, rows: Boolean = files.none { it.visual }
 private fun MonthHead(files: List<FileRec>) {
     val pulse = LocalPulse.current
     val name = month(files[0].taken)
-    Heading(name, Modifier.padding(start = 4.dp)) { PickAll(files, name) }
+    Heading(name, Modifier.padding(start = 4.dp)) { PickAll(files, t(R.string.select_x, name)) }
 }
 
 /** Jumlahnya, dan centang untuk semuanya. */
@@ -267,30 +375,31 @@ private fun MonthHead(files: List<FileRec>) {
 private fun PickAll(files: List<FileRec>, says: String) {
     val pulse = LocalPulse.current
     val all = files.isNotEmpty() && pulse.picked.size >= files.size && files.all { it.path in pulse.picked }
-    if (LocalDensity.current.fontScale < 1.3f) Muted(count(files.size), Modifier.padding(start = 8.dp).clearAndSetSemantics {})
-    Check(all, says, color = ink.red, onColor = ink.onRed) { on -> if (on) pulse.picked.putAll(files.associateBy { it.path }) else files.forEach { pulse.picked.remove(it.path) } }
+    if (LocalDensity.current.fontScale < 1.3f) Muted(many(R.plurals.files, files.size), Modifier.padding(start = 8.dp).clearAndSetSemantics {})
+    Check(all, says, color = ink.red, onColor = ink.onRed) { pulse.toggle(files, it) }
 }
 
 private fun LazyGridScope.full(content: @Composable () -> Unit) = item(span = { GridItemSpan(maxLineSpan) }) { content() }
 
 @Composable
-private fun Tools(files: List<FileRec>, shown: List<FileRec>, sort: Sort, setSort: (Sort) -> Unit, query: String, setQuery: (String) -> Unit) = Column {
-    var searching by rememberSaveable { mutableStateOf(query.isNotEmpty()) }
-    if (searching) {
-        val focus = remember { FocusRequester() }
-        val manager = LocalFocusManager.current
-        LaunchedEffect(Unit) { if (query.isEmpty()) focus.requestFocus() }
-        OutlinedTextField(
-            query, setQuery, Modifier.fillMaxWidth().padding(vertical = 6.dp).focusRequester(focus), placeholder = { Text(t(R.string.search_hint)) }, leadingIcon = { Glyph(R.drawable.ic_search) },
-            trailingIcon = { IconTap(R.drawable.ic_x, t(R.string.close_search)) { setQuery(""); searching = false } }, singleLine = true, shape = MaterialTheme.shapes.medium,
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions { manager.clearFocus() },
-        )
-    }
+private fun SearchBox(query: String, set: (String) -> Unit, close: () -> Unit) {
+    val focus = remember { FocusRequester() }
+    val manager = LocalFocusManager.current
+    LaunchedEffect(Unit) { if (query.isEmpty()) focus.requestFocus() }
+    OutlinedTextField(
+        query, set, Modifier.fillMaxWidth().padding(vertical = 6.dp).focusRequester(focus), placeholder = { Text(t(R.string.search_hint)) }, leadingIcon = { Glyph(R.drawable.ic_search) },
+        trailingIcon = { IconTap(R.drawable.ic_x, t(R.string.close_search), onClick = close) }, singleLine = true, shape = MaterialTheme.shapes.medium,
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions { manager.clearFocus() },
+    )
+}
+
+@Composable
+private fun Tools(files: List<FileRec>, shown: List<FileRec>, sort: Sort, setSort: (Sort) -> Unit, search: (() -> Unit)?) {
     val choices = Sort.entries.filter { it != Sort.LONGEST || files.any { file -> file.kind == Kind.VIDEO } }
     Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
         SortMenu(choices.map { it.label }, choices.indexOf(sort)) { setSort(choices[it]) }
         Box(Modifier.weight(1f))
-        if (!searching) IconTap(R.drawable.ic_search, t(R.string.search)) { searching = true }
+        if (search != null) IconTap(R.drawable.ic_search, t(R.string.search), onClick = search)
         if (shown.isNotEmpty()) PickAll(shown, t(R.string.select_all))
     }
 }
@@ -316,17 +425,25 @@ fun SortMenu(labels: List<Int>, at: Int, choose: (Int) -> Unit) = Box {
 fun FileTile(file: FileRec, media: Media?, modifier: Modifier = Modifier, ratio: Float = 1f, where: String? = null, open: () -> Unit) {
     val pulse = LocalPulse.current
     val on = file.path in pulse.picked
-    val says = listOfNotNull(file.name, sz(file.size), where).joinToString()
+    val says = listOfNotNull(file.name, sz(file.size), media?.durationMs?.let { duration(it) }, where).joinToString()
     Box(modifier.aspectRatio(ratio).clip(RoundedCornerShape(10.dp)).then(if (on) Modifier.border(3.dp, ink.red, RoundedCornerShape(10.dp)) else Modifier)) {
-        Box(Modifier.fillMaxSize().clickable(onClickLabel = t(R.string.preview), onClick = open).semantics { contentDescription = says }) {
-            Thumb(file, media, Modifier.fillMaxSize().then(if (on) Modifier.padding(3.dp) else Modifier))
-            Row(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(6.dp), Arrangement.SpaceBetween) {
+        Box(Modifier.fillMaxSize().clickable(onClickLabel = t(if (file.visual || file.readable) R.string.preview else R.string.select), onClick = open).semantics { contentDescription = says }) {
+            val inside = Modifier.fillMaxSize().then(if (on) Modifier.padding(3.dp) else Modifier)
+            if (file.visual) Thumb(file, media, inside) else Named(file, inside)
+            Row(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(6.dp).clearAndSetSemantics {}, Arrangement.SpaceBetween) {
                 Pill(sz(file.size))
                 if (LocalDensity.current.fontScale < 1.4f) media?.durationMs?.let { Pill(duration(it)) }
             }
         }
         TileCheck(on, says) { pulse.toggle(file, it) }
     }
+}
+
+/** File tanpa gambar dibedakan dari ikon dan namanya. Akhiran namanya tetap terbaca. */
+@Composable
+private fun Named(file: FileRec, modifier: Modifier) = Column(modifier.background(ink.raised).padding(start = 8.dp, end = 8.dp, bottom = 20.dp), Arrangement.spacedBy(4.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
+    Glyph(iconOf(file.kind), size = 24.dp)
+    Text(file.name, Modifier.clearAndSetSemantics {}, maxLines = 1, overflow = TextOverflow.MiddleEllipsis, style = MaterialTheme.typography.bodySmall)
 }
 
 /** Centang di atas gambar: latar gelap supaya terbaca di foto apa pun. */
@@ -338,44 +455,19 @@ fun TileCheck(on: Boolean, says: String, set: (Boolean) -> Unit) {
     }
 }
 
-@Composable
-fun FileRow(file: FileRec, entry: Entry?, last: Boolean = false, open: () -> Unit) {
-    val pulse = LocalPulse.current
-    val on = file.path in pulse.picked
-    val roots = pulse.volumes.map { it.root }
-    val stacked = LocalDensity.current.fontScale >= 1.3f
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val where = if (entry?.reason?.copy == true) shortPath(file.folder.path, roots) else null
-    Column {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Check(on, listOfNotNull(file.name, sz(file.size), where).joinToString(), color = ink.red, onColor = ink.onRed) { pulse.toggle(file, it) }
-            Row(
-                Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).clickable(onClickLabel = t(if (file.visual || file.readable) R.string.preview else R.string.select)) { if (file.visual) open() else if (file.readable) scope.launch { context.read(file) } else pulse.toggle(file, !on) }.heightIn(min = 64.dp).padding(vertical = 8.dp),
-                Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
-            ) {
-                Thumb(file, pulse.found?.library?.media?.get(file.path), Modifier.size(48.dp).clip(RoundedCornerShape(10.dp)), 24.dp)
-                Column(Modifier.weight(1f)) {
-                    Text(file.name, maxLines = if (stacked) 4 else 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge)
-                    if (stacked) Text(sz(file.size), style = MaterialTheme.typography.titleSmall)
-                    if (entry?.reason != null) {
-                        Muted(reasonText(entry.reason!!), color = if (entry.keep) ink.greenText else ink.muted)
-                        if (where != null) Muted(where, maxLines = 2)
-                    }
-                    else Muted(listOfNotNull(ago(file.modified).replaceFirstChar { it.uppercase() }, shortPath(file.folder.path, roots).takeIf { it != file.folder.path }).joinToString(" · "), maxLines = if (stacked) 4 else 2)
-                }
-                if (!stacked) Text(sz(file.size), maxLines = 1, style = MaterialTheme.typography.titleSmall)
-            }
-        }
-        if (!last) Split(48.dp)
-    }
-}
-
 /** Salinan bisa bernama sama, jadi letaknya harus ikut disebut. */
 private val Reason.copy: Boolean get() = this == Reason.KeptMain || this == Reason.ExactCopy || this == Reason.ExactCopyInUse || this == Reason.ExactCopyOtherStorage
 
+/** Alasan sebuah file ada di kelompoknya. "Disimpan" hanya selama filenya memang tidak dicentang. */
 @Composable
-fun reasonText(reason: Reason): String = when (reason) {
+fun Why(entry: Entry, modifier: Modifier = Modifier, kept: Color = ink.greenText, color: Color = ink.text, maxLines: Int = Int.MAX_VALUE) {
+    val why = reasonText(entry.reason ?: return)
+    val stays = entry.keep && entry.file.path !in LocalPulse.current.picked
+    Muted(if (stays) t(R.string.kept_as, why.replaceFirstChar(Char::lowercase)) else why, modifier, maxLines, if (stays) kept else color)
+}
+
+@Composable
+private fun reasonText(reason: Reason): String = when (reason) {
     Reason.KeptLongest -> t(R.string.kept_longest)
     Reason.KeptLargest -> t(R.string.kept_largest)
     Reason.KeptLast -> t(R.string.kept_last)
@@ -403,7 +495,7 @@ private fun PickSuggested(entries: List<Entry>) {
     if (wanted.isEmpty()) return
     val all = wanted.all { it.path in pulse.picked }
     Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Secondary(t(if (all) R.string.unpick else R.string.auto_pick) + "  " + sz(wanted.sumOf { it.size }), icon = if (all) R.drawable.ic_x else R.drawable.ic_list_checks, tint = ink.red) { wanted.forEach { pulse.toggle(it, !all) } }
+        Secondary(t(if (all) R.string.unpick else R.string.auto_pick) + "  " + sz(wanted.sumOf { it.size }), icon = if (all) R.drawable.ic_x else R.drawable.ic_list_checks, tint = ink.red) { pulse.toggle(wanted, !all) }
     }
 }
 
@@ -433,7 +525,7 @@ private fun Comparing(progress: Float?) = Column(Modifier.fillMaxWidth().padding
 @Composable
 private fun Twins() {
     val pulse = LocalPulse.current
-    LaunchedEffect(pulse.found) { pulse.findTwins() }
+    LaunchedEffect(pulse.found, pulse.checking) { pulse.findTwins() }
     Groups(pulse.twins ?: return Comparing(pulse.twinsProgress), empty = R.string.empty_twins, note = t(R.string.twins_note))
 }
 
@@ -451,7 +543,13 @@ private fun Groups(groups: List<Group>, empty: Int, flat: Boolean = false, note:
         val entries = groups.flatten()
         val view = entries.map { it.file }.filter { it.visual }
         return LazyVerticalGrid(GridCells.Adaptive(340.dp), Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            full { PickSuggested(entries) }
+            // Yang sekadar lama tidak disarankan, jadi harus ada cara mencentang semuanya sendiri.
+            full {
+                Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f)) { if (entries.any { it.suggested }) PickSuggested(entries) else Text(t(R.string.select_all), Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.titleMedium) }
+                    PickAll(entries.map { it.file }, t(R.string.select_all))
+                }
+            }
             items(entries, { it.file.path }) { FileRow(it.file, it) { pulse.nav.open(Over.View(view, view.indexOf(it.file))) } }
         }
     }
@@ -472,14 +570,18 @@ private fun GroupCard(group: Group) {
         else -> kindName(group[0].file.kind, group.size)
     }
     Sheet {
-        FlowRow(Modifier.fillMaxWidth().padding(start = 14.dp, end = 8.dp, top = 8.dp), Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
+        FlowRow(Modifier.fillMaxWidth().padding(start = 14.dp, end = 8.dp, top = 8.dp), Arrangement.SpaceBetween, Arrangement.spacedBy(6.dp), itemVerticalAlignment = Alignment.CenterVertically) {
             Text(title, Modifier.padding(end = 8.dp).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
-            Secondary(t(if (all) R.string.unpick else R.string.pick_rest)) { rest.forEach { pulse.toggle(it, !all) } }
+            Secondary(t(if (all) R.string.unpick else R.string.pick_rest)) { pulse.toggle(rest, !all) }
         }
         if (visual) {
             Entries(group, Modifier.padding(start = 14.dp, end = 14.dp, top = 12.dp))
             Secondary(t(R.string.compare), Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 14.dp), R.drawable.ic_columns_2) { pulse.nav.open(Over.Compare(group)) }
-        } else Column(Modifier.padding(start = 2.dp, end = 14.dp, bottom = 8.dp)) { group.forEachIndexed { n, entry -> FileRow(entry.file, entry, last = n == group.lastIndex) {} } }
+        } else Column(Modifier.padding(start = 2.dp, end = 14.dp, bottom = 8.dp)) {
+            val (shown, more) = firstOf(group)
+            shown.forEachIndexed { n, entry -> FileRow(entry.file, entry, last = n == group.lastIndex) {} }
+            more()
+        }
     }
 }
 
@@ -489,21 +591,26 @@ private fun GroupCard(group: Group) {
 private fun Entries(entries: List<Entry>, modifier: Modifier) {
     val pulse = LocalPulse.current
     val media = pulse.found!!.library.media
-    val roots = pulse.volumes.map { it.root }
     val files = entries.map { it.file }
-    var all by rememberSaveable(files[0].path) { mutableStateOf(false) }
-    val shown = if (all) entries else entries.take(12)
+    val (shown, more) = firstOf(entries)
     Column(modifier) {
         for (pair in shown.chunked(2)) Row(Modifier.padding(bottom = 12.dp), Arrangement.spacedBy(10.dp)) {
             for (entry in pair) Column(Modifier.weight(1f)) {
-                FileTile(entry.file, media[entry.file.path], Modifier.fillMaxWidth(), 1.35f, if (entry.reason?.copy == true) shortPath(entry.file.folder.path, roots) else null) { pulse.nav.open(Over.View(files, files.indexOf(entry.file))) }
-                entry.reason?.let { Muted(reasonText(it), Modifier.padding(top = 6.dp), color = if (entry.keep) ink.greenText else ink.text) }
-                if (entries[0].reason == Reason.KeptMain) Muted(shortPath(entry.file.folder.path, roots).let { if (it == entry.file.folder.path) entry.file.name else it }, maxLines = 2)
+                FileTile(entry.file, media[entry.file.path], Modifier.fillMaxWidth(), 1.35f, if (entry.reason?.copy == true) shortPath(entry.file.folder.path, pulse.volumes) else null) { pulse.nav.open(Over.View(files, files.indexOf(entry.file))) }
+                Why(entry, Modifier.padding(top = 6.dp))
+                if (entries[0].reason == Reason.KeptMain) Place(entry.file, lines = 2)
             }
             if (pair.size == 1) Box(Modifier.weight(1f))
         }
-        if (entries.size > shown.size) Quiet(many(R.plurals.show_more, entries.size - shown.size)) { all = true }
+        more()
     }
+}
+
+/** Satu kelompok bisa berisi ribuan salinan, dan semuanya sekaligus akan membekukan layar. Ditampilkan bertahap: isinya dan tombol untuk yang berikutnya. */
+@Composable
+private fun firstOf(entries: List<Entry>): Pair<List<Entry>, @Composable () -> Unit> {
+    var limit by rememberSaveable(entries[0].file.path) { mutableIntStateOf(12) }
+    return entries.take(limit) to { if (entries.size > limit) Quiet(many(R.plurals.show_more, minOf(entries.size - limit, 48))) { limit += 48 } }
 }
 
 @Composable
@@ -513,9 +620,9 @@ private fun WhatsAppList(found: Found) {
     if (apps.isEmpty()) return Blank(R.drawable.ic_message_circle, t(R.string.empty_whatsapp))
     androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
         for ((pkg, all) in apps) for (sent in listOf(true, false)) {
-            val parts = all.entries.filter { it.key.name.startsWith("SENT") == sent }.map { (part, files) -> Triple(part, files.size, files.sumOf { it.size }) }.filter { it.third > 0 }.sortedByDescending { it.third }
+            val parts = all.entries.filter { it.key.sent == sent }.map { (part, files) -> Triple(part, files.size, files.sumOf { it.size }) }.filter { it.third > 0 }.sortedByDescending { it.third }
             if (parts.isNotEmpty()) item {
-                Heading(t(if (sent) R.string.wa_sent_copies else R.string.wa_received) + if (apps.size > 1) " · " + whatsAppName(pkg) else "", Modifier.padding(start = 4.dp, top = 8.dp))
+                Heading(t(if (sent) R.string.wa_sent else R.string.wa_received) + if (apps.size > 1) " · " + whatsAppName(pkg) else "", Modifier.padding(start = 4.dp, top = 8.dp))
                 Sheet {
                     parts.forEachIndexed { n, (part, amount, size) ->
                         if (n > 0) Split(70.dp)
@@ -529,7 +636,7 @@ private fun WhatsAppList(found: Found) {
                                 WaPart.AUDIO -> R.drawable.ic_music
                                 WaPart.STICKER -> R.drawable.ic_sticker
                             }) },
-                        ) { pulse.clearPicks(); pulse.nav.whatsApp = pkg to part }
+                        ) { pulse.nav.whatsApp = pkg to part }
                     }
                 }
             }

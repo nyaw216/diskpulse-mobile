@@ -15,7 +15,7 @@ enum class Refusal {
 
 private val MAIN = setOf(
     "dcim", "dcim/camera", "pictures", "movies", "music", "download", "documents", "alarms", "audiobooks",
-    "notifications", "podcasts", "ringtones", "recordings",
+    "notifications", "podcasts", "ringtones", "recordings", "lost.dir",
 )
 private val PERSONAL = setOf("dcim", "pictures", "movies", "music", "documents", "recordings", "audiobooks", "podcasts")
 private val CURRENT_BACKUP = Regex("""msgstore\.db(\.crypt\d+)?""")

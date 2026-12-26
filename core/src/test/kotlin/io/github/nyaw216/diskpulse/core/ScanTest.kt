@@ -6,6 +6,20 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ScanTest {
+    @Test fun `folder yang isinya satu folder saja dilewati`() {
+        val root = Folder(ROOT, null)
+        fun Folder.add(name: String, vararg files: String) = Folder(name, this).also { made -> folders += made; for (file in files) made.files += FileRec(made, file, 1, 0); if (files.isNotEmpty()) generateSequence(made) { it.parent }.forEach { it.count += files.size } }
+        val owner = root.add("com.whatsapp")
+        val inner = owner.add("WhatsApp")
+        inner.add("Media", "a.jpg"); inner.add("Databases", "b.crypt15")
+        assertEquals(inner, owner.landing())
+        assertEquals("yang kosong tidak dihitung", inner, owner.also { it.add("Kosong") }.landing())
+        owner.files += FileRec(owner, "catatan.txt", 1, 0)
+        assertEquals("ada file di sini, jadi berhenti di sini", owner, owner.landing())
+        val sealed = root.add("Luar").also { it.add("Terkunci").readable = false }
+        assertEquals("yang tidak bisa dibaca tetap terlihat sebagai baris", sealed, sealed.landing())
+    }
+
     private fun Folder.at(path: String): Folder = path.split('/').fold(this) { at, name -> at.folders.first { it.name == name } }
 
     @Test fun `ukuran folder memuat semua isinya`() {
@@ -26,6 +40,14 @@ class ScanTest {
         assertEquals(900, trashed.size)
         assertEquals(1_800_000_000_000, trashed.expires)
         assertFalse("folder yang masih menyimpan Sampah tidak kosong", scan(FakeDisk(ROOT).file("$ROOT/X/.trashed-1800000000-a", 1), ROOT).root.at("X").empty)
+    }
+
+    @Test fun `penanda nomedia tidak dihitung, tapi foldernya bukan folder kosong`() {
+        val disk = FakeDisk(ROOT).file("$ROOT/WhatsApp Documents/Sent/surat.pdf", 5).file("$ROOT/WhatsApp Documents/Sent/.nomedia", 0).file("$ROOT/Penanda/.nomedia", 0)
+        val root = scan(disk, ROOT).root
+        assertEquals("yang terlihat hanya dokumennya", listOf("surat.pdf"), root.at("WhatsApp Documents/Sent").files.map { it.name })
+        assertEquals(1, root.count)
+        assertFalse("folder yang ditandai tidak ditawarkan sebagai folder kosong", root.at("Penanda").empty)
     }
 
     @Test fun `folder yang tidak terbaca ditandai, bukan dianggap kosong`() {
@@ -70,6 +92,7 @@ class ScanTest {
         val disk = FakeDisk(ROOT).file("$ROOT/DCIM/a.jpg", 10).file("$ROOT/.trash-storage/DCIM/Camera/.trashed-1800000000-b.jpg", 900).folder("$ROOT/.trash-storage/Download")
         val scan = scan(disk, ROOT)
         assertEquals("$ROOT/.trash-storage/DCIM/Camera/.trashed-1800000000-b.jpg", scan.trash.single().path)
+        assertEquals("$ROOT/DCIM/Camera/b.jpg", scan.trash.single().home)
         assertEquals("b.jpg", scan.trash.single().name)
         assertEquals("folder Sampah milik Android tidak ditampilkan sebagai folder biasa", listOf("DCIM"), scan.root.folders.map { it.name })
         assertEquals(10, scan.root.size)

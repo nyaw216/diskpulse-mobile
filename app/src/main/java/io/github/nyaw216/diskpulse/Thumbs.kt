@@ -43,6 +43,8 @@ object Thumbs {
             null
         } catch (_: RuntimeException) {
             null // Format rusak atau tidak dikenal, dan pembatalan saat digulir cepat.
+        } catch (_: OutOfMemoryError) {
+            null // Gambar yang mengaku berukuran raksasa.
         } finally {
             stop.dispose()
         }
@@ -52,15 +54,14 @@ object Thumbs {
 
     suspend fun of(context: Context, file: FileRec, media: Media?, side: Int = 320): ImageBitmap? = keep(if (side == 320) key(file) else key(file) + "@$side") { signal ->
         val size = Size(side, side)
-        when {
-            file.kind != Kind.PHOTO && file.kind != Kind.VIDEO -> null
-            media != null -> {
-                val base = if (file.kind == Kind.VIDEO) MediaStore.Video.Media.EXTERNAL_CONTENT_URI else MediaStore.Images.Media.EXTERNAL_CONTENT_URI
-                context.contentResolver.loadThumbnail(ContentUris.withAppendedId(base, media.id), size, signal)
-            }
-            file.kind == Kind.VIDEO -> ThumbnailUtils.createVideoThumbnail(File(file.path), size, signal)
-            else -> ThumbnailUtils.createImageThumbnail(File(file.path), size, signal)
+        val video = file.kind == Kind.VIDEO
+        if (!video && file.kind != Kind.PHOTO) return@keep null
+        if (media != null) try {
+            return@keep context.contentResolver.loadThumbnail(ContentUris.withAppendedId(if (video) MediaStore.Video.Media.EXTERNAL_CONTENT_URI else MediaStore.Images.Media.EXTERNAL_CONTENT_URI, media.id), size, signal)
+        } catch (_: IOException) {
+            // Android kadang tidak bisa menyimpan gambar kecilnya, padahal filenya terbaca. Dibuat langsung dari filenya.
         }
+        if (video) ThumbnailUtils.createVideoThumbnail(File(file.path), size, signal) else ThumbnailUtils.createImageThumbnail(File(file.path), size, signal)
     }
 
     suspend fun icon(context: Context, pkg: String): ImageBitmap? = keep("app:$pkg") { appIcon(context, pkg, 128) }
@@ -75,6 +76,8 @@ fun picture(path: String, side: Int): Bitmap? = try {
 } catch (_: IOException) {
     null
 } catch (_: RuntimeException) {
+    null
+} catch (_: OutOfMemoryError) {
     null
 }
 

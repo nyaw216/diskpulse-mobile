@@ -22,13 +22,13 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -36,10 +36,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 enum class AppSort(val label: Int) { BIGGEST(R.string.sort_biggest), UNUSED(R.string.sort_unused), NAME(R.string.sort_name) }
@@ -75,13 +77,7 @@ fun AppsPage() {
         )
         LazyVerticalGrid(GridCells.Adaptive(360.dp), Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             if (!usage) item(span = { GridItemSpan(maxLineSpan) }) {
-                Sheet(Modifier.padding(bottom = 8.dp)) {
-                    Column(Modifier.padding(16.dp), Arrangement.spacedBy(8.dp)) {
-                        Text(t(R.string.need_usage_title), style = MaterialTheme.typography.titleMedium)
-                        Muted(t(R.string.need_usage_text))
-                        Secondary(t(R.string.show_how)) { pulse.nav.open(Over.Help(Topic.USAGE)) }
-                    }
-                }
+                UsageAsk(t(R.string.need_usage_title))
             }
             item(span = { GridItemSpan(maxLineSpan) }) {
                 Column {
@@ -96,6 +92,19 @@ fun AppsPage() {
             }
             if (shown.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) { if (query.isBlank()) Blank(R.drawable.ic_circle_check, t(if (rare) R.string.no_rare_apps else R.string.no_apps), tint = ink.greenText) else Blank(R.drawable.ic_search, t(R.string.nothing_found, query)) }
             items(shown, { it.pkg }) { AppRow(it) }
+        }
+    }
+}
+
+/** Tanpa akses penggunaan, Android tidak memberi tahu ukuran dan kegiatan aplikasi. */
+@Composable
+fun UsageAsk(title: String) {
+    val nav = LocalPulse.current.nav
+    Sheet(Modifier.padding(vertical = 8.dp)) {
+        Column(Modifier.padding(16.dp), Arrangement.spacedBy(8.dp)) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            Muted(t(R.string.need_usage_text))
+            Secondary(t(R.string.show_how)) { nav.open(Over.Help(Topic.USAGE)) }
         }
     }
 }
@@ -119,23 +128,28 @@ private fun AppRow(app: AppInfo) {
             val says = t(if (app.system) R.string.app_info_x else R.string.uninstall_x, app.label)
             Secondary(t(if (app.system) R.string.app_info else R.string.uninstall), Modifier.semantics { contentDescription = says }) { if (app.system) context.openApp(app.pkg) else context.uninstall(app.pkg) }
         }
-        AnimatedVisibility(open) {
-            Column(Modifier.fillMaxWidth().padding(start = 56.dp, bottom = 10.dp)) {
-                app.size?.let {
-                    for ((label, bytes) in listOf(R.string.size_app to it.app, R.string.size_data to it.data - it.cache, R.string.size_cache to it.cache)) Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
-                        Muted(t(label), Modifier.weight(1f))
-                        Text(sz(bytes), style = MaterialTheme.typography.bodyMedium)
-                    }
-                }
-                FlowRow(Modifier.offset((-12).dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (!app.system) Quiet(t(R.string.app_info)) { context.openApp(app.pkg) }
-                    if (remember(app.pkg) { canArchive(context, app.pkg) }) Quiet(t(R.string.archive)) { archive(context, app.pkg) }
-                }
-                if (remember(app.pkg) { canArchive(context, app.pkg) }) Muted(t(R.string.archive_note))
-            }
-        }
+        AnimatedVisibility(open) { AppDetails(app, Modifier.padding(start = 56.dp, bottom = 10.dp)) }
         Split(56.dp)
     }
+}
+
+/** Pembagian ukurannya dan yang bisa dilakukan dengannya. `remove`: barisnya sendiri tidak punya tombol. */
+@Composable
+fun AppDetails(app: AppInfo, modifier: Modifier, remove: Boolean = false) = Column(modifier.fillMaxWidth()) {
+    val context = LocalContext.current
+    app.size?.let {
+        for ((label, bytes) in listOf(R.string.size_app to it.app, R.string.size_data to it.data - it.cache, R.string.size_cache to it.cache)) Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
+            Muted(t(label), Modifier.weight(1f))
+            Text(sz(bytes), style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+    val archives = remember(app.pkg) { canArchive(context, app.pkg) }
+    FlowRow(Modifier.offset((-12).dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (remove && !app.system) Quiet(t(R.string.uninstall)) { context.uninstall(app.pkg) }
+        if (remove || !app.system) Quiet(t(R.string.app_info)) { context.openApp(app.pkg) }
+        if (archives) Quiet(t(R.string.archive)) { archive(context, app.pkg) }
+    }
+    if (archives) Muted(t(R.string.archive_note))
 }
 
 /** Aplikasinya dilepas, datanya tetap ada. Persetujuannya jendela milik Android. */
@@ -159,34 +173,44 @@ class ArchiveAnswer : BroadcastReceiver() {
     }
 }
 
-/** Cache yang harus dibersihkan satu per satu, dengan kemajuannya. */
+/** Cache yang ditahan Android, dipilih per aplikasi. Yang besar sudah tercentang. */
 @Composable
 fun AppCachePage() {
     val pulse = LocalPulse.current
-    val context = LocalContext.current
-    // Ukuran saat halaman dibuka, supaya barisnya tetap di tempat dan bisa ditandai selesai.
-    val before = remember { mutableStateMapOf<String, Long>().apply { pulse.innerCaches().forEach { put(it.pkg, it.innerCache) } } }
-    val rows = pulse.apps.orEmpty().filter { it.pkg in before }.sortedByDescending { before[it.pkg] }
-    val freed = rows.sumOf { (before[it.pkg]!! - it.innerCache).coerceAtLeast(0) }
-    fun done(app: AppInfo) = app.innerCache < before[app.pkg]!! / 2
+    val rows = pulse.cached()
+    // Null: belum diubah, jadi mengikuti sarannya, yaitu dari yang terbesar sampai tiga perempatnya terkumpul.
+    var chosen by rememberSaveable { mutableStateOf<HashSet<String>?>(null) }
+    val most = rows.sumOf { it.size!!.cache } / 4 * 3
+    var sum = 0L
+    val on = chosen ?: rows.take(10).takeWhile { app -> (sum < most).also { sum += app.size!!.cache } }.mapTo(HashSet()) { it.pkg }
+    val picked = rows.filter { it.pkg in on }
     Column(Modifier.fillMaxSize()) {
         TitleBar(t(R.string.one_by_one), back = true)
-        LazyVerticalGrid(GridCells.Adaptive(360.dp), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        if (rows.isEmpty()) return@Column Blank(R.drawable.ic_circle_check, t(R.string.all_clean), tint = ink.greenText)
+        LazyVerticalGrid(GridCells.Adaptive(340.dp), Modifier.weight(1f), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             item(span = { GridItemSpan(maxLineSpan) }) {
-                Column(Modifier.padding(bottom = 12.dp), Arrangement.spacedBy(12.dp)) {
-                    val n = rows.count { done(it) }
-                    Text(if (n > 0) t(R.string.cache_progress, count(n), count(rows.size), sz(freed)) else sz(before.values.sum()), style = MaterialTheme.typography.headlineMedium)
-                    Text(t(R.string.cache_how, android(R.string.android_storage), android(R.string.android_clear_cache)), style = MaterialTheme.typography.bodyLarge)
-                }
-            }
-            items(rows, { it.pkg }) { app ->
                 Column {
-                    Line(app.label, sub = if (done(app)) t(R.string.cache_cleared, sz(before[app.pkg]!! - app.innerCache)) else null, subColor = ink.greenText, size = if (done(app)) null else sz(app.innerCache), leading = { AppIcon(app.pkg) },
-                        trailing = { Glyph(if (done(app)) R.drawable.ic_circle_check else R.drawable.ic_external_link, if (done(app)) ink.greenText else ink.muted, 20.dp, modifier = Modifier.padding(end = 12.dp)) }, onClickLabel = t(R.string.app_info)) { context.openApp(app.pkg) }
-                    Split(70.dp)
+                    Big(sz(rows.sumOf { it.size!!.cache }))
+                    Text(t(R.string.cache_one_tap), style = MaterialTheme.typography.bodyLarge)
+                    val all = picked.size == rows.size
+                    Heading(many(R.plurals.apps, rows.size), Modifier.padding(top = 8.dp, end = 4.dp)) { Check(all, t(R.string.select_all)) { chosen = if (all) HashSet() else rows.mapTo(HashSet()) { it.pkg } } }
                 }
             }
-            item(span = { GridItemSpan(maxLineSpan) }) { Column(Modifier.padding(top = 24.dp), Arrangement.spacedBy(12.dp)) { CacheSteps() } }
+            items(rows, { it.pkg }) { app -> AppPick(app, app.pkg in on, size = sz(app.size!!.cache)) { chosen = HashSet(on).apply { if (it) add(app.pkg) else remove(app.pkg) } } }
+        }
+        BottomBar {
+            Primary(if (picked.isEmpty()) t(R.string.picked_none) else t(R.string.cache_do, many(R.plurals.apps, picked.size), sz(picked.sumOf { it.size!!.cache })), Modifier.fillMaxWidth(), enabled = picked.isNotEmpty()) { pulse.visit(Errand.CACHE, picked) }
         }
     }
+}
+
+/** Satu aplikasi yang bisa dicentang. Seluruh barisnya bisa ditekan. */
+@Composable
+fun AppPick(app: AppInfo, on: Boolean, sub: String? = null, size: String? = null, last: Boolean = false, inset: Dp = 4.dp, change: (Boolean) -> Unit) = Column {
+    Row(Modifier.fillMaxWidth().toggleable(on, role = Role.Checkbox, onValueChange = change).heightIn(min = 64.dp).padding(vertical = 8.dp, horizontal = inset), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
+        CheckMark(on)
+        AppIcon(app.pkg)
+        Words(app.label, sub, size)
+    }
+    if (!last) Split(inset + 92.dp)
 }

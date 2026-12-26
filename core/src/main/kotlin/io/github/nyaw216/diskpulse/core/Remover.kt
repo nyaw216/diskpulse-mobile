@@ -16,7 +16,7 @@ interface Trash {
 
 /**
  * Yang diminta dihapus, persis seperti yang tertulis di konfirmasi. `automatic`: ditawarkan sebagai aman oleh Bersihkan.
- * `twins`: alamat dan waktu ubah salinan lain yang sama persis; salah satunya harus masih ada dan belum berubah.
+ * `twins`: alamat dan waktu ubah semua salinan yang sama persis; selain file ini sendiri, salah satunya harus masih ada dan belum berubah.
  */
 class Target(
     val path: String,
@@ -108,17 +108,17 @@ class Remover(
             return if (empty) null else Outcome.CHANGED
         }
         if (stat.type != Type.FILE || stat.size != target.size || stat.modified != target.modified) return Outcome.CHANGED
-        if (target.twins.isNotEmpty() && target.twins.none { (path, modified) -> path !in gone && disk.stat(path)?.let { it.type == Type.FILE && it.size == target.size && it.modified == modified } == true }) return Outcome.LAST_COPY
+        if (target.twins.isNotEmpty() && target.twins.none { (path, modified) -> path != target.path && path !in gone && disk.stat(path)?.let { it.type == Type.FILE && it.size == target.size && it.modified == modified } == true }) return Outcome.LAST_COPY
         return null
     }
 
-    fun restore(job: Job, item: Item): Restored {
-        val trashed = item.trashed ?: return Restored.Gone
-        if (disk.stat(item.path) != null) return Restored.Occupied
+    fun restore(job: Job, item: Item): Restored = restore(item.trashed ?: return Restored.Gone, item.path).also { if (it is Restored.Back) history.restored(job, item) }
+
+    /** Yang dibuang dari aplikasi lain, misalnya Galeri, tidak ada di Riwayat. */
+    fun restore(trashed: String, path: String): Restored {
+        if (disk.stat(path) != null) return Restored.Occupied
         if (disk.stat(trashed) == null) return Restored.Gone
-        val path = trash.back(trashed, item.path) ?: return Restored.Failed
-        history.restored(job, item)
-        return Restored.Back(path)
+        return Restored.Back(trash.back(trashed, path) ?: return Restored.Failed)
     }
 
     /** Mengembalikan banyak sekaligus. Yang belum dikerjakan saat dihentikan tetap di Sampah. */

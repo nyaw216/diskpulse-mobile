@@ -21,9 +21,13 @@ class DownloadsTest {
     private fun apk(path: String, code: Long, pkg: String = "com.app", version: String? = null, size: Long = 1_000_000, storage: Int = 0) =
         put(path, size, storage = storage).also { apks[it.path] = ApkInfo(pkg, "Aplikasi", code, version) }
 
+    /** Pembuat APK, dan pembuat aplikasi yang terpasang. Yang tidak disebut semuanya buatan yang sama. */
+    private val makers = HashMap<String, Set<String>?>()
     private val archives = object : Archives {
         override fun apk(file: FileRec) = apks[file.path]
         override fun zip(file: FileRec) = zips[file.path]
+        override fun makers(file: FileRec) = makers.getOrDefault(file.path.removePrefix("$ROOT/"), setOf("asli"))
+        override fun makers(pkg: String) = makers.getOrDefault(pkg, setOf("asli"))
     }
 
     private fun find(installed: Map<String, Long> = emptyMap()) = oldDownloads(tree.library(now), claims, installed, archives)
@@ -50,6 +54,25 @@ class DownloadsTest {
         assertEquals(setOf("Download/lama.apk", "Download/sama.apk"), found.ticked())
         assertEquals(setOf("Download/lama.apk", "Download/sama.apk"), found.shown())
         assertEquals(Reason.Installed("Aplikasi"), found.entry("Download/sama.apk").reason)
+    }
+
+    @Test
+    fun anApkFromAnotherMakerIsNotTheInstalledApp() {
+        apk("Download/modif.apk", 4, pkg = "a")
+        apk("Download/rusak.apk", 4, pkg = "b")
+        apk("Download/lama.apk", 4, pkg = "c")
+        makers += mapOf("Download/modif.apk" to setOf("lain"), "Download/rusak.apk" to null, "Download/lama.apk" to setOf("kunci lama"), "c" to setOf("kunci lama", "kunci baru"))
+        val found = find(mapOf("a" to 5L, "b" to 5L, "c" to 5L))
+        assertEquals("tanda tangan yang sudah diganti resmi tetap dikenali", setOf("Download/lama.apk"), found.ticked())
+    }
+
+    @Test
+    fun aNewerApkFromAnotherMakerDoesNotReplaceTheOldOne() {
+        apk("Download/asli.apk", 1)
+        apk("Download/palsu.apk", 99)
+        makers += "Download/palsu.apk" to setOf("lain")
+        assertEquals(emptySet<String>(), find().ticked())
+        assertFalse(claims.protected("$ROOT/Download/palsu.apk"))
     }
 
     @Test

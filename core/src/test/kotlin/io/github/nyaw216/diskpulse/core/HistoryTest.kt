@@ -41,4 +41,14 @@ class HistoryTest {
         History(log).forget(before = 60 * day)
         assertEquals(listOf(2L), History(log).jobs.map { it.id })
     }
+
+    @Test fun `yang dihapus tetapi ruangnya belum kembali disebut`() {
+        val mb = 1_000_000L
+        fun late(after: Long?, mode: Mode = Mode.PERMANENT) = Job(1, 1, mode, Page.FILES, 1_000 * mb, listOf(Item(0, "$ROOT/a.mp4", 940 * mb, 1, false, "").also { it.outcome = Outcome.DONE })).also { it.freeAfter = after }.late
+        assertEquals("masih dibuka aplikasi lain", 914 * mb, late(1_026 * mb))
+        assertEquals("aplikasi lain malah menulis", 940 * mb, late(900 * mb))
+        assertEquals("selisih kecil", 0, late(1_900 * mb))
+        assertEquals("tidak sempat diukur", 0, late(null))
+        assertEquals("di Sampah memang belum lega", 0, late(1_000 * mb, Mode.TRASH))
+    }
 }

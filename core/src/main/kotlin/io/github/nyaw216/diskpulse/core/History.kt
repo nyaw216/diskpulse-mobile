@@ -28,6 +28,12 @@ class Job(val id: Long, val time: Long, val mode: Mode, val page: Page, val free
     /** Null bila tidak sempat diukur. */
     var freeAfter: Long? = null
     val removed: Long get() = items.sumOf { if (it.outcome == Outcome.DONE) it.size else 0 }
+    /** Yang sudah dihapus tetapi ruangnya belum kembali, biasanya karena aplikasi lain masih membuka filenya. Selisih kecil diabaikan, karena aplikasi lain selalu menulis sesuatu. */
+    val late: Long get() {
+        val gained = (freeAfter ?: return 0) - freeBefore
+        val rest = removed - gained.coerceAtLeast(0)
+        return if (mode == Mode.TRASH || rest < maxOf(100_000_000, removed / 5)) 0 else rest
+    }
 }
 
 /**

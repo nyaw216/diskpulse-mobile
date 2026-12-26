@@ -1,7 +1,7 @@
 package io.github.nyaw216.diskpulse.core
 
-/** Isi WhatsApp menurut asalnya. SENT: salinan dari yang pernah dikirim. */
-enum class WaPart { SENT_VIDEO, SENT_PHOTO, SENT_DOCUMENT, VIDEO, PHOTO, DOCUMENT, VOICE, AUDIO, STICKER }
+/** Isi WhatsApp menurut asalnya. `sent`: salinan yang dibuat WhatsApp saat mengirim. */
+enum class WaPart(val sent: Boolean = false) { SENT_VIDEO(true), SENT_PHOTO(true), SENT_DOCUMENT(true), VIDEO, PHOTO, DOCUMENT, VOICE, AUDIO, STICKER }
 
 private val PARTS = mapOf(
     "video" to WaPart.VIDEO, "animated gifs" to WaPart.VIDEO, "images" to WaPart.PHOTO, "documents" to WaPart.DOCUMENT,
@@ -16,7 +16,7 @@ class WhatsApp(val pkg: String, val media: List<Folder>, val databases: List<Fol
         for (folder in media.flatMap { it.folders }) {
             val part = PARTS[folder.name.lowercase().removePrefix("whatsapp ").removePrefix("business ")] ?: continue
             val sent = folder.folders.filter { it.name.equals("Sent", ignoreCase = true) }
-            fun add(to: WaPart, files: List<FileRec>) { files.filter { it.name != ".nomedia" }.ifEmpty { null }?.let { found.getOrPut(to) { ArrayList() } += it } }
+            fun add(to: WaPart, files: List<FileRec>) { files.ifEmpty { null }?.let { found.getOrPut(to) { ArrayList() } += it } }
             sent.forEach { add(SENT[part] ?: part, it.everyFile()) }
             add(part, folder.files.filter { !it.downloading } + (folder.folders - sent.toSet()).flatMap { it.everyFile() })
         }

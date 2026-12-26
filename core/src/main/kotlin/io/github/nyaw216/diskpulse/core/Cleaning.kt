@@ -25,7 +25,7 @@ fun cleanables(roots: List<Folder>, trash: List<Trashed>, downloads: List<Group>
 
     val apps = whatsApps(roots)
     for (app in apps) {
-        val statuses = app.media.flatMap { it.folders }.filter { it.name == ".Statuses" }.flatMap { it.everyFile() }.filter { it.name != ".nomedia" }
+        val statuses = app.media.flatMap { it.folders }.filter { it.name == ".Statuses" }.flatMap { it.everyFile() }
         offer(Rule.STATUS, app.pkg, files(Rule.STATUS, statuses))
     }
     offer(Rule.EMPTY, null, roots.flatMap(::emptyFolders).map { folder(Rule.EMPTY, it) })
@@ -59,17 +59,4 @@ fun Guard.refuses(folder: Folder): Refusal? {
     var why: Refusal? = null
     val some = folder.hasFile { file -> refuses(file.path, automatic = false).let { if (why == null) why = it; it == null } }
     return if (some) null else why
-}
-
-/** Yang akan dihapus dari satu folder: isinya, lalu foldernya bila dihapus permanen. Yang ditolak penjaga tidak ikut. */
-fun targetsOf(folder: Folder, guard: Guard, mode: Mode): List<Target> {
-    val files = folder.everyFile().filter { guard.refuses(it.path, false) == null }.map { Target(it.path, it.size, it.modified) }
-    if (mode == Mode.TRASH) return files
-    val gone = files.mapTo(HashSet()) { it.path }
-    val folders = ArrayList<Target>()
-    // Yang masih menyimpan sesuatu, misalnya file di Sampah, tidak dijanjikan: foldernya memang harus tetap ada.
-    fun clears(at: Folder): Boolean = (at.folders.map(::clears).all { it } && at.readable && at.others == 0 && at.files.all { it.path in gone } && guard.refuses(at.path, false) == null)
-        .also { if (it) folders += Target(at.path, 0, 0, folder = true) }
-    clears(folder)
-    return files + folders
 }

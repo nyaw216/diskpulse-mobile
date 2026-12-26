@@ -29,10 +29,12 @@ class Prefs(context: Context) {
     var reminder: Boolean by flag("reminder")
     var reminded: Boolean by flag("reminded")
     var started: Boolean by flag("started")
+    /** Panduan awal sudah pernah ditampilkan, atau dilewati. */
+    var guided: Boolean by flag("guided")
     /** Kapan cache semua aplikasi terakhir dibersihkan dari sini. */
-    var cacheCleared: Long
-        get() = store.getLong("cacheCleared", 0)
-        set(value) = store.edit().putLong("cacheCleared", value).apply()
+    var cacheCleared: Long by number("cacheCleared")
+    /** Cache yang tetap ada setelah dibersihkan, bila HP ini menahan lebih banyak dari perhitungan. Jumlah itu tidak dijanjikan lagi. */
+    var cacheHeld: Long by number("cacheHeld")
     var locked: Set<String>
         get() = store.getStringSet("locked", null).orEmpty().toSet()
         set(value) = store.edit().putStringSet("locked", value).apply()
@@ -50,6 +52,11 @@ class Prefs(context: Context) {
     private fun flag(key: String) = object : kotlin.properties.ReadWriteProperty<Any, Boolean> {
         override fun getValue(thisRef: Any, property: kotlin.reflect.KProperty<*>) = store.getBoolean(key, false)
         override fun setValue(thisRef: Any, property: kotlin.reflect.KProperty<*>, value: Boolean) = store.edit().putBoolean(key, value).apply()
+    }
+
+    private fun number(key: String) = object : kotlin.properties.ReadWriteProperty<Any, Long> {
+        override fun getValue(thisRef: Any, property: kotlin.reflect.KProperty<*>) = store.getLong(key, 0)
+        override fun setValue(thisRef: Any, property: kotlin.reflect.KProperty<*>, value: Long) = store.edit().putLong(key, value).apply()
     }
 
     private fun text(key: String, default: String) = object : kotlin.properties.ReadWriteProperty<Any, String> {

@@ -7,12 +7,16 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import io.github.nyaw216.diskpulse.core.Choice
 import io.github.nyaw216.diskpulse.core.CleanItem
+import io.github.nyaw216.diskpulse.core.Deck
 import io.github.nyaw216.diskpulse.core.FileRec
 import io.github.nyaw216.diskpulse.core.Folder
 import io.github.nyaw216.diskpulse.core.Group
 import io.github.nyaw216.diskpulse.core.Page
 import io.github.nyaw216.diskpulse.core.WaPart
+import io.github.nyaw216.diskpulse.core.find
+import io.github.nyaw216.diskpulse.core.landing
 
 enum class Tab(@param:StringRes val label: Int, @param:DrawableRes val icon: Int) {
     CLEAN(R.string.tab_clean, R.drawable.ic_sparkles),
@@ -22,12 +26,20 @@ enum class Tab(@param:StringRes val label: Int, @param:DrawableRes val icon: Int
     SPEED(R.string.tab_speed, R.drawable.ic_gauge),
 }
 
-enum class FilesTab(@param:StringRes val label: Int) {
-    VIDEO(R.string.files_video), PHOTO(R.string.files_photo), DOCUMENT(R.string.files_document), BIG(R.string.files_big), WHATSAPP(R.string.files_whatsapp),
-    MOMENTS(R.string.files_moments), DOWNLOADS(R.string.files_downloads), TWINS(R.string.files_twins),
+/** Kelompok di File saya. Yang `quick` cara tercepat membersihkan, sisanya semua file menurut jenisnya. */
+enum class FilesTab(@param:StringRes val label: Int, @param:DrawableRes val icon: Int, val quick: Boolean) {
+    TWINS(R.string.files_twins, R.drawable.ic_copy, true),
+    MOMENTS(R.string.files_moments, R.drawable.ic_images, true),
+    SENT(R.string.files_sent, R.drawable.ic_send, true),
+    DOWNLOADS(R.string.files_downloads, R.drawable.ic_download, true),
+    BIG(R.string.files_big, R.drawable.ic_file, true),
+    VIDEO(R.string.files_video, R.drawable.ic_file_video, false),
+    PHOTO(R.string.files_photo, R.drawable.ic_file_image, false),
+    DOCUMENT(R.string.files_document, R.drawable.ic_file_text, false),
+    WHATSAPP(R.string.files_whatsapp, R.drawable.ic_message_circle, false),
 }
 
-enum class Topic { CLEAN, CACHE, DISK, FILES, APPS, USAGE, HISTORY }
+enum class Topic { CLEAN, DISK, FILES, APPS, SPEED, CACHE, USAGE, HISTORY }
 
 /** Layar di atas kelima halaman utama. */
 sealed interface Over {
@@ -39,20 +51,30 @@ sealed interface Over {
     data class Help(val topic: Topic?) : Over
     class View(val files: List<FileRec>, val start: Int) : Over
     class Compare(val group: Group) : Over
-    /** Mode geser. `todo` yang belum pernah dipilah, null selama dihitung; `from` sisi asal kartu yang baru diurungkan. */
+    /** Mode geser. `deck` null selama yang sudah dipilah dihitung. */
     class Sort(val files: List<FileRec>) : Over {
-        var todo by mutableStateOf<List<FileRec>?>(null)
-        var at by mutableIntStateOf(0)
+        var deck by mutableStateOf<Deck?>(null)
+        /** Yang sudah dipilah, selama masih ditanyakan mau lanjut atau ulang. */
+        var done by mutableStateOf<Map<Choice, Int>?>(null)
+        /** Untuk mengenali yang dipilih dari sini di antara isi keranjang. */
+        val own by lazy { files.toHashSet() }
+        /** Naik tiap kartunya berganti, karena `Deck` sendiri tidak bisa diamati. */
+        var turn by mutableIntStateOf(0)
+        /** Sisi asal kartu yang baru diurungkan. */
         var from = 0f
     }
     data object AppCache : Over
+    /** Semua yang dicentang. */
+    data object Picked : Over
+    /** Isi Sampah Android, juga yang dibuang dari Galeri. */
+    data object Trash : Over
 }
 
 /** Foto dan video memenuhi layar: selalu gelap dan tanpa menu. */
 val Over?.bare: Boolean get() = this is Over.View || this is Over.Compare || this is Over.Sort
 
-/** Yang ditanyakan sebelum menghapus: file pilihan, atau satu folder. */
-class Asking(val files: List<FileRec>, val folder: Folder?, val page: Page, val name: String = folder?.name.orEmpty())
+/** Yang ditanyakan sebelum menghapus, dibekukan saat tombolnya ditekan. `folders` ikut dihapus bila isinya habis. */
+class Asking(val files: List<FileRec>, val folders: List<Folder>, val page: Page)
 
 /** Yang akan dibersihkan, dibekukan saat tombolnya ditekan: yang dihapus persis yang tertulis di lembarnya. */
 class Cleaning(val items: List<CleanItem>, val cache: Boolean, val cacheSize: Long?) {
@@ -63,9 +85,10 @@ class Cleaning(val items: List<CleanItem>, val cache: Boolean, val cacheSize: Lo
 class Nav {
     var tab by mutableStateOf(Tab.CLEAN)
     val over = mutableStateListOf<Over>()
-    /** Tempat yang dilihat di Isi HP: kosong, "apps", "games", atau alamat folder. */
+    /** Tempat yang dilihat di Isi HP: kosong, "apps", atau alamat folder. */
     var diskAt by mutableStateOf("")
-    var files by mutableStateOf(FilesTab.VIDEO)
+    /** Kelompok yang dibuka di File saya, atau null di halaman awalnya. */
+    var files by mutableStateOf<FilesTab?>(null)
     /** Naik bila tab yang sedang dibuka ditekan lagi: daftarnya kembali ke atas. */
     var upwards by mutableIntStateOf(0)
     var whatsApp by mutableStateOf<Pair<String, WaPart>?>(null)
@@ -74,32 +97,52 @@ class Nav {
 
     fun open(screen: Over) { over += screen }
 
-    val canGoBack: Boolean get() = over.isNotEmpty() || tab == Tab.DISK && diskAt.isNotEmpty() || tab == Tab.FILES && whatsApp != null || tab != Tab.CLEAN
+    val canGoBack: Boolean get() = over.isNotEmpty() || tab != Tab.CLEAN
 }
 
 /** Satu langkah kembali, sama untuk panah di layar dan gerakan kembali Android. */
 fun Pulse.back() = with(nav) {
     when {
         over.isNotEmpty() -> over.removeAt(over.lastIndex)
-        tab == Tab.DISK && diskAt.isNotEmpty() -> diskAt = parentOf(diskAt)
-        tab == Tab.FILES && whatsApp != null -> { whatsApp = null; clearPicks() }
+        tab == Tab.DISK && diskAt.isNotEmpty() -> diskAt = parentOf(entranceOf(diskAt))
+        tab == Tab.FILES && whatsApp != null -> whatsApp = null
+        tab == Tab.FILES && files != null -> files = null
         else -> show(Tab.CLEAN)
     }
     Unit
 }
 
-fun Pulse.show(tab: Tab) {
-    if (nav.tab != tab) clearPicks() else if (tab == Tab.DISK) nav.diskAt = "" else if (tab == Tab.FILES) { if (nav.whatsApp != null) { nav.whatsApp = null; clearPicks() } else nav.upwards++ }
-    nav.over.clear()
-    nav.tab = tab
+/** Menekan menu yang sedang dibuka membawa ke halaman awalnya, lalu ke atas. Pilihannya tetap ada. */
+fun Pulse.show(tab: Tab) = with(nav) {
+    if (this.tab == tab && over.isEmpty()) when {
+        tab == Tab.DISK && diskAt.isNotEmpty() -> diskAt = ""
+        tab == Tab.FILES && files != null -> { files = null; whatsApp = null }
+        else -> upwards++
+    }
+    over.clear()
+    this.tab = tab
 }
 
-fun Pulse.show(tab: FilesTab) {
-    if (nav.files != tab || nav.tab != Tab.FILES) clearPicks() else nav.upwards++
-    nav.over.clear()
-    nav.whatsApp = null
-    nav.files = tab
-    nav.tab = Tab.FILES
+fun Pulse.show(files: FilesTab) = with(nav) {
+    over.clear()
+    whatsApp = null
+    this.files = files
+    tab = Tab.FILES
+}
+
+fun Pulse.folderAt(path: String): Folder? = found?.library?.roots?.firstOrNull { path.startsWith(it.path + "/") }?.let { it.find(path.removePrefix(it.path + "/")) }
+
+/** Membuka sebuah tempat di Isi HP. Folder yang isinya cuma satu folder lagi dilewati. */
+fun Pulse.look(at: String) { nav.diskAt = folderAt(at)?.landing()?.path ?: at }
+
+/** Baris yang tadi ditekan untuk sampai ke sini, bila ada folder yang dilewati. */
+fun Pulse.entranceOf(at: String): String {
+    var top = at
+    while (true) {
+        val up = parentOf(top)
+        if (up.isEmpty() || folderAt(up)?.landing()?.path != at) return top
+        top = up
+    }
 }
 
 /** Folder teratas penyimpanan kembali ke tampilan awal. */

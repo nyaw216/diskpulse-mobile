@@ -32,6 +32,8 @@ import io.github.nyaw216.diskpulse.core.Mode
 import io.github.nyaw216.diskpulse.core.Outcome
 import io.github.nyaw216.diskpulse.core.Page
 import io.github.nyaw216.diskpulse.core.Restored
+import io.github.nyaw216.diskpulse.core.Rule
+import io.github.nyaw216.diskpulse.core.Trashed
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -104,6 +106,47 @@ fun PastPage() {
     }
 }
 
+/** Isi Sampah, juga yang dibuang dari Galeri. Melihat dan mengembalikannya tidak boleh harus lewat tombol yang mengosongkan. */
+@Composable
+fun TrashPage() {
+    val pulse = LocalPulse.current
+    val found = pulse.found
+    // Yang baru dikembalikan tetap di tempatnya, supaya jelas ke mana perginya.
+    var back by remember { mutableStateOf(emptyMap<Trashed, String>()) }
+    val files = remember(found, back) { (found?.trash.orEmpty() + back.keys).distinctBy { it.path }.sortedByDescending { it.expires } }
+    val gone = remember(back) { back.keys.mapTo(HashSet()) { it.path } }
+    var problem by remember { mutableStateOf<Restored?>(null) }
+    val here = files.filter { it.path !in gone }
+    val all = found?.clean.orEmpty().filter { it.rule == Rule.TRASH }
+    Column(Modifier.fillMaxSize()) {
+        TitleBar(t(R.string.clean_trash), back = true)
+        if (files.isEmpty()) return@Column Blank(R.drawable.ic_trash_2, t(R.string.trash_empty))
+        LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
+            item {
+                Column(Modifier.padding(bottom = 12.dp), Arrangement.spacedBy(6.dp)) {
+                    Text(if (here.isEmpty()) t(R.string.trash_empty) else sz(here.sumOf { it.size }), style = MaterialTheme.typography.headlineMedium)
+                    if (here.isNotEmpty()) Muted(t(R.string.trash_what))
+                    restoreProblem(problem)?.let { Muted(it, color = ink.warn) }
+                }
+            }
+            items(files.take(1000), { it.path }) { file ->
+                val now = back.entries.firstOrNull { it.key.path == file.path }?.value
+                Line(
+                    file.name, Modifier.animateItem(), file = true, inset = 0.dp, answer = now != null, subColor = if (now != null) ink.greenText else ink.muted,
+                    sub = if (now != null) t(R.string.back_in, shortPath(now.substringBeforeLast('/'), pulse.volumes)) else sz(file.size) + " · " + shortPath(file.home.substringBeforeLast('/'), pulse.volumes),
+                    leading = { Thumb(remember(file) { FileRec(file.folder, file.file, file.size, file.modified) }, null, Modifier.size(44.dp).clip(RoundedCornerShape(8.dp)), 22.dp) },
+                    trailing = {
+                        if (now != null) Box(Modifier.size(48.dp), Alignment.Center) { Glyph(R.drawable.ic_check, ink.greenText) }
+                        else IconTap(R.drawable.ic_undo_2, t(R.string.restore_x, file.name), enabled = !pulse.restoring) { pulse.restore(file) { problem = it; if (it is Restored.Back) back = back + (file to it.path) } }
+                    },
+                )
+                Split(58.dp)
+            }
+        }
+        if (all.isNotEmpty()) BottomBar { Secondary(t(R.string.empty_trash) + " · " + sz(all.sumOf { it.size }), Modifier.fillMaxWidth(), R.drawable.ic_trash_2, ink.red, !pulse.checking && !pulse.restoring) { pulse.ask(Cleaning(all, false, null)) } }
+    }
+}
+
 @Composable
 fun PastJobPage(id: Long) {
     val pulse = LocalPulse.current
@@ -126,7 +169,7 @@ fun PastJobPage(id: Long) {
             // Folder kosong hanya disebut bila memang itu yang dihapus.
             items(job.items.filter { !it.folder }.ifEmpty { job.items }.sortedByDescending { it.size }.take(1000), { it.n }) { item ->
                 Line(
-                    item.name, inset = 0.dp, leading = {
+                    item.name, file = !item.folder, inset = 0.dp, leading = {
                         val kept = item.trashed.takeIf { item.n in there.orEmpty() }?.let { FileRec(Folder(it.substringBeforeLast('/'), null), it.substringAfterLast('/'), item.size, item.modified) }
                         // Yang masih di Sampah dikenali dari gambarnya, bukan dari nama dari kamera.
                         if (kept?.visual == true) Thumb(kept, null, Modifier.size(44.dp).clip(RoundedCornerShape(8.dp)), 22.dp)
@@ -135,7 +178,7 @@ fun PastJobPage(id: Long) {
                     sub = (if (item.folder) "" else sz(item.size) + " · ") + when {
                         item.restored -> t(R.string.was_restored)
                         item.outcome != null && item.outcome != Outcome.DONE -> outcomeText(item.outcome!!)
-                        else -> shortPath(item.path.substringBeforeLast('/'), roots)
+                        else -> shortPath(item.path.substringBeforeLast('/'), pulse.volumes)
                     },
                     subColor = if (item.restored) ink.greenText else ink.muted,
                     trailing = if (item.n in there.orEmpty()) ({ IconTap(R.drawable.ic_undo_2, t(R.string.restore_x, item.name), enabled = !pulse.restoring) { pulse.restore(job, listOf(item), answer) } }) else null,

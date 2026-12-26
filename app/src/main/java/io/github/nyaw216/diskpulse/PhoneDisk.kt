@@ -34,38 +34,38 @@ object PhoneDisk : Disk {
     override fun delete(path: String): Boolean = File(path).delete()
 }
 
+/** Semua penyimpanan sekaligus. Hanya untuk membaca: mengubah lewat sini di Android 11 memindahkan file kartu SD ke memori internal, lalu ditolak. */
 private val FILES: Uri = MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL)
 
 /** Sampah milik Android: file ditandai lewat MediaStore, dan bisa untuk semua jenis file selama akses semua file aktif. */
 class PhoneTrash(private val context: Context) : Trash {
     private val resolver = context.contentResolver
 
-    private fun <T> row(where: String, value: String, column: String, read: (android.database.Cursor) -> T): T? {
+    private fun <T> row(where: String, value: String, vararg columns: String, read: (android.database.Cursor) -> T): T? {
         val query = Bundle().apply {
             putString("android:query-arg-sql-selection", "$where=?")
             putStringArray("android:query-arg-sql-selection-args", arrayOf(value))
             putInt(MediaStore.QUERY_ARG_MATCH_TRASHED, MediaStore.MATCH_INCLUDE)
         }
-        return resolver.query(FILES, arrayOf(column), query, null)?.use { if (it.moveToFirst()) read(it) else null }
+        return resolver.query(FILES, columns, query, null)?.use { if (it.moveToFirst()) read(it) else null }
     }
 
-    private fun idOf(path: String): Long? = row(MediaStore.MediaColumns.DATA, path, MediaStore.MediaColumns._ID) { it.getLong(0) }
+    /** Alamat di penyimpanannya sendiri, yang juga boleh diubah. */
+    private fun known(path: String): Uri? = row(MediaStore.MediaColumns.DATA, path, MediaStore.MediaColumns._ID, MediaStore.MediaColumns.VOLUME_NAME) { MediaStore.Files.getContentUri(it.getString(1), it.getLong(0)) }
 
     /** File yang belum dikenal MediaStore didaftarkan dulu. */
-    private fun find(path: String): Long? = idOf(path) ?: run {
+    private fun find(path: String): Uri? = known(path) ?: run {
         val done = CountDownLatch(1)
         MediaScannerConnection.scanFile(context, arrayOf(path), null) { _, _ -> done.countDown() }
         done.await(10, TimeUnit.SECONDS)
-        idOf(path)
+        known(path)
     }
 
     /** Alamat yang boleh dibaca aplikasi lain, hanya untuk file ini. */
-    fun uri(path: String): Uri? = try { find(path)?.let { ContentUris.withAppendedId(FILES, it) } } catch (_: RuntimeException) { null }
+    fun uri(path: String): Uri? = try { find(path) } catch (_: RuntimeException) { null }
 
     private fun mark(path: String, trashed: Boolean): Long? = try {
-        find(path)?.takeIf { id ->
-            resolver.update(ContentUris.withAppendedId(FILES, id), ContentValues().apply { put(MediaStore.MediaColumns.IS_TRASHED, if (trashed) 1 else 0) }, null, null) > 0
-        }
+        find(path)?.takeIf { resolver.update(it, ContentValues().apply { put(MediaStore.MediaColumns.IS_TRASHED, if (trashed) 1 else 0) }, null, null) > 0 }?.let(ContentUris::parseId)
     } catch (_: Exception) {
         // MediaProvider melempar bermacam-macam jenis, tergantung versi dan merek HP. Hasil akhirnya dinilai dari file di disk.
         null

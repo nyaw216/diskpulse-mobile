@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+
     <!-- Menu -->
     <string name="tab_clean">Bersihkan</string>
     <string name="tab_disk">Isi HP</string>
@@ -22,7 +23,6 @@
     <string name="allow">Izinkan</string>
     <string name="try_again">Coba lagi</string>
     <string name="check_again">Periksa ulang</string>
-    <string name="none">Tidak ada</string>
     <string name="on">Menyala</string>
     <string name="off">Mati</string>
     <string name="two">%1$s dan %2$s</string>
@@ -88,40 +88,29 @@
     <string name="not_allowed">Belum diizinkan</string>
     <string name="files_access">Akses semua file</string>
     <string name="usage_access">Akses penggunaan</string>
-
-    <!-- Layar pertama -->
-    <string name="welcome_title">Lihat apa yang memenuhi HP-mu, lalu hapus yang tidak perlu</string>
-    <string name="welcome_1">Kamu selalu ditanya sebelum ada yang dihapus.</string>
-    <string name="welcome_2">File yang masuk Sampah bisa dikembalikan dalam 30 hari.</string>
-    <string name="welcome_3">Tanpa internet, jadi tidak ada data yang keluar dari HP-mu.</string>
-    <string name="start">Mulai periksa</string>
-    <string name="welcome_ask_title">Nyalakan satu izin</string>
-    <string name="welcome_ask_why">Supaya foto, unduhan, dan file WhatsApp di HP-mu bisa dilihat ukurannya. Tidak ada yang dihapus tanpa persetujuanmu.</string>
-    <string name="welcome_ask_text">Di layar berikutnya, nyalakan tombol seperti ini. Lalu kembali ke DiskPulse.</string>
-    <string name="android_all_files">Izinkan akses untuk mengelola semua file</string>
-    <string name="open_permission">Buka izin</string>
-    <string name="later">Nanti saja</string>
+    <plurals name="folders">
+        <item quantity="other">%s folder</item>
+    </plurals>
 
     <!-- Bersihkan -->
     <string name="checking">Memeriksa…</string>
-    <string name="can_clean">%s bisa dibersihkan</string>
+    <string name="cleanable">bisa dibersihkan</string>
+    <string name="cleanable_and_cache">bisa dibersihkan, ditambah cache aplikasi</string>
+    <string name="cleanable_cache">bisa dibersihkan. Ukurannya terlihat setelah selesai.</string>
+    <string name="cache_left">cache, dibersihkan per aplikasi</string>
+    <string name="pick_apps">Pilih aplikasinya</string>
     <string name="still_full">Masih hampir penuh</string>
     <string name="see_largest">Lihat yang paling besar</string>
     <plurals name="chat_backups">
         <item quantity="other">%s cadangan chat</item>
     </plurals>
-    <plurals name="others">
-        <item quantity="other">%s lainnya</item>
-    </plurals>
     <string name="all_clean">Sudah bersih</string>
-    <string name="only_inner">Tinggal cache per aplikasi</string>
     <string name="only_empty">Tinggal folder kosong</string>
     <string name="not_checked">Belum diperiksa</string>
     <string name="amount_plus_cache">%s + cache</string>
     <string name="cache_word">Cache</string>
-    <string name="used">Terpakai</string>
-    <string name="cleanable">Bisa dibersihkan</string>
-    <string name="free">Kosong</string>
+    <string name="used">%s terpakai</string>
+    <string name="free">%s kosong</string>
     <string name="safe_to_clean">Aman dibersihkan</string>
     <string name="your_choice">Kamu yang putuskan</string>
     <string name="select_all">Pilih semua</string>
@@ -130,62 +119,69 @@
     <string name="clean_ask">Bersihkan yang dipilih?</string>
     <string name="clean_ask_amount">Bersihkan %s?</string>
     <string name="clean_forever">Dihapus permanen.</string>
-    <string name="contents">Isinya</string>
-    <string name="effect">Akibatnya</string>
     <string name="app_cache">Cache aplikasi</string>
-    <string name="app_cache_short">Simpanan sementara aplikasi</string>
-    <string name="app_cache_asks">Android akan meminta persetujuanmu</string>
-    <string name="app_cache_what">Simpanan sementara yang boleh dibersihkan sekaligus, misalnya gambar yang sudah pernah dimuat. Sisanya dibersihkan dari halaman tiap aplikasi.</string>
-    <string name="app_cache_effect">Aplikasi membuatnya lagi saat dibutuhkan. Login dan isinya tidak berubah.</string>
+    <string name="app_cache_what">Simpanan sementara yang dibuat lagi saat dibutuhkan. Login dan isi aplikasi tetap.</string>
+    <string name="cache_total">Semuanya %s. Android yang menentukan berapa yang dilepas.</string>
+    <string name="cache_held">Android masih menahan %s. Bagian itu dibersihkan per aplikasi.</string>
     <string name="see_size">Lihat ukurannya</string>
-    <string name="clean_apk">File pemasang yang sudah dipakai</string>
-    <string name="clean_apk_what">File pemasang dari aplikasi yang sudah ada di HP ini, dengan versi yang sama atau lebih lama.</string>
-    <string name="clean_apk_effect">Aplikasinya tetap ada. Untuk memasang ulang, file pemasangnya harus diunduh lagi.</string>
+    <string name="clean_apk">File APK bekas</string>
+    <string name="clean_apk_what">File pemasang aplikasi yang sudah ada di HP ini.</string>
     <string name="clean_failed">Unduhan gagal</string>
-    <string name="clean_failed_what">Potongan file yang unduhannya berhenti lebih dari dua hari lalu.</string>
-    <string name="clean_failed_effect">Unduhannya harus diulang dari awal bila masih dibutuhkan.</string>
-    <string name="clean_status">Status %s yang sudah dilihat</string>
-    <string name="clean_status_what">Foto dan video dari status teman yang disimpan sementara di HP ini.</string>
-    <string name="clean_status_effect">Status yang masih aktif diunduh lagi saat dibuka.</string>
+    <string name="clean_failed_what">Potongan unduhan yang berhenti lebih dari dua hari lalu.</string>
+    <string name="clean_status">Status %s</string>
+    <string name="clean_status_what">Status teman yang sudah kamu lihat. Yang masih aktif bisa dibuka lagi.</string>
     <string name="clean_empty">Folder kosong</string>
-    <string name="clean_empty_what">Folder yang benar-benar tidak ada isinya.</string>
-    <string name="clean_empty_effect">Tidak menambah ruang, hanya merapikan.</string>
-    <string name="clean_backup">Cadangan chat lama %s</string>
-    <string name="clean_backup_short">Cadangan terbaru tidak ikut</string>
-    <string name="clean_backup_what">Cadangan harian yang lebih lama. Cadangan terbaru tidak ikut.</string>
-    <string name="clean_backup_effect">Kamu hanya bisa memulihkan chat dari cadangan terbaru.</string>
+    <string name="clean_empty_what">Tidak ada isinya. Hanya merapikan, ruangnya tidak bertambah.</string>
+    <string name="clean_backup">Cadangan chat lama</string>
+    <string name="clean_backup_what">Cadangan harian yang lama. Yang terbaru tetap ada untuk memulihkan chat.</string>
     <string name="clean_trash">Sampah</string>
-    <string name="clean_trash_short">Dihapus permanen</string>
-    <string name="clean_trash_what">File yang sudah kamu hapus dari DiskPulse, Galeri, dan aplikasi lain.</string>
-    <string name="clean_trash_effect">Hilang selamanya sekarang, tanpa menunggu 30 hari.</string>
-    <string name="clean_leftover">Sisa aplikasi yang sudah di-uninstall</string>
-    <string name="clean_leftover_short">Bisa berisi foto atau unduhanmu</string>
-    <string name="clean_leftover_what">Folder milik %s, yang sudah tidak terpasang.</string>
-    <string name="clean_leftover_effect">Foto atau unduhan yang disimpan aplikasi itu di sini ikut hilang.</string>
-    <string name="one_by_one">Cache per aplikasi</string>
-    <string name="cache_how">Tekan aplikasinya, buka %1$s, lalu %2$s.</string>
-    <string name="cache_progress">%1$s dari %2$s, %3$s lega</string>
-    <string name="cache_cleared">%s lega</string>
-    <string name="look_in_files">Bisa lebih lega lewat File saya</string>
+    <string name="see_trash">Lihat atau kembalikan</string>
+    <string name="clean_trash_what">File yang pernah kamu hapus. Setelah ini tidak bisa dikembalikan.</string>
+    <string name="clean_leftover">Sisa aplikasi lama</string>
+    <string name="clean_leftover_what">Folder milik %s yang sudah tidak terpasang. Foto atau unduhan di dalamnya ikut hilang.</string>
+    <string name="look_in_files">Cari lagi di File saya</string>
+    <string name="look_in_big">Lihat file besar · %s</string>
     <string name="check_failed">Pemeriksaan terhenti</string>
     <string name="check_failed_text">Penyimpanannya tidak terbaca sampai selesai.</string>
+
+    <!-- Cache per aplikasi -->
+    <string name="one_by_one">Cache per aplikasi</string>
+    <string name="cache_one_tap">Android minta tombolnya kamu tekan sendiri di tiap aplikasi.</string>
+    <string name="cache_dialog">Tekan %s. Kuota baru terpakai kalau aplikasi memuat gambarnya lagi.</string>
+    <string name="cache_do">Bersihkan %2$s dari %1$s</string>
+
+    <!-- Halaman Setelan bergiliran -->
+    <string name="rounds_one">Satu tombol per aplikasi</string>
+    <string name="rounds_two">Dua tombol per aplikasi</string>
+    <string name="rounds_how">Halamannya terbuka bergantian dan tertutup sendiri.</string>
+    <string name="rounds_start">Mulai</string>
+    <string name="rounds_press">Tekan %1$s (%2$d dari %3$d)</string>
+    <string name="rounds_so_far">%1$s dari %2$s selesai</string>
+    <string name="rounds_go_on">Lanjut ke %s</string>
+    <string name="rounds_enough">Cukup</string>
+    <string name="rounds_paused">Berhenti sebentar karena kamu kembali ke sini.</string>
 
     <!-- Hasil -->
     <string name="deleting">Menghapus…</string>
     <string name="moving">Memindahkan ke Sampah…</string>
     <string name="restoring">Mengembalikan…</string>
+    <string name="clearing_cache">Membersihkan cache…</string>
     <string name="stopping">Menghentikan…</string>
     <string name="stop">Berhenti</string>
-    <string name="gained">%s lega</string>
-    <string name="removed_amount">%s dihapus</string>
-    <string name="trashed_amount">%s masuk Sampah</string>
+    <string name="gained">lega</string>
+    <string name="freed_parts">%1$s file dan %2$s cache</string>
+    <string name="removed_amount">dihapus</string>
+    <string name="trashed_amount">masuk Sampah</string>
+    <string name="free_from">Kosong %s</string>
+    <string name="more_cache">Masih ada %s cache</string>
     <string name="done_clean">Selesai dibersihkan</string>
     <string name="nothing_removed">Tidak ada yang dihapus</string>
-    <string name="free_before">Kosong sebelumnya</string>
-    <string name="free_after">Kosong sekarang</string>
-    <string name="trashed_note">Ruangnya lega setelah Sampah dikosongkan. Sebelum itu, bisa dikembalikan lewat ⋮, Riwayat.</string>
+    <string name="nothing_freed">Belum ada yang lega</string>
+    <string name="cache_stays">Android masih menahan cache-nya supaya aplikasi tetap cepat.</string>
+    <string name="space_late">%s belum lega, mungkin masih dibuka aplikasi lain. Biasanya menyusul sendiri.</string>
+    <string name="trashed_note">Ruangnya lega setelah Sampah dikosongkan.</string>
+    <string name="open_trash">Lihat Sampah</string>
     <string name="cache_declined">Cache aplikasi tidak jadi dibersihkan.</string>
-    <string name="cache_little">Cache aplikasinya ternyata hampir kosong.</string>
     <string name="undo">Urungkan</string>
     <plurals name="left_minutes">
         <item quantity="other">sisa sekitar %s menit</item>
@@ -216,7 +212,7 @@
 
     <!-- Hapus -->
     <string name="delete_ask">Hapus %s?</string>
-    <string name="delete_ask_in">Hapus %1$s di %2$s?</string>
+    <string name="show_list">Lihat semua (%s)</string>
     <string name="delete_dots">Hapus…</string>
     <string name="delete_x">Hapus %s</string>
     <string name="delete_forever_amount">Hapus permanen %s</string>
@@ -236,15 +232,22 @@
         <item quantity="other">%s salinan utama tetap disimpan</item>
     </plurals>
 
+    <!-- Keranjang pilihan -->
+    <plurals name="picked">
+        <item quantity="other">%s dipilih</item>
+    </plurals>
+    <string name="size_picked">%s dipilih</string>
+    <string name="picked_elsewhere">%s di halaman lain</string>
+    <string name="look">Lihat</string>
+    <string name="picked_title">Dipilih</string>
+    <string name="picked_none">Belum ada yang dipilih</string>
+
     <!-- Isi HP -->
-    <string name="used_of">%1$s dari %2$s terpakai</string>
     <string name="zone_system">Sistem dan lainnya</string>
-    <string name="zone_app">Aplikasi</string>
-    <string name="zone_game">Game</string>
-    <string name="zone_mine">File kamu</string>
-    <string name="zone_app_data">Data aplikasi dan folder tersembunyi</string>
+    <string name="apps_and_built">%s dan bawaan HP</string>
+    <string name="preinstalled">Bawaan HP</string>
     <string name="apps_and_system">Aplikasi dan sistem</string>
-    <string name="files_of">File %s</string>
+    <string name="apps_inside">Aplikasi, datanya, dan Android sendiri.</string>
     <string name="small_rest">Lainnya yang kecil</string>
     <string name="folder_empty">Folder ini kosong</string>
     <string name="why_not">Mengapa %s tidak bisa dihapus</string>
@@ -253,22 +256,55 @@
     <string name="why_main">Folder bawaan Android.</string>
     <string name="why_backup">Cadangan chat terbaru. Tanpa ini, chat tidak bisa dipulihkan.</string>
     <string name="why_system">Milik Android dan aplikasi lain. Menghapusnya bisa merusak HP.</string>
-    <string name="why_preinstalled">Bawaan HP, jadi tidak bisa di-uninstall.</string>
     <string name="why_unreadable">Android tidak mengizinkan aplikasi melihat isinya.</string>
     <string name="why_downloading">Sedang diunduh aplikasi lain.</string>
     <string name="empty_trash">Kosongkan Sampah</string>
     <string name="empty_trash_ask">Kosongkan Sampah?</string>
     <string name="empty_trash_amount">Kosongkan %s</string>
+    <string name="of_total">dari %s</string>
+    <string name="folder_camera">Kamera</string>
+    <string name="folder_pictures">Gambar</string>
+    <string name="folder_movies">Film</string>
+    <string name="folder_music">Musik</string>
+    <string name="folder_downloads">Unduhan</string>
+    <string name="folder_documents">Dokumen</string>
+    <string name="folder_recordings">Rekaman suara</string>
+    <string name="folder_chats">Cadangan chat</string>
+    <string name="folder_sent">Terkirim</string>
+    <string name="folder_status">Status yang dilihat</string>
+    <string name="loose_files">File di luar folder</string>
+    <string name="folders_title">Folder</string>
+    <string name="files_here">File di sini (%s)</string>
+    <string name="kind_video">video</string>
+    <string name="kind_photo">foto</string>
+    <string name="kind_audio">audio</string>
+    <string name="kind_document">dokumen</string>
+    <string name="kind_archive">arsip</string>
+    <string name="kind_apk">pemasang aplikasi</string>
+    <string name="kind_chats">cadangan chat</string>
+    <string name="kind_other">file lain</string>
+    <string name="locked">Terkunci</string>
+    <string name="why_action">Lihat alasannya</string>
+    <string name="why_rest">Android dan file yang tidak boleh dibaca aplikasi mana pun, jadi tidak bisa dihapus dari sini.</string>
+    <string name="skips_locked">Tidak ikut karena kamu kunci: %s</string>
+    <plurals name="stays_out">
+        <item quantity="other">%s file dilindungi, jadi tidak ikut.</item>
+    </plurals>
 
     <!-- File saya -->
-    <string name="files_video">Semua video</string>
-    <string name="files_photo">Semua foto</string>
-    <string name="files_document">Semua dokumen</string>
+    <string name="files_video">Video</string>
+    <string name="files_photo">Foto</string>
+    <string name="files_document">Dokumen</string>
     <string name="files_big">File besar</string>
-    <string name="files_whatsapp">WhatsApp</string>
-    <string name="files_moments">Beruntun</string>
+    <string name="files_whatsapp">Media WhatsApp</string>
+    <string name="files_moments">Foto dan video mirip</string>
     <string name="files_downloads">Unduhan lama</string>
     <string name="files_twins">File kembar</string>
+    <string name="files_sent">Kiriman WhatsApp</string>
+    <string name="files_start">Mulai dari sini</string>
+    <string name="files_all">Semua file</string>
+    <string name="files_none">Tidak ada</string>
+    <string name="sent_note">Salinan saat kamu mengirim. Aslinya biasanya masih di galeri. Di chat juga ikut hilang.</string>
     <string name="sort">Urutkan</string>
     <string name="sort_biggest">Terbesar</string>
     <string name="sort_newest">Terbaru</string>
@@ -282,7 +318,6 @@
     <string name="close_search">Tutup pencarian</string>
     <string name="clear_search">Kosongkan pencarian</string>
     <string name="nothing_found">Tidak ada yang cocok dengan “%s”</string>
-    <string name="clear">Batalkan</string>
     <string name="select">Pilih</string>
     <string name="select_x">Pilih %s</string>
     <string name="preview">Lihat</string>
@@ -292,23 +327,24 @@
     <string name="same_moment">Dari momen yang sama</string>
     <string name="short_clips">Klip sangat pendek</string>
     <string name="compare">Bandingkan</string>
-    <string name="show_another">Ganti</string>
+    <string name="show_another">Berikutnya</string>
     <string name="comparing">Membandingkan isi file…</string>
     <plurals name="twins_group">
         <item quantity="other">%s file yang sama persis</item>
     </plurals>
     <string name="twins_note">Satu salinan selalu dibiarkan, walau semuanya kamu centang.</string>
     <string name="empty_list">Tidak ada file di sini</string>
-    <string name="empty_moments">Tidak ada foto atau rekaman beruntun</string>
+    <string name="empty_moments">Tidak ada foto atau video mirip</string>
     <string name="empty_downloads">Tidak ada unduhan lama</string>
     <string name="empty_twins">Tidak ada file kembar</string>
     <string name="empty_whatsapp">Tidak ada file WhatsApp di sini</string>
-    <string name="kept_longest">Disimpan: paling panjang</string>
-    <string name="kept_largest">Disimpan: paling besar</string>
-    <string name="kept_last">Disimpan: paling akhir</string>
-    <string name="kept_sharpest">Disimpan: paling tajam</string>
-    <string name="kept_main">Disimpan: salinan utama</string>
-    <string name="kept_newest">Disimpan: versi terbaru</string>
+    <string name="kept_as">Disimpan: %s</string>
+    <string name="kept_longest">Paling panjang</string>
+    <string name="kept_largest">Paling besar</string>
+    <string name="kept_last">Paling akhir</string>
+    <string name="kept_sharpest">Paling tajam</string>
+    <string name="kept_main">Salinan utama</string>
+    <string name="kept_newest">Versi terbaru</string>
     <string name="same_time">Di saat yang sama</string>
     <plurals name="seconds_before">
         <item quantity="other">%s detik sebelumnya</item>
@@ -327,8 +363,8 @@
     <string name="apk_newer">Ada versi yang lebih baru: %s</string>
     <string name="zip_extracted">Sudah diekstrak ke folder %s</string>
     <string name="failed_download">Unduhan yang gagal</string>
-    <string name="old_download">Sudah lebih dari 6 bulan</string>
-    <string name="wa_sent_copies">Salinan yang kamu kirim</string>
+    <string name="old_download">Lebih dari 6 bulan</string>
+    <string name="wa_sent">Yang kamu kirim</string>
     <string name="wa_received">Yang kamu terima</string>
     <string name="wa_sent_video">Video terkirim</string>
     <string name="wa_sent_photo">Foto terkirim</string>
@@ -339,22 +375,22 @@
     <string name="wa_voice">Pesan suara dan video singkat</string>
     <string name="wa_audio">Audio</string>
     <string name="wa_sticker">Stiker</string>
-    <string name="wa_note">Hilang juga dari chat, pesannya tetap ada</string>
+    <string name="wa_note">Filenya hilang juga dari chat. Tulisan pesannya tetap.</string>
 
     <!-- Pratinjau -->
-    <string name="mark">Tandai untuk dihapus</string>
-    <string name="marked">Ditandai</string>
     <string name="swipe_open">Geser untuk hapus atau simpan</string>
-    <string name="swipe_hint">Kiri ditandai dulu, belum dihapus. Kanan disimpan.</string>
+    <string name="swipe_hint">Geser ke kiri hanya memilih, belum menghapus.</string>
     <string name="swipe_done">Semuanya sudah dipilah</string>
-    <string name="swipe_marked">%1$s ditandai untuk dihapus, %2$s</string>
-    <string name="swipe_all_kept">Semuanya sudah kamu simpan</string>
+    <string name="swipe_sorted">Sudah ditandai: %s</string>
+    <string name="n_delete">%s hapus</string>
+    <string name="n_keep">%s simpan</string>
+    <string name="swipe_resume">Lanjut ke %s sisanya</string>
+    <string name="kept_badge">Disimpan</string>
+    <string name="swipe_marked">%1$s dipilih, %2$s</string>
     <string name="start_over">Ulangi dari awal</string>
     <string name="delete">Hapus</string>
     <string name="keep">Simpan</string>
-    <string name="delete_some">Hapus %s…</string>
-    <string name="show_list">Lihat daftarnya</string>
-    <string name="hide_list">Tutup daftarnya</string>
+    <string name="delete_some">Hapus %s</string>
     <string name="play">Putar</string>
     <string name="pause">Jeda</string>
     <string name="mute">Matikan suara</string>
@@ -378,34 +414,53 @@
     <string name="size_cache">Cache</string>
 
     <!-- Percepat -->
-    <string name="slow_full">Penyimpanan hampir penuh</string>
-    <string name="slow_full_text">HP bisa melambat bila ruang kosongnya di bawah 10%.</string>
+    <plurals name="slow_busy">
+        <item quantity="other">%s aplikasi bekerja di belakang layar</item>
+    </plurals>
     <string name="slow_hot">HP sedang kepanasan</string>
-    <string name="slow_hot_text">Android menurunkan kecepatannya sampai dingin. Lepas dari charger dan casing, lalu istirahatkan sebentar.</string>
-    <string name="slow_saver">Mode hemat baterai menyala</string>
-    <string name="slow_saver_text">Mode ini sengaja mengurangi kecepatan supaya baterainya tahan lama.</string>
+    <string name="slow_hot_text">Android melambatkannya sampai dingin. Lepas charger dan casing, lalu istirahatkan sebentar.</string>
+    <string name="slow_saver">Hemat baterai menyala</string>
+    <string name="slow_saver_text">Mode ini sengaja melambatkan HP.</string>
+    <string name="slow_full">Penyimpanan hampir habis</string>
+    <string name="slow_full_text">HP melambat bila ruangnya hampir tidak ada.</string>
     <string name="slow_uptime">Sudah lama tidak dimulai ulang</string>
-    <string name="slow_uptime_text">Tahan tombol daya, lalu pilih Mulai ulang. Semua aplikasi dimulai dari awal lagi.</string>
-    <string name="slow_unused">Banyak aplikasi yang jarang dibuka</string>
-    <string name="slow_unused_text">Uninstall yang tidak dipakai supaya ruangnya lega.</string>
+    <string name="slow_uptime_text">Tahan tombol daya, lalu pilih Mulai ulang.</string>
     <string name="slow_fine">HP-mu baik-baik saja</string>
-    <string name="stuck">Ada aplikasi yang macet?</string>
-    <string name="stuck_how">Tekan aplikasinya, lalu tekan %s.</string>
-    <string name="stuck_list">Lihat semua aplikasi</string>
-    <string name="no_ram">Kenapa tidak ada pembersih RAM?</string>
-    <string name="no_ram_text">Android sudah mengatur RAM sendiri. Menutup paksa semua aplikasi hanya membuatnya dimuat ulang: HP lebih lambat, baterai lebih boros.</string>
-    <string name="no_ram_14">Sejak Android 14, aplikasi biasa juga tidak bisa lagi menutup aplikasi lain.</string>
+    <string name="slow_unseen">Aplikasinya belum diperiksa</string>
+    <string name="slow_fine_text">Tidak ada aplikasi yang membebaninya.</string>
     <string name="open_settings">Buka setelannya</string>
-    <string name="see_apps">Lihat aplikasinya</string>
-    <string name="checked_things">Yang diperiksa</string>
-    <string name="sign_storage">Ruang kosong</string>
-    <string name="sign_free">%s</string>
-    <string name="sign_heat">Suhu</string>
+    <string name="stat_ram">RAM terpakai</string>
+    <string name="stat_heat">Suhu</string>
+    <string name="stat_saver">Hemat baterai</string>
+    <string name="stat_since">Menyala sejak</string>
+    <string name="ram_of">%1$s dari %2$s GB</string>
     <string name="sign_hot">Kepanasan</string>
     <string name="sign_warm">Agak hangat</string>
     <string name="sign_normal">Normal</string>
-    <string name="sign_saver">Mode hemat baterai</string>
-    <string name="sign_restart">Terakhir dimulai ulang</string>
+    <string name="speed_working">Bekerja di belakang layar</string>
+    <string name="speed_recent">Ada yang macet? Pilih di sini</string>
+    <string name="speed_usage">Lihat yang bekerja di belakang layar</string>
+    <string name="busy_now">Sedang berjalan</string>
+    <plurals name="busy_hours">
+        <item quantity="other">Berjalan %s jam hari ini</item>
+    </plurals>
+    <plurals name="busy_minutes">
+        <item quantity="other">Berjalan %s menit hari ini</item>
+    </plurals>
+    <string name="busy_data">%s data hari ini</string>
+    <string name="keep_chat">Kalau dihentikan, pesan tidak masuk</string>
+    <string name="keep_alarm">Kalau dihentikan, alarmnya tidak berbunyi</string>
+    <string name="keep_vpn">Kalau dihentikan, VPN-nya terputus</string>
+    <string name="keep_device">Kalau dihentikan, jam tanganmu bisa terputus</string>
+    <string name="keep_helper">Membantumu memakai HP ini</string>
+    <string name="stop_apps">Hentikan %s</string>
+    <string name="stop_effect">Notifikasinya berhenti sampai aplikasinya kamu buka lagi.</string>
+    <plurals name="stopped_apps">
+        <item quantity="other">%s aplikasi dihentikan</item>
+    </plurals>
+    <string name="ram_freed">%s RAM lega</string>
+    <string name="why_not_more">Kenapa aplikasi lain tidak ada?</string>
+    <string name="why_not_more_text">Android membekukan aplikasi yang tidak dipakai, jadi tidak membebani. Menutupnya justru melambatkan HP, karena harus dimuat dari awal.</string>
 
     <!-- Riwayat -->
     <string name="empty_history">Belum ada riwayat</string>
@@ -417,6 +472,9 @@
     <string name="partly_restored">Sebagian dikembalikan</string>
     <string name="restore_all">Kembalikan semua</string>
     <string name="restore_x">Kembalikan %s</string>
+    <string name="trash_what">Tekan panah untuk mengembalikan. Setelah 30 hari, Android menghapusnya sendiri.</string>
+    <string name="back_in">Kembali ke %s</string>
+    <string name="trash_empty">Sampah kosong</string>
     <string name="restore_occupied">Sudah ada file lain dengan nama yang sama di tempat semula. Ganti namanya dulu, lalu coba lagi.</string>
     <string name="restore_gone">Sudah tidak ada di Sampah. Mungkin dikosongkan dari Galeri, atau sudah lewat 30 hari.</string>
     <string name="restore_failed">Android menolak mengembalikannya. Coba lagi, atau kembalikan dari Sampah di Galeri.</string>
@@ -451,32 +509,53 @@
     <string name="unplugged">%s dilepas. Sekarang yang tampil memori internal.</string>
     <string name="internal">Memori internal</string>
 
+    <!-- Layar pertama -->
+    <string name="welcome_title">Lihat apa yang memenuhi HP-mu, lalu hapus yang tidak perlu</string>
+    <string name="welcome_1">Kamu selalu ditanya sebelum ada yang dihapus.</string>
+    <string name="welcome_2">File yang masuk Sampah bisa dikembalikan dalam 30 hari.</string>
+    <string name="welcome_3">Tanpa internet, jadi tidak ada data yang keluar dari HP-mu.</string>
+    <string name="start">Mulai</string>
+    <string name="welcome_ask_title">Nyalakan satu izin</string>
+    <string name="welcome_ask_why">Supaya foto, unduhan, dan file WhatsApp di HP-mu bisa dilihat ukurannya. Tidak ada yang dihapus tanpa persetujuanmu.</string>
+    <string name="welcome_ask_text">Di layar berikutnya, nyalakan tombol seperti ini. Lalu kembali ke DiskPulse.</string>
+    <string name="android_all_files">Izinkan akses untuk mengelola semua file</string>
+    <string name="open_permission">Buka izin</string>
+    <string name="later">Nanti saja</string>
+    <string name="skip">Lewati</string>
+    <string name="next">Lanjut</string>
+    <string name="tour_clean">Sekali tekan untuk yang aman dihapus.</string>
+    <string name="tour_disk">Lihat apa yang memenuhi HP-mu.</string>
+    <string name="tour_files">Pilih sendiri yang mau dihapus.</string>
+    <string name="tour_speed">Hentikan aplikasi yang membebani.</string>
+    <string name="tour_done">Selesai</string>
+
     <!-- Panduan -->
     <string name="example">Contoh</string>
     <string name="example_folder">Rekaman lama</string>
     <string name="example_app">Aplikasi contoh</string>
-    <string name="android_storage">Penyimpanan</string>
+    <string name="android_allow">Izinkan</string>
+    <string name="android_storage">Penyimpanan dan cache</string>
     <string name="android_clear_cache">Hapus cache</string>
     <string name="android_force_stop">Paksa berhenti</string>
     <string name="android_clear_data">Hapus data</string>
-    <string name="not_clear_data">Jangan tekan %1$s</string>
+    <string name="not_clear_data">Jangan tekan %1$s: login dan isi aplikasinya ikut hilang.</string>
     <string name="android_allow_restricted">Izinkan setelan terbatas</string>
     <string name="help_clean_1">Yang aman sudah tercentang. Lepas centangnya kalau ragu.</string>
-    <string name="help_clean_2">Tekan namanya untuk melihat isi dan akibatnya.</string>
-    <string name="help_clean_3">Tekan Bersihkan. Daftarnya ditampilkan sekali lagi sebelum dihapus.</string>
-    <string name="help_cache_1">Tekan aplikasinya. Halaman info aplikasi terbuka.</string>
-    <string name="help_cache_2">Tekan %1$s. Di beberapa HP namanya sedikit berbeda.</string>
-    <string name="help_cache_3">Tekan %1$s, lalu kembali ke sini. %2$s berbeda: itu menghapus login dan isi aplikasinya.</string>
-    <string name="help_disk_1">Makin besar kotaknya, makin banyak ruangnya. Tekan untuk melihat isinya.</string>
-    <string name="help_disk_2">Hapus langsung dari sini. Kamu ditanya dulu.</string>
-    <string name="help_disk_3">Yang bergembok tidak bisa dihapus. Tekan gemboknya untuk tahu alasannya.</string>
-    <string name="help_files_1">Tekan gambar atau dokumennya untuk melihat isinya dulu.</string>
-    <string name="help_files_2">Tekan centangnya untuk memilih. Tahan satu gambar lalu geser untuk memilih banyak sekaligus.</string>
-    <string name="help_files_3">Pilih otomatis mencentang yang tidak perlu dan menyisakan yang terbaik.</string>
-    <string name="help_files_5">Banyak foto? Tekan Geser untuk hapus atau simpan. Yang sudah disimpan tidak ditanyakan lagi.</string>
-    <string name="help_files_4">Tekan Hapus, lalu pilih Ke Sampah atau Hapus permanen.</string>
+    <string name="help_clean_2">Tekan namanya untuk melihat isinya.</string>
+    <string name="help_clean_3">Tekan Bersihkan. Daftarnya tampil sekali lagi sebelum dihapus.</string>
+    <string name="help_clean_ask">Kalau Android bertanya soal cache, pilih izinkan.</string>
+    <string name="help_cache_1">Centang aplikasinya, lalu tekan Bersihkan.</string>
+    <string name="help_cache_2">Halaman tiap aplikasi terbuka bergantian. Tekan %1$s.</string>
+    <string name="help_cache_3">Halamannya tertutup sendiri, lalu lanjut ke aplikasi berikutnya.</string>
+    <string name="help_disk_1">Yang teratas memakan ruang paling banyak. Tekan untuk melihat isinya.</string>
+    <string name="help_disk_2">Di dalamnya, centang yang mau dihapus.</string>
+    <string name="help_disk_3">Yang bergembok tidak bisa dihapus.</string>
+    <string name="help_files_1">Mulai dari atas: yang paling aman dihapus lebih dulu.</string>
+    <string name="help_files_2">Centang, atau pakai mode geser: kiri hapus, kanan simpan.</string>
+    <string name="help_files_3">Pindah kelompok, pilihanmu tetap ada.</string>
     <string name="help_apps_1">Tekan namanya untuk melihat ukuran aplikasi, data, dan cache-nya.</string>
     <string name="help_apps_2">Uninstall menghapus aplikasi beserta datanya.</string>
+    <string name="usage_why">Izin ini untuk melihat ukuran dan cache tiap aplikasi, dan yang bekerja di belakang layar.</string>
     <string name="help_usage_1">Buka akses penggunaan, lalu nyalakan DiskPulse. Kalau tombolnya abu-abu dan tidak bisa digeser, tekan sekali.</string>
     <string name="help_usage_2">Khusus yang abu-abu: buka info aplikasi, tekan ⋮ di kanan atas, lalu %1$s.</string>
     <string name="help_usage_3">Kembali ke akses penggunaan dan nyalakan.</string>
@@ -485,5 +564,8 @@
     <string name="open_app_info">Buka info aplikasi</string>
     <string name="help_history_1">Tekan ⋮ di kanan atas, lalu Riwayat.</string>
     <string name="help_history_2">Buka catatannya, lalu tekan panah di file yang mau dikembalikan.</string>
-    <string name="help_history_note">Yang dihapus permanen tidak bisa dikembalikan.</string>
+    <string name="help_history_note">Yang kamu buang dari Galeri ada di File saya, Sampah. Yang dihapus permanen tidak bisa dikembalikan.</string>
+    <string name="help_speed_1">Yang membebani sudah tercentang. Yang penting, seperti chat dan alarm, dibiarkan.</string>
+    <string name="help_speed_2">Tekan Hentikan.</string>
+    <string name="help_speed_3">Di tiap halaman, tekan %1$s, lalu %2$s. Halamannya tertutup sendiri.</string>
 </resources>
