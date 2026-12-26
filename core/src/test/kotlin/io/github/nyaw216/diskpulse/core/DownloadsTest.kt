@@ -90,12 +90,13 @@ class DownloadsTest {
     }
 
     @Test
-    fun selectingAllLeavesTheNewestInstaller() {
+    fun selectingAllTakesWhatIsOnlyOldAndLeavesTheNewestInstaller() {
         apk("Download/v1.apk", 1)
-        val newest = apk("Download/v2.apk", 2)
-        val all = find().flatten()
-        assertEquals(setOf("Download/v1.apk", "Download/v2.apk"), all.map { it.at }.toSet())
-        assertEquals(all.map { it.file } - newest, all.extras())
+        apk("Download/v2.apk", 2)
+        put("Download/lama.zip", 30_000_000, daysOld = 400)
+        val found = find()
+        assertEquals(setOf("Download/v1.apk", "Download/v2.apk", "Download/lama.zip"), found.shown())
+        assertEquals(setOf("$ROOT/Download/v1.apk", "$ROOT/Download/lama.zip"), found.flatten().extras().map { it.path }.toSet())
     }
 
     @Test
