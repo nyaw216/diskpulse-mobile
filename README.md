@@ -8,7 +8,7 @@ Android 11 or later · 3 MB · Free, no ads, no account · No internet permissio
 
 [Bahasa Indonesia](README.id.md) · [How to install](#install) · [All versions](https://github.com/nyaw216/diskpulse-mobile/releases) · [Windows version](https://github.com/nyaw216/diskpulse-desktop)
 
-![Three DiskPulse screens: how much can be cleaned up, the phone's storage as colored boxes, and all videos from the largest down](docs/images/en/hero.png)
+![Three DiskPulse screens: how much can be cleaned up, what fills the phone from largest to smallest, and My files with the most useful groups first](docs/images/en/hero.png)
 
 *Screenshots on this page use sample data.*
 
@@ -24,44 +24,45 @@ Android 11 or later · 3 MB · Free, no ads, no account · No internet permissio
 **No, if:**
 
 - You use an iPhone, or Android 10 or earlier.
-- You want a RAM booster, a phone cooler, or an antivirus. Android manages memory on its own, and forcing it makes phones slower.
+- You want an antivirus, a phone cooler, or a booster that promises a faster phone. DiskPulse can stop apps that are busy in the background, and it tells you plainly what that changes.
 - You want cleaning that runs on a schedule. DiskPulse only deletes when you ask it to.
 
 ## What you can do
 
 ### Clean up
 
-Open the app and see how much can go. The safe items are already ticked: cache (temporary files apps make again), failed downloads, and installer files for apps you already have. Items with a consequence, such as old chat backups, are left for you to decide. You always see the exact list before anything is deleted.
+Open the app and see how much can go. The safe items are already ticked: failed downloads, installer files for apps you already have, and cache (temporary files that apps make again). The cache of every app is cleared from here in one tap, without going through Settings. Items with a consequence, such as old chat backups, are left for you to decide. You always see the exact list before anything is deleted.
 
 ### Storage
 
-Your whole phone as colored boxes: the bigger the box, the more space it uses. Open any folder, look at its photos and videos, and delete from there.
+What fills your phone, from largest to smallest. One bar shows the whole phone, and every row below has its own bar: the longer it is, the more space it takes. Tap a row to go inside, look at the photos and videos, and tick what you don't need. Anything that can't be deleted sits at the bottom with a lock, and tapping it tells you why.
 
-![Storage as colored boxes, the contents of one folder, and the delete sheet with a choice between the trash and permanent](docs/images/en/disk.png)
+![What fills the phone from largest to smallest, the inside of one folder, and the delete sheet with a choice between the trash and permanent](docs/images/en/disk.png)
 
 ### My files
 
-Nothing is ticked until you tick it. Hold one picture and drag to select many at once, or tick a whole month.
+The groups that free up the most come first, under **Start here**. Nothing is ticked until you tick it. Your selection stays when you move from one group to another, so you can pick from several places, look over the full list, and delete everything at once.
 
-**Lots of photos? Just swipe.** Left to delete, right to keep, one picture at a time. Swiping left only marks a photo, and nothing is deleted until you confirm at the end. Photos you keep aren’t asked about again, so you can stop and continue whenever you like.
-
-| Tab | What it shows |
+| Start here | What it shows |
 | --- | --- |
-| All videos, All photos | Sort by size, date, or name. Watch or view before you delete |
-| All documents | Every PDF, Word, Excel, and text file in one place, with where it is. Tap to open it first |
-| Large files | Files over 100 MB |
-| WhatsApp | Copies of the videos, photos, and documents you sent, and the ones you received. Your messages are not touched |
-| Similar shots | Photos, videos, and screen recordings of the same moment. DiskPulse marks the one worth keeping, and you can compare them |
 | Duplicates | Files that are exactly the same. One copy always stays |
+| Similar photos and videos | Shots and recordings of the same moment. DiskPulse marks the one worth keeping, and you can compare them |
+| Sent on WhatsApp | Copies WhatsApp made when you sent photos, videos, and documents. The original is usually still in your gallery |
 | Old downloads | Archives you already extracted, old installers, and forgotten downloads |
+| Large files | Files over 100 MB |
 
-![Swiping to delete or keep, similar shots with the best one marked, and WhatsApp contents](docs/images/en/files.png)
+Below that are all your videos, photos, documents, and WhatsApp media. Sort them, search them, watch or open them first, or tick a whole month.
 
-### Apps, Speed up, and History
+**Lots of photos? Just swipe.** Left to delete, right to keep, one picture at a time. Swiping left only selects a photo, and nothing is deleted until you confirm. Stop and continue whenever you like, or start over.
+
+![Swiping to delete or keep, similar photos with the best one marked, and the full list of everything selected](docs/images/en/files.png)
+
+### Apps, Speed up, Trash, and History
 
 - **Apps:** the real size of each app and when you last opened it, with an Uninstall button on every row.
-- **Speed up:** the one main reason your phone feels slow, and one button to deal with it. If an app is stuck, it takes you straight to that app’s Force stop button.
-- **History:** everything you have deleted from here. Items in the trash can be restored for 30 days.
+- **Speed up:** the one main reason your phone feels slow, which apps are working in the background, and one button to stop them. Chat, alarm, and VPN apps are left alone unless you tick them.
+- **Trash:** every file in your phone's trash, including the ones you threw away in your gallery. For 30 days, tap the arrow to restore a file. You'll find it under My files.
+- **History:** everything you have deleted from here. Restore it all at once while it is still in the trash.
 
 ![Apps by size, the Speed up page, and History](docs/images/en/more.png)
 
@@ -72,7 +73,7 @@ SD cards and USB drives work too. There is a light and a dark theme, English and
 - **Your photos, videos, and documents,** unless you choose to delete them yourself.
 - **Your WhatsApp messages,** and the latest chat backup.
 - **Folders you lock** in Settings.
-- **Data inside other apps.** Android doesn't allow it, and DiskPulse doesn't look for a way around that.
+- **What is inside other apps,** such as logins, chats, and their settings. Only the cache is cleared, and Android itself deletes it.
 
 ## Install
 
@@ -82,14 +83,14 @@ DiskPulse is not on the Play Store, so Android will ask you a few questions. Tha
 2. **Your browser warns** that the file might be harmful. Choose **Download anyway**.
 3. **Open the file.** If asked, allow your browser to install apps. On OPPO, realme, and OnePlus phones, choose **Package installer**, not App Market.
 4. **Play Protect offers a scan.** Tap **Scan app**, wait, then install.
-5. **Open DiskPulse,** tap **Start checking**, and turn on **All files access**.
+5. **Open DiskPulse.** A short guide shows what each page is for. Then turn on **All files access**.
 
 Want to check the file first? Compare its SHA-256 with the one on the [releases page](https://github.com/nyaw216/diskpulse-mobile/releases).
 
 <details>
 <summary><b>Optional: see the size of each app</b></summary>
 
-Android asks for **Usage access** for this. Because DiskPulse comes from outside the Play Store, the switch is locked at first. In this order:
+Android asks for **Usage access** for this. It also lets **Speed up** see which apps are busy in the background. Because DiskPulse comes from outside the Play Store, the switch is locked at first. In this order:
 
 1. In DiskPulse, open **Apps** and follow the button to the Usage access page.
 2. Tap **DiskPulse** once. A message says access was denied. That is expected.
@@ -106,17 +107,19 @@ The app has an illustrated guide for this. Everything else works without it.
 
 **Why does it need access to all files?** Without it, Android only shows photos and videos, so downloads, documents, and WhatsApp files stay hidden. DiskPulse has no internet permission, so it can't send anything anywhere. You can check this in App info, under Permissions.
 
-**Why didn't my free space go up after deleting?** Files moved to the trash still take up space for 30 days, so you can restore them. To free the space right away, choose **Delete permanently** or empty the trash from the Clean up page.
+**Why didn't my free space go up after deleting?** Files moved to the trash still take up space for 30 days, so you can restore them. To free the space right away, choose **Delete permanently** or empty the trash from the Clean up page. If it was permanent and the space still isn't back, another app, such as your gallery, usually still has the file open. The space follows by itself.
 
-**Why do I have to clear some cache app by app?** Android only lets part of the cache be cleared in one go. The rest is cleared from each app's own page, and DiskPulse takes you there, starting with the largest.
+**Why is some cache left after cleaning?** Android always holds some of it back, so apps don't become slow. To clear that too, choose **Cache by app** and tick the apps. DiskPulse opens each app's page, tells you which button to tap, and closes the page again.
 
 **Why does the cache come back?** Apps make it again as you use them. Space that stays free comes from videos, large files, and apps you no longer use.
+
+**Does stopping apps do any harm?** No data is lost. A stopped app sends no notifications until you open it again, which is why chat and alarm apps are not ticked. Android also restarts some apps by itself. Since Android 14, Google requires you to tap **Force stop** yourself. DiskPulse opens those pages one by one and closes them again.
 
 **If I delete WhatsApp files, do I lose my chats?** No. The messages stay, but the photo or video can no longer be opened from that chat.
 
 **My photos are in Google Photos. Is it safe to delete them?** Be careful: photos deleted from the phone can also disappear from Google Photos. DiskPulse reminds you, but it can't tell which ones are backed up.
 
-**How fast is it?** On an Android 17 emulator with 30,000 files, the full result appears 2.5 seconds after you tap the icon.
+**How fast is it?** On an Android 17 emulator with 25,000 photos, the full result appears less than 3 seconds after you tap the icon.
 
 ## Privacy
 
@@ -133,6 +136,15 @@ Kotlin and Jetpack Compose, with no third-party libraries beyond AndroidX and ko
 - Each file's size and modified time are read again right before it is deleted. If either changed since the check, the file is skipped.
 - What will be deleted is written to the history before it starts, so the report stays correct even if the app is closed halfway.
 - Deleting a set of duplicates always leaves one copy.
+
+</details>
+
+<details>
+<summary>How the cache of other apps is cleared</summary>
+
+- An ordinary app can't open another app's folders. DiskPulse asks for space with `StorageManager.allocateBytes`, and Android clears app caches until there is enough.
+- Android holds part of the cache back, and holds back less when free space runs low. So on Android 13 and later, free space is borrowed for a moment with one temporary file, then returned. That file has no name, so the space comes back by itself even if the app dies halfway.
+- The reported amount is the measured difference in free space, never an estimate.
 
 </details>
 

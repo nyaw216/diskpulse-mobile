@@ -8,7 +8,7 @@ Android 11 atau lebih baru · 3 MB · Gratis, tanpa iklan, tanpa akun · Tidak p
 
 [English](README.md) · [Cara memasang](#memasang) · [Semua versi](https://github.com/nyaw216/diskpulse-mobile/releases) · [Versi Windows](https://github.com/nyaw216/diskpulse-desktop)
 
-![Tiga layar DiskPulse: jumlah yang bisa dibersihkan, isi HP sebagai kotak berwarna, dan semua video dari yang terbesar](docs/images/id/hero.png)
+![Tiga layar DiskPulse: jumlah yang bisa dibersihkan, isi HP dari yang terbesar, dan File saya dengan kelompok paling berguna di atas](docs/images/id/hero.png)
 
 *Gambar di halaman ini memakai data contoh.*
 
@@ -24,44 +24,45 @@ Android 11 atau lebih baru · 3 MB · Gratis, tanpa iklan, tanpa akun · Tidak p
 **Tidak cocok, kalau:**
 
 - Kamu memakai iPhone, atau Android 10 ke bawah.
-- Kamu mencari pembersih RAM, pendingin HP, atau antivirus. Android sudah mengatur RAM sendiri, dan memaksanya justru membuat HP lebih lambat.
+- Kamu mencari antivirus, pendingin HP, atau booster yang menjanjikan HP ngebut. DiskPulse bisa menghentikan aplikasi yang sibuk di belakang layar, dan jujur soal apa yang berubah sesudahnya.
 - Kamu ingin HP dibersihkan otomatis terjadwal. DiskPulse hanya menghapus kalau kamu yang meminta.
 
 ## Yang bisa kamu lakukan
 
 ### Bersihkan
 
-Buka, lalu lihat berapa yang bisa dibersihkan. Yang aman sudah dicentang: cache (simpanan sementara aplikasi), unduhan gagal, dan file pemasang yang aplikasinya sudah terpasang. Yang ada akibatnya, seperti cadangan chat lama, kamu yang putuskan. Daftar persisnya selalu muncul dulu sebelum ada yang dihapus.
+Buka, lalu lihat berapa yang bisa dibersihkan. Yang aman sudah dicentang: unduhan gagal, file pemasang yang aplikasinya sudah terpasang, dan cache (simpanan sementara yang dibuat lagi oleh aplikasinya). Cache semua aplikasi dibersihkan sekali tekan dari sini, tanpa pindah ke Setelan. Yang ada akibatnya, seperti cadangan chat lama, kamu yang putuskan. Daftar persisnya selalu muncul dulu sebelum ada yang dihapus.
 
 ### Isi HP
 
-Seluruh isi HP sebagai kotak berwarna: makin besar kotaknya, makin banyak ruangnya. Masuk ke folder mana pun, lihat foto dan videonya, lalu hapus dari situ.
+Apa yang memenuhi HP-mu, dari yang terbesar. Satu batang menggambarkan seluruh HP, dan tiap baris di bawahnya punya batang sendiri: makin panjang, makin banyak ruangnya. Tekan satu baris untuk masuk, lihat foto dan videonya, lalu centang yang tidak perlu. Yang tidak bisa dihapus dikumpulkan di bawah dengan gembok, dan alasannya muncul saat ditekan.
 
-![Isi HP sebagai kotak berwarna, isi satu folder, dan lembar hapus dengan pilihan Sampah atau permanen](docs/images/id/disk.png)
+![Isi HP dari yang terbesar, isi satu folder, dan lembar hapus dengan pilihan Sampah atau permanen](docs/images/id/disk.png)
 
 ### File saya
 
-Tidak ada yang tercentang sebelum kamu yang memilih. Tahan satu gambar lalu geser untuk memilih banyak sekaligus, atau centang satu bulan penuh.
+Kelompok yang paling melegakan ada di atas, di bawah tulisan **Mulai dari sini**. Tidak ada yang tercentang sebelum kamu yang memilih. Pilihanmu tetap ada saat pindah kelompok, jadi kamu bisa memilih dari beberapa tempat, melihat daftar lengkapnya, lalu menghapus semuanya sekaligus.
 
-**Banyak foto? Geser saja.** Kiri untuk hapus, kanan untuk simpan, satu gambar sekali lihat. Yang digeser ke kiri baru ditandai, dan dihapus setelah kamu mengonfirmasinya di akhir. Yang sudah disimpan tidak ditanyakan lagi, jadi bisa dilanjutkan kapan saja.
-
-| Tab | Isinya |
+| Mulai dari sini | Isinya |
 | --- | --- |
-| Semua video, Semua foto | Diurutkan menurut ukuran, tanggal, atau nama. Bisa ditonton dulu sebelum dihapus |
-| Semua dokumen | Semua PDF, Word, Excel, dan file teks di satu tempat, lengkap dengan letaknya. Tekan untuk membukanya dulu |
-| File besar | File di atas 100 MB |
-| WhatsApp | Salinan video, foto, dan dokumen yang pernah kamu kirim, dan yang kamu terima. Isi chat-nya tidak disentuh |
-| Beruntun | Foto, video, dan rekaman layar dari momen yang sama. DiskPulse menandai yang sebaiknya disimpan, dan kamu bisa membandingkannya |
 | File kembar | File yang isinya sama persis. Satu salinan selalu dibiarkan |
+| Foto dan video mirip | Foto dan rekaman dari momen yang sama. DiskPulse menandai yang sebaiknya disimpan, dan kamu bisa membandingkannya |
+| Kiriman WhatsApp | Salinan yang dibuat WhatsApp saat kamu mengirim foto, video, dan dokumen. Aslinya biasanya masih ada di galeri |
 | Unduhan lama | Arsip yang sudah diekstrak, file pemasang lama, dan unduhan yang terlupakan |
+| File besar | File di atas 100 MB |
 
-![Mode geser untuk hapus atau simpan, foto beruntun dengan yang terbaik ditandai, dan isi WhatsApp](docs/images/id/files.png)
+Di bawahnya ada semua video, foto, dokumen, dan media WhatsApp. Bisa diurutkan, dicari, ditonton atau dibuka dulu, dan dicentang satu bulan penuh.
 
-### Aplikasi, Percepat, dan Riwayat
+**Banyak foto? Geser saja.** Kiri untuk hapus, kanan untuk simpan, satu gambar sekali lihat. Yang digeser ke kiri baru dipilih, dan tidak ada yang dihapus sebelum kamu mengonfirmasinya. Bisa berhenti dan dilanjutkan kapan saja, atau diulangi dari awal.
+
+![Mode geser untuk hapus atau simpan, foto mirip dengan yang terbaik ditandai, dan daftar lengkap yang dipilih](docs/images/id/files.png)
+
+### Aplikasi, Percepat, Sampah, dan Riwayat
 
 - **Aplikasi:** ukuran sebenarnya dan kapan terakhir dibuka, dengan tombol Uninstall di tiap baris.
-- **Percepat:** satu penyebab utama kalau HP terasa lambat, dan satu tombol untuk mengatasinya. Kalau ada aplikasi yang macet, dari sini kamu langsung diantar ke tombol Paksa berhenti miliknya.
-- **Riwayat:** semua yang pernah kamu hapus dari sini. Yang ada di Sampah bisa dikembalikan selama 30 hari.
+- **Percepat:** satu penyebab utama kalau HP terasa lambat, aplikasi apa saja yang bekerja di belakang layar, dan satu tombol untuk menghentikannya. Aplikasi chat, alarm, dan VPN dibiarkan, kecuali kamu yang mencentangnya.
+- **Sampah:** semua file di Sampah HP-mu, termasuk yang kamu buang lewat Galeri. Selama 30 hari, tekan panahnya untuk mengembalikan satu file. Halamannya ada di File saya.
+- **Riwayat:** semua yang pernah kamu hapus dari sini, dan bisa dikembalikan sekaligus selama masih di Sampah.
 
 ![Daftar aplikasi menurut ukuran, halaman Percepat, dan Riwayat](docs/images/id/more.png)
 
@@ -72,7 +73,7 @@ Kartu SD dan flashdisk juga bisa diperiksa. Ada tema terang dan gelap, bahasa In
 - **Foto, video, dan dokumenmu,** kecuali kamu sendiri yang memilih menghapusnya.
 - **Isi chat WhatsApp,** dan cadangan chat yang terbaru.
 - **Folder yang kamu kunci** di Setelan.
-- **Data di dalam aplikasi lain.** Android tidak mengizinkannya, dan DiskPulse tidak mencari jalan memutar.
+- **Isi aplikasi lain,** seperti login, chat, dan pengaturannya. Yang dibersihkan hanya cache, dan Android sendiri yang menghapusnya.
 
 ## Memasang
 
@@ -82,14 +83,14 @@ DiskPulse belum ada di Play Store, jadi Android akan bertanya beberapa kali. Itu
 2. **Browser memperingatkan** bahwa filenya mungkin berbahaya (*File might be harmful*). Pilih **Download anyway**.
 3. **Buka filenya.** Kalau diminta, izinkan browser memasang aplikasi. Di HP OPPO, realme, dan OnePlus, pilih **Package installer**, bukan App Market.
 4. **Play Protect menawarkan pemindaian.** Tekan **Scan app**, tunggu, lalu pasang.
-5. **Buka DiskPulse,** tekan **Mulai periksa**, lalu nyalakan **Akses semua file**.
+5. **Buka DiskPulse.** Panduan singkat menjelaskan kegunaan tiap halaman. Setelah itu, nyalakan **Akses semua file**.
 
 Ingin memeriksa filenya dulu? Cocokkan SHA-256-nya dengan yang tertulis di [halaman rilis](https://github.com/nyaw216/diskpulse-mobile/releases).
 
 <details>
 <summary><b>Tambahan: melihat ukuran tiap aplikasi</b></summary>
 
-Untuk ini, Android meminta izin **Akses penggunaan**. Karena DiskPulse dipasang dari luar Play Store, tombolnya terkunci dulu. Urutannya:
+Untuk ini, Android meminta izin **Akses penggunaan**. Izin yang sama membuat **Percepat** bisa melihat aplikasi yang sibuk di belakang layar. Karena DiskPulse dipasang dari luar Play Store, tombolnya terkunci dulu. Urutannya:
 
 1. Di DiskPulse, buka **Aplikasi**, lalu ikuti tombolnya ke halaman Akses penggunaan.
 2. Tekan **DiskPulse** sekali. Muncul pesan bahwa aksesnya ditolak. Memang begitu.
@@ -106,17 +107,19 @@ Panduan bergambarnya ada di dalam aplikasi. Tanpa izin ini, semua fitur lain tet
 
 **Kenapa butuh akses semua file?** Tanpa itu, Android hanya memperlihatkan foto dan video, sehingga unduhan, dokumen, dan file WhatsApp tidak terlihat. DiskPulse tidak punya izin internet, jadi tidak bisa mengirim apa pun ke mana pun. Kamu bisa memeriksanya di Info aplikasi, bagian Izin.
 
-**Kenapa ruangnya belum bertambah setelah kuhapus?** File yang dipindahkan ke Sampah masih memakan tempat selama 30 hari, supaya bisa dikembalikan. Untuk langsung lega, pilih **Hapus permanen** atau kosongkan Sampah di **Bersihkan**.
+**Kenapa ruangnya belum bertambah setelah kuhapus?** File yang dipindahkan ke Sampah masih memakan tempat selama 30 hari, supaya bisa dikembalikan. Untuk langsung lega, pilih **Hapus permanen** atau kosongkan Sampah di **Bersihkan**. Kalau sudah permanen tetapi belum lega juga, biasanya aplikasi lain seperti galeri masih membuka filenya. Ruangnya menyusul sendiri.
 
-**Kenapa sebagian cache harus dibersihkan satu per satu?** Android hanya mengizinkan sebagian cache dibersihkan sekaligus. Sisanya dibersihkan dari halaman tiap aplikasi, dan DiskPulse mengantarmu ke sana dari yang terbesar.
+**Kenapa masih ada cache yang tersisa?** Android selalu menahan sebagian supaya aplikasi tidak jadi lambat. Kalau mau sampai habis, pilih **Cache per aplikasi** lalu centang aplikasinya. DiskPulse membukakan halaman tiap aplikasi, menyebutkan tombol yang perlu ditekan, lalu menutupnya lagi.
 
 **Kenapa cache-nya muncul lagi?** Aplikasi membuatnya lagi selagi dipakai. Ruang yang tetap lega datang dari video, file besar, dan aplikasi yang sudah tidak kamu pakai.
+
+**Menghentikan aplikasi ada ruginya?** Tidak ada data yang hilang. Aplikasi yang dihentikan tidak mengirim notifikasi sampai kamu membukanya lagi, karena itu aplikasi chat dan alarm tidak dicentang. Sebagian aplikasi juga dijalankan lagi sendiri oleh Android. Mulai Android 14, Google mewajibkan tombol **Paksa berhenti** ditekan sendiri. DiskPulse membukakan halamannya satu per satu, lalu menutupnya lagi.
 
 **Kalau kuhapus file WhatsApp, chat-nya hilang?** Tidak. Pesannya tetap ada, tetapi foto atau videonya tidak bisa dibuka lagi dari chat itu.
 
 **Fotoku ada di Google Foto. Aman dihapus?** Hati-hati: foto yang dihapus dari HP bisa ikut terhapus dari Google Foto. DiskPulse mengingatkanmu, tetapi tidak bisa tahu mana yang sudah tersimpan di sana.
 
-**Seberapa cepat?** Di HP tiruan Android 17 berisi 30.000 file, seluruh hasilnya muncul 2,5 detik setelah ikonnya ditekan.
+**Seberapa cepat?** Di HP tiruan Android 17 berisi 25.000 foto, seluruh hasilnya muncul kurang dari 3 detik setelah ikonnya ditekan.
 
 ## Privasi
 
@@ -133,6 +136,15 @@ Kotlin dan Jetpack Compose, tanpa pustaka pihak ketiga selain AndroidX dan kotli
 - Ukuran dan waktu ubah tiap file dibaca ulang tepat sebelum dihapus. Kalau berubah sejak diperiksa, file itu dilewati.
 - Yang akan dihapus ditulis ke riwayat sebelum dimulai, jadi laporannya tetap benar walaupun aplikasinya ditutup di tengah jalan.
 - Menghapus satu kelompok file kembar selalu menyisakan satu salinan.
+
+</details>
+
+<details>
+<summary>Cara cache aplikasi lain dibersihkan</summary>
+
+- Aplikasi biasa tidak bisa membuka folder aplikasi lain. DiskPulse meminta ruang lewat `StorageManager.allocateBytes`, dan Android melepas cache aplikasi sampai ruangnya cukup.
+- Android menahan sebagian cache, dan yang ditahan mengecil saat ruang kosong menipis. Karena itu, di Android 13 ke atas ruang kosong dipinjam sebentar dengan satu file sementara, lalu dikembalikan. File itu tidak punya nama, jadi ruangnya kembali sendiri walaupun aplikasinya mati di tengah jalan.
+- Yang dilaporkan adalah selisih ruang kosong yang diukur, bukan perkiraan.
 
 </details>
 

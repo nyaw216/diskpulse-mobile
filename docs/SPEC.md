@@ -2,7 +2,7 @@
 
 **Siapa dan masalahnya.** Siapa pun yang HP Android-nya penuh dan takut salah hapus, dari yang awam sampai yang teknis.
 
-**Alur utama.** Buka → Mulai periksa → izinkan akses file → lihat berapa yang bisa dibersihkan → Bersihkan, atau pilih sendiri video dan file besar → hapus ke Sampah atau permanen → kembalikan dari Riwayat bila berubah pikiran.
+**Alur utama.** Buka → panduan singkat → izinkan akses file → lihat berapa yang bisa dibersihkan → Bersihkan, atau pilih sendiri di File saya dan Isi HP → lihat semua yang dipilih → hapus ke Sampah atau permanen → kembalikan dari Sampah atau Riwayat bila berubah pikiran.
 
 **Kriteria terima**
 1. Setelah izin diberikan, jumlah yang bisa dibersihkan muncul dalam 10 detik di HP kelas menengah.
@@ -15,8 +15,20 @@
 8. Angka di judul, tombol, dan konfirmasi selalu sama, dan hanya menghitung yang benar-benar bisa dihapus tombol itu.
 9. Ketukan beruntun pada tombol hapus mana pun tidak menghapus apa pun tanpa konfirmasi yang terbaca.
 10. Tetap lancar dengan 25.000 foto: membuka, mencari, memilih semua, memindahkan ke Sampah, dan menghentikannya di tengah jalan.
+11. Pilihan dari beberapa kelompok dan folder tersimpan bersama, bisa dilihat dan dibatalkan di satu layar, lalu dihapus sekaligus. Tidak ada file yang terhapus tanpa pernah tampil di layar itu.
+12. Cache semua aplikasi dibersihkan tanpa meninggalkan aplikasi, dan yang dilaporkan adalah ruang kosong yang diukur. Ruang yang dipinjam selalu kembali, juga bila aplikasinya ditinggal atau dimatikan.
+13. Bila Android mewajibkan tombolnya ditekan pengguna, halamannya terbuka tepat di sana dan tertutup sendiri. Tidak ada yang harus dicari di Setelan.
+14. Di mode geser, tulisan muncul di sisi yang sama dengan arah gesernya, geseran cepat beruntun semuanya terhitung, dan bisa diulang dari awal kapan saja. Tombol hapusnya hanya mengenai kelompok yang sedang dipilah.
+15. Percepat tidak membahas penyimpanan, kecuali bila hampir habis.
+16. Panduan tampil lebih dulu saat aplikasi pertama kali dibuka.
+17. Baris-baris di Isi HP dijumlahkan sama dengan ruang yang terpakai, dan baris teratasnya selalu bisa dibuka.
+18. Tombol hapus selalu menyebut apa yang akan kena, juga bila yang dipilih ada di halaman lain.
+19. Isi Sampah bisa dilihat dan dikembalikan satu per satu, juga yang dibuang lewat aplikasi lain. Yang dikembalikan menyebut foldernya.
+20. Akibat menghapus (bisa dikembalikan atau tidak, hilang juga dari chat atau tidak) terbaca tanpa menggulir di layar 360×640 dengan huruf sampai 130%. Di atas itu, akibatnya tetap di urutan pertama.
+21. Tulisan punya kontras minimal 4,5:1 (WCAG) dan sekitar 60 (APCA) di kedua tema. Batang dan ikon yang membawa arti minimal 3:1.
+22. Tidak ada keadaan yang disebut baik sebelum diperiksa.
 
-**Tidak termasuk.** RAM booster, antivirus, pendingin, pembersihan terjadwal, unggah ke cloud, fitur root, izin aksesibilitas.
+**Tidak termasuk.** Pembersih RAM palsu, antivirus, pendingin, pembersihan terjadwal, unggah ke cloud, fitur root, izin aksesibilitas.
 
 **Data.** Setelan, folder terkunci, riwayat, dan sidik foto yang sudah disimpan di mode geser, hanya di HP itu. Bila hilang, file pengguna tidak terpengaruh.
 
