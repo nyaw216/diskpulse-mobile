@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -85,7 +86,8 @@ fun PastPage() {
     Column(Modifier.fillMaxSize()) {
         TitleBar(t(R.string.history), back = true)
         if (jobs.isEmpty()) return@Column Blank(R.drawable.ic_history, t(R.string.empty_history), t(R.string.empty_history_text))
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
+        val list = rememberLazyListState()
+        LazyColumn(Modifier.fillMaxSize().bar(list), list, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
             for ((_, same) in jobs.groupBy { Instant.ofEpochMilli(it.time).atZone(ZoneId.systemDefault()).toLocalDate() }) {
                 item { Heading(day(same[0].time), Modifier.padding(start = 4.dp, top = 8.dp)) }
                 item {
@@ -120,8 +122,10 @@ fun TrashPage() {
     val all = found?.clean.orEmpty().filter { it.rule == Rule.TRASH }
     Column(Modifier.fillMaxSize()) {
         TitleBar(t(R.string.clean_trash), back = true)
+        if (!pulse.filesAllowed || found == null) return@Column Unread()
         if (files.isEmpty()) return@Column Blank(R.drawable.ic_trash_2, t(R.string.trash_empty))
-        LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
+        val list = rememberLazyListState()
+        LazyColumn(Modifier.weight(1f).bar(list), list, PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
             item {
                 Column(Modifier.padding(bottom = 12.dp), Arrangement.spacedBy(6.dp)) {
                     Text(if (here.isEmpty()) t(R.string.trash_empty) else sz(here.sumOf { it.size }), style = MaterialTheme.typography.headlineMedium)
@@ -158,7 +162,8 @@ fun PastJobPage(id: Long) {
     val roots = pulse.volumes.map { it.root }
     Column(Modifier.fillMaxSize()) {
         TitleBar(name(job), back = true)
-        LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
+        val list = rememberLazyListState()
+        LazyColumn(Modifier.weight(1f).bar(list), list, PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
             item {
                 Column(Modifier.padding(bottom = 12.dp), Arrangement.spacedBy(6.dp)) {
                     if (job.removed > 0) Text(sz(job.removed), style = MaterialTheme.typography.headlineMedium)

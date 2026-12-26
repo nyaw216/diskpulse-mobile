@@ -15,6 +15,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -110,7 +111,8 @@ fun PickedPage() {
     Column(Modifier.fillMaxSize()) {
         TitleBar(t(R.string.picked_title), back = true) { if (pulse.picked.isNotEmpty()) Quiet(t(R.string.unpick), color = ink.text) { pulse.clearPicks() } }
         if (kinds.isEmpty()) return@Column Blank(R.drawable.ic_list_checks, t(R.string.picked_none))
-        LazyVerticalGrid(GridCells.Adaptive(340.dp), Modifier.weight(1f), contentPadding = PaddingValues(start = 8.dp, end = 16.dp, bottom = 24.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        val grid = rememberLazyGridState()
+        LazyVerticalGrid(GridCells.Adaptive(340.dp), Modifier.weight(1f).bar(grid), grid, contentPadding = PaddingValues(start = 8.dp, end = 16.dp, bottom = 24.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             for ((kind, files) in kinds) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     val name = kindName(kind, files.size)

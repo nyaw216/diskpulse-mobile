@@ -25,7 +25,6 @@ class DeckTest {
         deck().run { choose(Choice.KEEP); choose(Choice.DELETE); choose(Choice.DELETE) }
         choices.remove("b")
         val again = deck()
-        assertEquals(2, again.sorted().values.sum())
         again.resume()
         assertEquals(listOf("b", "d", "e"), again.names())
         assertEquals("b", again.card?.name)
@@ -39,7 +38,7 @@ class DeckTest {
         again.restart()
         assertEquals(listOf("a", "b", "c", "d", "e"), again.names())
         assertEquals("a", again.card?.name)
-        assertEquals("pilihan lama berlaku sampai diganti", 5, again.sorted().values.sum())
+        assertEquals("pilihan lama berlaku sampai diganti", 5, choices.size)
     }
 
     @Test fun `pilihan bisa diganti, dan urungkan mengembalikan pilihan yang lama`() {

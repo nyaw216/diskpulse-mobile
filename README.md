@@ -61,7 +61,7 @@ Below that are all your videos, photos, documents, and WhatsApp media. Sort them
 
 - **Apps:** the real size of each app and when you last opened it, with an Uninstall button on every row.
 - **Speed up:** the one main reason your phone feels slow, which apps are working in the background, and one button to stop them. Chat, alarm, and VPN apps are left alone unless you tick them.
-- **Trash:** every file in your phone's trash, including the ones you threw away in your gallery. For 30 days, tap the arrow to restore a file. You'll find it under My files.
+- **Trash:** every file in your phone's trash, including the ones you threw away in your gallery. For 30 days, tap the arrow to restore a file. Open it from ⋮ or My files.
 - **History:** everything you have deleted from here. Restore it all at once while it is still in the trash.
 
 ![Apps by size, the Speed up page, and History](docs/images/en/more.png)
@@ -90,14 +90,13 @@ Want to check the file first? Compare its SHA-256 with the one on the [releases 
 <details>
 <summary><b>Optional: see the size of each app</b></summary>
 
-Android asks for **Usage access** for this. It also lets **Speed up** see which apps are busy in the background. Because DiskPulse comes from outside the Play Store, the switch is locked at first. In this order:
+Android asks for **Usage access** for this. It also lets **Speed up** see which apps are busy in the background. Clearing cache does not need it.
 
-1. In DiskPulse, open **Apps** and follow the button to the Usage access page.
-2. Tap **DiskPulse** once. A message says access was denied. That is expected.
-3. Open **App info** for DiskPulse, tap **⋮** at the top right, then **Allow restricted settings**.
-4. Go back to Usage access and turn it on.
+In DiskPulse, open **Apps** and tap **Allow**. Since Android 15, this permission is locked at first for apps from outside the Play Store. DiskPulse opens the three pages for you, one after another:
 
-The app has an illustrated guide for this. Everything else works without it.
+1. **Tap the switch.** Android refuses. That is expected, and the next step only appears after it. Then go back.
+2. **Tap ⋮ at the top right**, then **Allow restricted settings**. Then go back.
+3. **Turn on the switch.** The page closes by itself.
 
 </details>
 
@@ -109,11 +108,11 @@ The app has an illustrated guide for this. Everything else works without it.
 
 **Why didn't my free space go up after deleting?** Files moved to the trash still take up space for 30 days, so you can restore them. To free the space right away, choose **Delete permanently** or empty the trash from the Clean up page. If it was permanent and the space still isn't back, another app, such as your gallery, usually still has the file open. The space follows by itself.
 
-**Why is some cache left after cleaning?** Android always holds some of it back, so apps don't become slow. To clear that too, choose **Cache by app** and tick the apps. DiskPulse opens each app's page, tells you which button to tap, and closes the page again.
+**Why is some cache left after cleaning?** Apps start making it again right away, so it never stays at zero. If a lot is still left, **Cache by app** appears: tick the apps, and DiskPulse opens their pages one after another. You only tap one button, and each page closes by itself.
 
 **Why does the cache come back?** Apps make it again as you use them. Space that stays free comes from videos, large files, and apps you no longer use.
 
-**Does stopping apps do any harm?** No data is lost. A stopped app sends no notifications until you open it again, which is why chat and alarm apps are not ticked. Android also restarts some apps by itself. Since Android 14, Google requires you to tap **Force stop** yourself. DiskPulse opens those pages one by one and closes them again.
+**Does stopping apps do any harm?** No data is lost. A stopped app sends no notifications until you open it again, which is why chat and alarm apps are not ticked. Android also restarts some apps by itself. Since Android 14, Google requires you to tap **Force stop** yourself. DiskPulse opens those pages one after another, and each one closes by itself once you tap the button.
 
 **If I delete WhatsApp files, do I lose my chats?** No. The messages stay, but the photo or video can no longer be opened from that chat.
 
@@ -143,7 +142,8 @@ Kotlin and Jetpack Compose, with no third-party libraries beyond AndroidX and ko
 <summary>How the cache of other apps is cleared</summary>
 
 - An ordinary app can't open another app's folders. DiskPulse asks for space with `StorageManager.allocateBytes`, and Android clears app caches until there is enough.
-- Android holds part of the cache back, and holds back less when free space runs low. So on Android 13 and later, free space is borrowed for a moment with one temporary file, then returned. That file has no name, so the space comes back by itself even if the app dies halfway.
+- Android always holds part of the cache back. So free space is borrowed for a moment with one temporary file in DiskPulse's own cache folder. Android counts it as the part it holds back, and releases the cache of every other app. The space is returned right away. That file has no name, so the space comes back by itself even if the app dies halfway.
+- Example on an OPPO Find X9: 6.38 GB freed in about 30 seconds, with one tap.
 - The reported amount is the measured difference in free space, never an estimate.
 
 </details>

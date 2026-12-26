@@ -24,7 +24,6 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -45,6 +44,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.LifecycleStartEffect
 import io.github.nyaw216.diskpulse.core.Slow
 import io.github.nyaw216.diskpulse.core.slowCause
 import java.text.NumberFormat
@@ -75,7 +75,9 @@ fun SpeedPage() {
         unread = read == null
         pulse.busy = read.orEmpty()
     }
-    DisposableEffect(Unit) { onDispose { pulse.eased = null } }
+    // Hasilnya hanya untuk saat itu.
+    LifecycleStartEffect(Unit) { onStopOrDispose { pulse.eased = null } }
+    val again = { pulse.eased = null; pulse.loadApps() }
 
     val busy = pulse.busy
     val (working, recent) = busy.orEmpty().partition { it.load != null }
@@ -100,18 +102,19 @@ fun SpeedPage() {
     val scroll = rememberLazyListState()
     LaunchedEffect(pulse.eased) { if (pulse.eased != null) scroll.animateScrollToItem(0) } // Hasilnya di paling atas.
     Column(Modifier.fillMaxSize()) {
-        TitleBar(t(R.string.tab_speed), help = Topic.SPEED)
+        TitleBar(t(R.string.tab_speed), help = Topic.SPEED) { Again(pulse.counting, again) }
         if (busy == null) return@Column Column(Modifier.padding(16.dp), Arrangement.spacedBy(12.dp)) {
             Muted(t(R.string.checking))
             LinearProgressIndicator(Modifier.fillMaxWidth(), ink.green, ink.raised)
         }
-        if (LocalConfiguration.current.screenWidthDp >= 840) Row(Modifier.weight(1f)) {
-            Column(Modifier.weight(.45f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), Arrangement.spacedBy(16.dp)) { head(); action?.invoke() }
-            LazyColumn(Modifier.weight(.55f).fillMaxHeight(), contentPadding = padding, content = list)
-        } else {
-            LazyColumn(Modifier.weight(1f), scroll, padding) { item { head() }; list() }
-            action?.let { BottomBar { it() } }
+        val wide = LocalConfiguration.current.screenWidthDp >= 840
+        Fresh({ pulse.counting }, again, Modifier.weight(1f)) {
+            if (wide) Row {
+                Column(Modifier.weight(.45f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), Arrangement.spacedBy(16.dp)) { head(); action?.invoke() }
+                LazyColumn(Modifier.weight(.55f).fillMaxHeight().bar(scroll), scroll, padding, content = list)
+            } else LazyColumn(Modifier.fillMaxSize().bar(scroll), scroll, padding) { item { head() }; list() }
         }
+        if (!wide) action?.let { BottomBar { it() } }
     }
 }
 

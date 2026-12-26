@@ -7,7 +7,7 @@
 **Kriteria terima**
 1. Setelah izin diberikan, jumlah yang bisa dibersihkan muncul dalam 10 detik di HP kelas menengah.
 2. Menghapus video ke Sampah lalu mengembalikannya dari Riwayat menghasilkan file yang sama persis di tempat semula.
-3. Menolak setiap izin tetap memberi layar yang berguna dan jalan untuk berubah pikiran.
+3. Menolak setiap izin tetap memberi layar yang berguna dan jalan untuk berubah pikiran. Halaman izin tertutup sendiri begitu sakelarnya menyala. Membersihkan cache dan melihat ukurannya tidak membutuhkan akses penggunaan.
 4. Aplikasi ditutup sistem di tengah penghapusan: saat dibuka lagi, laporannya sesuai keadaan sebenarnya.
 5. Ukuran per aplikasi sama dengan Setelan Android.
 6. Seluruh aplikasi tersedia dalam bahasa Indonesia dan Inggris, dan tetap terbaca di huruf 200%.
@@ -17,7 +17,7 @@
 10. Tetap lancar dengan 25.000 foto: membuka, mencari, memilih semua, memindahkan ke Sampah, dan menghentikannya di tengah jalan.
 11. Pilihan dari beberapa kelompok dan folder tersimpan bersama, bisa dilihat dan dibatalkan di satu layar, lalu dihapus sekaligus. Tidak ada file yang terhapus tanpa pernah tampil di layar itu.
 12. Cache semua aplikasi dibersihkan tanpa meninggalkan aplikasi, dan yang dilaporkan adalah ruang kosong yang diukur. Ruang yang dipinjam selalu kembali, juga bila aplikasinya ditinggal atau dimatikan.
-13. Bila Android mewajibkan tombolnya ditekan pengguna, halamannya terbuka tepat di sana dan tertutup sendiri. Tidak ada yang harus dicari di Setelan.
+13. Bila Android mewajibkan tombolnya ditekan pengguna, halamannya terbuka tepat di sana, tertutup sendiri, dan yang berikutnya terbuka sendiri. Kembali tanpa menekan berarti aplikasi itu dilewati. Tidak ada yang harus dicari di Setelan, dan tidak ada yang harus dilanjutkan dengan tangan.
 14. Di mode geser, tulisan muncul di sisi yang sama dengan arah gesernya, geseran cepat beruntun semuanya terhitung, dan bisa diulang dari awal kapan saja. Tombol hapusnya hanya mengenai kelompok yang sedang dipilah.
 15. Percepat tidak membahas penyimpanan, kecuali bila hampir habis.
 16. Panduan tampil lebih dulu saat aplikasi pertama kali dibuka.
@@ -27,10 +27,13 @@
 20. Akibat menghapus (bisa dikembalikan atau tidak, hilang juga dari chat atau tidak) terbaca tanpa menggulir di layar 360×640 dengan huruf sampai 130%. Di atas itu, akibatnya tetap di urutan pertama.
 21. Tulisan punya kontras minimal 4,5:1 (WCAG) dan sekitar 60 (APCA) di kedua tema. Batang dan ikon yang membawa arti minimal 3:1.
 22. Tidak ada keadaan yang disebut baik sebelum diperiksa.
+23. Daftar yang lebih panjang dari layarnya selalu menampilkan batang tipis di kanan: seberapa panjang, dan sudah sampai mana.
+24. Lima halaman utama bisa diperiksa ulang dengan menarik ke bawah, dan selalu juga lewat tombol.
+25. Yang dicentang di File saya dan Isi HP tetap tercentang setelah aplikasinya ditutup Android, selama filenya tidak berubah. Yang centangnya dilepas di Bersihkan juga tetap terlepas.
 
 **Tidak termasuk.** Pembersih RAM palsu, antivirus, pendingin, pembersihan terjadwal, unggah ke cloud, fitur root, izin aksesibilitas.
 
-**Data.** Setelan, folder terkunci, riwayat, dan sidik foto yang sudah disimpan di mode geser, hanya di HP itu. Bila hilang, file pengguna tidak terpengaruh.
+**Data.** Setelan, folder terkunci, riwayat, yang centangnya dilepas di Bersihkan, dan sidik file yang dicentang atau disimpan di mode geser (bukan namanya), hanya di HP itu. Bila hilang, file pengguna tidak terpengaruh.
 
 **Risiko terbesar.** Salah hapus. Setiap penghapusan lewat satu penjaga (`Guard`), dibaca ulang tepat sebelum dihapus, dan ditulis ke riwayat sebelum dimulai.
 

@@ -61,7 +61,7 @@ Di bawahnya ada semua video, foto, dokumen, dan media WhatsApp. Bisa diurutkan, 
 
 - **Aplikasi:** ukuran sebenarnya dan kapan terakhir dibuka, dengan tombol Uninstall di tiap baris.
 - **Percepat:** satu penyebab utama kalau HP terasa lambat, aplikasi apa saja yang bekerja di belakang layar, dan satu tombol untuk menghentikannya. Aplikasi chat, alarm, dan VPN dibiarkan, kecuali kamu yang mencentangnya.
-- **Sampah:** semua file di Sampah HP-mu, termasuk yang kamu buang lewat Galeri. Selama 30 hari, tekan panahnya untuk mengembalikan satu file. Halamannya ada di File saya.
+- **Sampah:** semua file di Sampah HP-mu, termasuk yang kamu buang lewat Galeri. Selama 30 hari, tekan panahnya untuk mengembalikan satu file. Buka dari ⋮ atau File saya.
 - **Riwayat:** semua yang pernah kamu hapus dari sini, dan bisa dikembalikan sekaligus selama masih di Sampah.
 
 ![Daftar aplikasi menurut ukuran, halaman Percepat, dan Riwayat](docs/images/id/more.png)
@@ -90,14 +90,13 @@ Ingin memeriksa filenya dulu? Cocokkan SHA-256-nya dengan yang tertulis di [hala
 <details>
 <summary><b>Tambahan: melihat ukuran tiap aplikasi</b></summary>
 
-Untuk ini, Android meminta izin **Akses penggunaan**. Izin yang sama membuat **Percepat** bisa melihat aplikasi yang sibuk di belakang layar. Karena DiskPulse dipasang dari luar Play Store, tombolnya terkunci dulu. Urutannya:
+Untuk ini, Android meminta izin **Akses penggunaan**. Izin yang sama membuat **Percepat** bisa melihat aplikasi yang sibuk di belakang layar. Membersihkan cache tidak membutuhkannya.
 
-1. Di DiskPulse, buka **Aplikasi**, lalu ikuti tombolnya ke halaman Akses penggunaan.
-2. Tekan **DiskPulse** sekali. Muncul pesan bahwa aksesnya ditolak. Memang begitu.
-3. Buka **Info aplikasi** DiskPulse, tekan **⋮** di kanan atas, lalu **Izinkan setelan terbatas** (*Allow restricted settings*).
-4. Kembali ke Akses penggunaan, lalu nyalakan.
+Di DiskPulse, buka **Aplikasi**, lalu tekan **Izinkan**. Sejak Android 15, izin ini terkunci dulu untuk aplikasi dari luar Play Store. DiskPulse membukakan tiga halamannya berurutan:
 
-Panduan bergambarnya ada di dalam aplikasi. Tanpa izin ini, semua fitur lain tetap jalan.
+1. **Tekan sakelarnya.** Android menolak. Memang begitu, dan langkah berikutnya baru muncul setelah ini. Lalu kembali.
+2. **Tekan ⋮ di kanan atas**, lalu **Izinkan setelan terbatas** (*Allow restricted settings*). Lalu kembali.
+3. **Nyalakan sakelarnya.** Halamannya tertutup sendiri.
 
 </details>
 
@@ -109,11 +108,11 @@ Panduan bergambarnya ada di dalam aplikasi. Tanpa izin ini, semua fitur lain tet
 
 **Kenapa ruangnya belum bertambah setelah kuhapus?** File yang dipindahkan ke Sampah masih memakan tempat selama 30 hari, supaya bisa dikembalikan. Untuk langsung lega, pilih **Hapus permanen** atau kosongkan Sampah di **Bersihkan**. Kalau sudah permanen tetapi belum lega juga, biasanya aplikasi lain seperti galeri masih membuka filenya. Ruangnya menyusul sendiri.
 
-**Kenapa masih ada cache yang tersisa?** Android selalu menahan sebagian supaya aplikasi tidak jadi lambat. Kalau mau sampai habis, pilih **Cache per aplikasi** lalu centang aplikasinya. DiskPulse membukakan halaman tiap aplikasi, menyebutkan tombol yang perlu ditekan, lalu menutupnya lagi.
+**Kenapa masih ada cache yang tersisa?** Aplikasi mulai membuatnya lagi begitu dibersihkan, jadi tidak pernah benar-benar nol. Kalau sisanya masih banyak, muncul pilihan **Cache per aplikasi**: centang aplikasinya, lalu DiskPulse membukakan halamannya bergantian. Kamu cukup menekan satu tombol, halamannya tertutup sendiri.
 
 **Kenapa cache-nya muncul lagi?** Aplikasi membuatnya lagi selagi dipakai. Ruang yang tetap lega datang dari video, file besar, dan aplikasi yang sudah tidak kamu pakai.
 
-**Menghentikan aplikasi ada ruginya?** Tidak ada data yang hilang. Aplikasi yang dihentikan tidak mengirim notifikasi sampai kamu membukanya lagi, karena itu aplikasi chat dan alarm tidak dicentang. Sebagian aplikasi juga dijalankan lagi sendiri oleh Android. Mulai Android 14, Google mewajibkan tombol **Paksa berhenti** ditekan sendiri. DiskPulse membukakan halamannya satu per satu, lalu menutupnya lagi.
+**Menghentikan aplikasi ada ruginya?** Tidak ada data yang hilang. Aplikasi yang dihentikan tidak mengirim notifikasi sampai kamu membukanya lagi, karena itu aplikasi chat dan alarm tidak dicentang. Sebagian aplikasi juga dijalankan lagi sendiri oleh Android. Mulai Android 14, Google mewajibkan tombol **Paksa berhenti** ditekan sendiri. DiskPulse membukakan halamannya bergantian, dan tiap halaman tertutup sendiri setelah tombolnya kamu tekan.
 
 **Kalau kuhapus file WhatsApp, chat-nya hilang?** Tidak. Pesannya tetap ada, tetapi foto atau videonya tidak bisa dibuka lagi dari chat itu.
 
@@ -143,7 +142,8 @@ Kotlin dan Jetpack Compose, tanpa pustaka pihak ketiga selain AndroidX dan kotli
 <summary>Cara cache aplikasi lain dibersihkan</summary>
 
 - Aplikasi biasa tidak bisa membuka folder aplikasi lain. DiskPulse meminta ruang lewat `StorageManager.allocateBytes`, dan Android melepas cache aplikasi sampai ruangnya cukup.
-- Android menahan sebagian cache, dan yang ditahan mengecil saat ruang kosong menipis. Karena itu, di Android 13 ke atas ruang kosong dipinjam sebentar dengan satu file sementara, lalu dikembalikan. File itu tidak punya nama, jadi ruangnya kembali sendiri walaupun aplikasinya mati di tengah jalan.
+- Android selalu menahan sebagian cache. Karena itu, ruang kosong dipinjam sebentar dengan satu file sementara di folder cache DiskPulse sendiri. Android menghitungnya sebagai cache yang ditahan, sehingga cache aplikasi lain dilepas semua. Pinjamannya langsung dikembalikan. File itu tidak punya nama, jadi ruangnya kembali sendiri walaupun aplikasinya mati di tengah jalan.
+- Contoh di OPPO Find X9: 6,38 GB lega dalam sekitar 30 detik, sekali tekan.
 - Yang dilaporkan adalah selisih ruang kosong yang diukur, bukan perkiraan.
 
 </details>

@@ -86,17 +86,12 @@ private fun Pulse.deck(files: List<FileRec>) = Deck(files, ::choice) { file, cho
     if (choice == Choice.KEEP) kept.add(file) else kept.remove(listOf(file))
 }
 
-/** Menghitung yang sudah dipilah di luar utas utama, lalu memutuskan: langsung mulai, bertanya, atau selesai. */
+/** Langsung ke yang belum dipilah. Yang dipilah sebelumnya bisa dilihat lagi dari halaman akhirnya. */
 private suspend fun Pulse.prepare(sort: Over.Sort) {
-    val (deck, done) = withContext(Dispatchers.Default) {
-        val deck = deck(sort.files)
-        val done = deck.sorted()
-        if (done.values.sum() == sort.files.size) deck.resume()
+    sort.deck = withContext(Dispatchers.Default) {
         sort.own // Disusun di sini, bukan saat menggambar.
-        deck to done
+        deck(sort.files).apply { resume() }
     }
-    sort.done = done.takeIf { it.isNotEmpty() && it.values.sum() < sort.files.size }
-    sort.deck = deck
     sort.turn++
 }
 
@@ -105,7 +100,6 @@ private suspend fun Pulse.prepare(sort: Over.Sort) {
 @Composable
 fun SortPage(sort: Over.Sort) = PulseTheme(Theme.DARK, LocalLanguage.current) {
     val pulse = LocalPulse.current
-    val scope = rememberCoroutineScope()
     LaunchedEffect(sort) { if (sort.deck == null) pulse.prepare(sort) }
     LifecycleStartEffect(Unit) { onStopOrDispose { pulse.saveKept() } }
     val deck = sort.deck
@@ -113,8 +107,7 @@ fun SortPage(sort: Over.Sort) = PulseTheme(Theme.DARK, LocalLanguage.current) {
     // Dipegang selama satu kartu: pilihan dicatat seketika, tetapi layarnya baru berganti setelah kartunya keluar.
     val at = remember(deck, turn) { deck?.at ?: 0 }
     val cards = remember(deck, turn) { deck?.cards.orEmpty() }
-    val asked = sort.done
-    val playing = deck != null && asked == null && at < cards.size
+    val playing = deck != null && at < cards.size
     // Yang dipilih di kelompok lain tidak terlihat dari sini, jadi tidak ikut dihitung dan tidak ikut dihapus.
     val marked by remember(sort) { derivedStateOf { if (sort.deck == null) emptyList() else pulse.picked.values.filter { it in sort.own } } }
     val delete = { pulse.ask(Asking(marked, emptyList(), Page.FILES)) }
@@ -130,7 +123,7 @@ fun SortPage(sort: Over.Sort) = PulseTheme(Theme.DARK, LocalLanguage.current) {
                 IconTap(R.drawable.ic_arrow_left, t(R.string.back)) { pulse.back() }
                 if (playing) Text(t(R.string.n_of_m, count(at + 1), count(cards.size)), Modifier.padding(horizontal = 4.dp).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
             }
-            if (playing || deck != null && asked != null) {
+            if (playing) {
                 // Tempatnya sudah disediakan, supaya kartunya tidak bergeser saat pilihan pertama dibuat.
                 val any = marked.isNotEmpty()
                 Secondary(t(R.string.delete_some, count(marked.size)) + "\n" + sz(marked.sumOf { it.size }), if (any) Modifier else Modifier.alpha(0f).clearAndSetSemantics {}, R.drawable.ic_trash_2, ink.red, any && !pulse.settling, delete)
@@ -140,23 +133,6 @@ fun SortPage(sort: Over.Sort) = PulseTheme(Theme.DARK, LocalLanguage.current) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when {
                 deck == null -> CircularProgressIndicator(Modifier.align(Alignment.Center), Color.White)
-                asked != null -> Middle {
-                    Blank(R.drawable.ic_gallery_horizontal, t(R.string.swipe_sorted, listOfNotNull(asked[Choice.DELETE]?.let { t(R.string.n_delete, count(it)) }, asked[Choice.KEEP]?.let { t(R.string.n_keep, count(it)) }).joinToString())) {
-                        Choices {
-                            Primary(t(R.string.swipe_resume, count(sort.files.size - asked.values.sum())), Modifier.fillMaxWidth()) {
-                                val from = sort.deck ?: return@Primary
-                                sort.deck = null
-                                sort.done = null
-                                scope.launch {
-                                    withContext(Dispatchers.Default) { from.resume() }
-                                    sort.deck = from
-                                    sort.turn++
-                                }
-                            }
-                            Secondary(t(R.string.start_over), Modifier.fillMaxWidth()) { deck.restart(); sort.done = null; sort.turn++ }
-                        }
-                    }
-                }
                 playing -> Cards(sort, deck, cards, at, undo)
                 else -> End(sort, marked, delete, undo)
             }

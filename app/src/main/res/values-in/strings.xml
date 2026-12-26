@@ -83,7 +83,6 @@
     <string name="need_files_text">Tanpa izin ini, DiskPulse tidak bisa melihat apa yang memenuhi HP-mu.</string>
     <string name="need_usage_title">Lihat ukuran tiap aplikasi</string>
     <string name="need_usage_text">Android meminta izin Akses penggunaan untuk ini.</string>
-    <string name="show_how">Lihat caranya</string>
     <string name="allowed">Diizinkan</string>
     <string name="not_allowed">Belum diizinkan</string>
     <string name="files_access">Akses semua file</string>
@@ -106,7 +105,7 @@
     </plurals>
     <string name="all_clean">Sudah bersih</string>
     <string name="only_empty">Tinggal folder kosong</string>
-    <string name="not_checked">Belum diperiksa</string>
+    <string name="not_checked">File belum diperiksa</string>
     <string name="amount_plus_cache">%s + cache</string>
     <string name="cache_word">Cache</string>
     <string name="used">%s terpakai</string>
@@ -121,9 +120,8 @@
     <string name="clean_forever">Dihapus permanen.</string>
     <string name="app_cache">Cache aplikasi</string>
     <string name="app_cache_what">Simpanan sementara yang dibuat lagi saat dibutuhkan. Login dan isi aplikasi tetap.</string>
-    <string name="cache_total">Semuanya %s. Android yang menentukan berapa yang dilepas.</string>
     <string name="cache_held">Android masih menahan %s. Bagian itu dibersihkan per aplikasi.</string>
-    <string name="see_size">Lihat ukurannya</string>
+    <string name="see_size">Lihat tiap aplikasi</string>
     <string name="clean_apk">File APK bekas</string>
     <string name="clean_apk_what">File pemasang aplikasi yang sudah ada di HP ini.</string>
     <string name="clean_failed">Unduhan gagal</string>
@@ -156,10 +154,10 @@
     <string name="rounds_how">Halamannya terbuka bergantian dan tertutup sendiri.</string>
     <string name="rounds_start">Mulai</string>
     <string name="rounds_press">Tekan %1$s (%2$d dari %3$d)</string>
-    <string name="rounds_so_far">%1$s dari %2$s selesai</string>
-    <string name="rounds_go_on">Lanjut ke %s</string>
+    <string name="rounds_soon">%s, terbuka sebentar lagi</string>
     <string name="rounds_enough">Cukup</string>
-    <string name="rounds_paused">Berhenti sebentar karena kamu kembali ke sini.</string>
+    <string name="rounds_channel">Membuka halaman Android</string>
+    <string name="twice">%s dua kali</string>
 
     <!-- Hasil -->
     <string name="deleting">Menghapus…</string>
@@ -381,13 +379,9 @@
     <string name="swipe_open">Geser untuk hapus atau simpan</string>
     <string name="swipe_hint">Geser ke kiri hanya memilih, belum menghapus.</string>
     <string name="swipe_done">Semuanya sudah dipilah</string>
-    <string name="swipe_sorted">Sudah ditandai: %s</string>
-    <string name="n_delete">%s hapus</string>
-    <string name="n_keep">%s simpan</string>
-    <string name="swipe_resume">Lanjut ke %s sisanya</string>
     <string name="kept_badge">Disimpan</string>
     <string name="swipe_marked">%1$s dipilih, %2$s</string>
-    <string name="start_over">Ulangi dari awal</string>
+    <string name="start_over">Lihat semuanya lagi</string>
     <string name="delete">Hapus</string>
     <string name="keep">Simpan</string>
     <string name="delete_some">Hapus %s</string>
@@ -517,7 +511,7 @@
     <string name="start">Mulai</string>
     <string name="welcome_ask_title">Nyalakan satu izin</string>
     <string name="welcome_ask_why">Supaya foto, unduhan, dan file WhatsApp di HP-mu bisa dilihat ukurannya. Tidak ada yang dihapus tanpa persetujuanmu.</string>
-    <string name="welcome_ask_text">Di layar berikutnya, nyalakan tombol seperti ini. Lalu kembali ke DiskPulse.</string>
+    <string name="welcome_ask_text">Di layar berikutnya, nyalakan tombol seperti ini. Halamannya tertutup sendiri.</string>
     <string name="android_all_files">Izinkan akses untuk mengelola semua file</string>
     <string name="open_permission">Buka izin</string>
     <string name="later">Nanti saja</string>
@@ -543,7 +537,6 @@
     <string name="help_clean_1">Yang aman sudah tercentang. Lepas centangnya kalau ragu.</string>
     <string name="help_clean_2">Tekan namanya untuk melihat isinya.</string>
     <string name="help_clean_3">Tekan Bersihkan. Daftarnya tampil sekali lagi sebelum dihapus.</string>
-    <string name="help_clean_ask">Kalau Android bertanya soal cache, pilih izinkan.</string>
     <string name="help_cache_1">Centang aplikasinya, lalu tekan Bersihkan.</string>
     <string name="help_cache_2">Halaman tiap aplikasi terbuka bergantian. Tekan %1$s.</string>
     <string name="help_cache_3">Halamannya tertutup sendiri, lalu lanjut ke aplikasi berikutnya.</string>
@@ -556,12 +549,11 @@
     <string name="help_apps_1">Tekan namanya untuk melihat ukuran aplikasi, data, dan cache-nya.</string>
     <string name="help_apps_2">Uninstall menghapus aplikasi beserta datanya.</string>
     <string name="usage_why">Izin ini untuk melihat ukuran dan cache tiap aplikasi, dan yang bekerja di belakang layar.</string>
-    <string name="help_usage_1">Buka akses penggunaan, lalu nyalakan DiskPulse. Kalau tombolnya abu-abu dan tidak bisa digeser, tekan sekali.</string>
-    <string name="help_usage_2">Khusus yang abu-abu: buka info aplikasi, tekan ⋮ di kanan atas, lalu %1$s.</string>
-    <string name="help_usage_3">Kembali ke akses penggunaan dan nyalakan.</string>
-    <string name="help_usage_plain">Buka akses penggunaan, pilih DiskPulse, lalu nyalakan.</string>
-    <string name="open_usage">Buka akses penggunaan</string>
-    <string name="open_app_info">Buka info aplikasi</string>
+    <string name="unlock_1">Tekan sakelarnya. Android menolak dulu, itu wajar. Lalu kembali.</string>
+    <string name="unlock_2">Tekan ⋮ di kanan atas, lalu %1$s. Kalau sudah, kembali.</string>
+    <string name="unlock_3">Nyalakan sakelarnya. Halamannya tertutup sendiri.</string>
+    <string name="unlock_why">Android mengunci izin ini dulu untuk aplikasi yang tidak dipasang dari Play Store.</string>
+    <string name="turn_on">Nyalakan sakelar DiskPulse. Halamannya tertutup sendiri.</string>
     <string name="help_history_1">Tekan ⋮ di kanan atas, lalu Riwayat.</string>
     <string name="help_history_2">Buka catatannya, lalu tekan panah di file yang mau dikembalikan.</string>
     <string name="help_history_note">Yang kamu buang dari Galeri ada di File saya, Sampah. Yang dihapus permanen tidak bisa dikembalikan.</string>

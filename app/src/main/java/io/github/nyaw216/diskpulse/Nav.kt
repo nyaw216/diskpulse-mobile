@@ -7,7 +7,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import io.github.nyaw216.diskpulse.core.Choice
 import io.github.nyaw216.diskpulse.core.CleanItem
 import io.github.nyaw216.diskpulse.core.Deck
 import io.github.nyaw216.diskpulse.core.FileRec
@@ -54,8 +53,6 @@ sealed interface Over {
     /** Mode geser. `deck` null selama yang sudah dipilah dihitung. */
     class Sort(val files: List<FileRec>) : Over {
         var deck by mutableStateOf<Deck?>(null)
-        /** Yang sudah dipilah, selama masih ditanyakan mau lanjut atau ulang. */
-        var done by mutableStateOf<Map<Choice, Int>?>(null)
         /** Untuk mengenali yang dipilih dari sini di antara isi keranjang. */
         val own by lazy { files.toHashSet() }
         /** Naik tiap kartunya berganti, karena `Deck` sendiri tidak bisa diamati. */

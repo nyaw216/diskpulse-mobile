@@ -126,8 +126,9 @@ fun HelpPage(start: Topic?) {
     val topics = Topic.entries.filter { (it != Topic.USAGE || !pulse.usageAllowed) && (it != Topic.CACHE || pulse.usageAllowed) }
     var topic by rememberSaveable { mutableStateOf(start?.takeIf { it in topics } ?: topics[0]) }
     Column(Modifier.fillMaxSize()) {
-        TitleBar(t(R.string.guide), back = true)
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup().padding(horizontal = 16.dp), Arrangement.spacedBy(8.dp)) { for (it in topics) Chip(topicName(it), null, it == topic, follow = true) { topic = it } }
+        // Yang datang untuk menyalakan izinnya hanya butuh langkahnya.
+        TitleBar(t(if (start == Topic.USAGE) R.string.usage_access else R.string.guide), back = true)
+        if (start != Topic.USAGE) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup().padding(horizontal = 16.dp), Arrangement.spacedBy(8.dp)) { for (it in topics) Chip(topicName(it), null, it == topic, follow = true) { topic = it } }
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 16.dp), Arrangement.spacedBy(20.dp)) {
             TopicHelp(topic)
         }
@@ -171,16 +172,14 @@ private fun CleanHelp() {
         Marked(3) { Primary(t(R.string.clean_amount, sz(320_000_000)), Modifier.fillMaxWidth()) {} }
     }
     Steps(t(R.string.help_clean_1), t(R.string.help_clean_2), t(R.string.help_clean_3))
-    // Sampai Android 12, melepas cache selalu lewat pertanyaan dari Android.
-    if (Build.VERSION.SDK_INT < 33) Muted(t(R.string.help_clean_ask))
 }
 
 @Composable
 private fun CacheHelp() {
     val context = LocalContext.current
-    val buttons = remember { context.buttonsOf(Errand.CACHE) }
+    val pressing = remember { context.pressing(Errand.CACHE) }
     RoundsHelp(Errand.CACHE)
-    Steps(t(R.string.help_cache_1), t(R.string.help_cache_2, buttons.joinToString(" → ")), t(R.string.help_cache_3))
+    Steps(t(R.string.help_cache_1), t(R.string.help_cache_2, pressing), t(R.string.help_cache_3))
 }
 
 @Composable
@@ -203,8 +202,10 @@ private fun SpeedHelp() {
             Secondary(buttons[1], Modifier.weight(1f)) {}
         }
     }
-    if (Build.VERSION.SDK_INT >= 34) Steps(t(R.string.help_speed_1), t(R.string.help_speed_2), t(R.string.help_speed_3, buttons[0], buttons[1])) else Steps(t(R.string.help_speed_1), t(R.string.help_speed_2))
-    Muted(t(R.string.stop_effect))
+    if (Build.VERSION.SDK_INT >= 34) {
+        Steps(t(R.string.help_speed_1), t(R.string.help_speed_2), t(R.string.help_speed_3, buttons[0], buttons[1]))
+        Muted(t(R.string.stop_effect))
+    } else Steps(t(R.string.help_speed_1), t(R.string.help_speed_2))
 }
 
 @Composable
@@ -262,8 +263,10 @@ private fun AppsHelp() {
 
 @Composable
 private fun UsageHelp() {
+    val pulse = LocalPulse.current
     val context = LocalContext.current
-    val restricted = Build.VERSION.SDK_INT >= 33
+    val activity = LocalActivity.current as MainActivity
+    val locked = pulse.usageLocked
     Text(t(R.string.usage_why), color = ink.muted, style = MaterialTheme.typography.bodyLarge)
     Picture {
         Marked(1) {
@@ -275,13 +278,11 @@ private fun UsageHelp() {
                 }
             }
         }
-        if (restricted) Marked(2, Modifier.align(Alignment.End)) { Sheet(Modifier.widthIn(max = 260.dp)) { Row(Modifier.padding(14.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) { Glyph(R.drawable.ic_ellipsis_vertical, ink.text); Text(android(R.string.android_allow_restricted), style = MaterialTheme.typography.bodyLarge) } } }
+        if (locked) Marked(2, Modifier.align(Alignment.End)) { Sheet(Modifier.widthIn(max = 260.dp)) { Row(Modifier.padding(14.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) { Glyph(R.drawable.ic_ellipsis_vertical, ink.text); Text(remember { context.allowRestricted() }, style = MaterialTheme.typography.bodyLarge) } } }
     }
-    if (restricted) Steps(t(R.string.help_usage_1), t(R.string.help_usage_2, android(R.string.android_allow_restricted)), t(R.string.help_usage_3)) else Steps(t(R.string.help_usage_plain))
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Primary(t(R.string.open_usage), Modifier.fillMaxWidth()) { context.askUsage() }
-        if (restricted) Secondary(t(R.string.open_app_info), Modifier.fillMaxWidth()) { context.openApp(context.packageName) }
-    }
+    Steps(*(if (locked) 0..2 else 2..2).map { context.unlockStep(it) }.toTypedArray())
+    if (locked) Muted(t(R.string.unlock_why))
+    Primary(t(R.string.rounds_start), Modifier.fillMaxWidth()) { if (locked) activity.unlockUsage() else activity.askUsage() }
 }
 
 @Composable
@@ -306,7 +307,7 @@ fun Welcome() {
     var asking by rememberSaveable { mutableStateOf(false) }
     var touring by rememberSaveable { mutableStateOf(false) }
     val english = LocalLanguage.current.language == "en"
-    val grant: () -> Unit = { pulse.start(); context.askFiles() }
+    val grant: () -> Unit = { pulse.start(); (activity as MainActivity).askFiles() }
     if (touring) return Tour(back = { touring = false }) { pulse.guide(); touring = false; if (pulse.filesAllowed) pulse.start() else asking = true }
     BackHandler(asking) { asking = false }
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing), horizontalAlignment = Alignment.CenterHorizontally) {

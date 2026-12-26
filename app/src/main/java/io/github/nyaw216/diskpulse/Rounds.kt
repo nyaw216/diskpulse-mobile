@@ -1,12 +1,18 @@
 package io.github.nyaw216.diskpulse
 
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.Service
 import android.app.usage.StorageStatsManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
+import android.content.pm.ServiceInfo
 import android.content.res.Resources
 import android.net.Uri
+import android.os.Build
 import android.os.Process
 import androidx.activity.compose.LocalActivity
 import androidx.annotation.StringRes
@@ -45,8 +51,10 @@ class Rounds(val errand: Errand, val apps: List<AppInfo>, val before: Long, priv
         private set
     var settled by mutableIntStateOf(0)
         private set
-    var begun by mutableStateOf(false)
     var running by mutableStateOf(false)
+    /** Pengguna kembali tanpa menekan tombolnya: sebentar lagi yang berikutnya terbuka, kecuali sudah cukup. */
+    var skipped by mutableStateOf(false)
+    var enough by mutableStateOf(false)
 
     val next: AppInfo? get() = apps.getOrNull(at)
     val done: Int get() = already + settled
@@ -55,6 +63,34 @@ class Rounds(val errand: Errand, val apps: List<AppInfo>, val before: Long, priv
     fun passed(ok: Boolean) {
         if (ok) settled++
         at++
+    }
+}
+
+/**
+ * Berjalan selama halaman Setelan terbuka. Tanpa ini DiskPulse dibekukan sekitar sepuluh detik setelah tidak terlihat,
+ * jadi tombol yang ditekan sesudahnya tidak ketahuan dan halamannya tidak tertutup.
+ */
+class RoundsService : Service() {
+    override fun onBind(intent: Intent?) = null
+
+    override fun onStartCommand(intent: Intent?, flags: Int, id: Int): Int {
+        val words = inLanguage(Prefs(this).locale)
+        getSystemService(NotificationManager::class.java).createNotificationChannel(NotificationChannel(CHANNEL, words.getString(R.string.rounds_channel), NotificationManager.IMPORTANCE_LOW))
+        val notice = Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_notification).setContentTitle(words.getString(R.string.rounds_channel)).setContentText(words.getString(R.string.rounds_how)).build()
+        try {
+            if (Build.VERSION.SDK_INT >= 34) startForeground(NOTICE, notice, ServiceInfo.FOREGROUND_SERVICE_TYPE_SHORT_SERVICE) else startForeground(NOTICE, notice)
+        } catch (_: IllegalStateException) {
+            stopSelf() // Ditolak Android. Antreannya tetap jalan, hanya bisa berhenti bila halamannya dibiarkan lama.
+        }
+        return START_NOT_STICKY
+    }
+
+    /** Batas dari Android, sekitar tiga menit. */
+    override fun onTimeout(id: Int) = stopSelf()
+
+    private companion object {
+        const val CHANNEL = "rounds"
+        const val NOTICE = 2
     }
 }
 
@@ -93,46 +129,66 @@ fun Context.settingsWord(name: String, @StringRes own: Int): String {
 const val SETTINGS = "com.android.settings"
 
 /** Tombol yang dicari di tiap halaman, berurutan. */
-fun Context.buttonsOf(errand: Errand): List<String> = if (errand == Errand.STOP) listOf(settingsWord("force_stop", R.string.android_force_stop), Resources.getSystem().getString(android.R.string.ok))
+fun Context.buttonsOf(errand: Errand): List<String> = if (errand == Errand.STOP) settingsWord("force_stop", R.string.android_force_stop).let { listOf(it, if (Build.MANUFACTURER.lowercase() in OPPO) it else Resources.getSystem().getString(android.R.string.ok)) }
 else listOfNotNull(if (hasCachePage()) null else settingsWord("storage_settings_for_app", R.string.android_storage), settingsWord("clear_cache_btn_text", R.string.android_clear_cache))
+
+/** ColorOS, realme UI, dan OxygenOS mengulang nama tombolnya di pertanyaan sesudahnya, bukan "OK". */
+private val OPPO = setOf("oppo", "realme", "oneplus")
+
+/** "Hapus cache", "Paksa berhenti → OK", atau "Paksa berhenti dua kali". */
+fun Context.pressing(errand: Errand): String = buttonsOf(errand).let { if (it.size > it.toSet().size) getString(R.string.twice, it[0]) else it.joinToString(" → ") }
 
 /** Tombol di sebelahnya yang menghapus isi aplikasi. */
 fun Context.dangerButton(): String = settingsWord("clear_user_data_text", R.string.android_clear_data)
 
-/** Penjelasan sebelum mulai, kemajuan di sela dua halaman, dan lembar lanjutan bila pengguna kembali di tengah jalan. */
+/** Penjelasan sebelum mulai, lalu kemajuan di sela dua halaman. */
 @Composable
 fun RoundsUi(rounds: Rounds) {
     val pulse = LocalPulse.current
     val activity = LocalActivity.current as MainActivity
-    when {
-        rounds.running -> Dialog({}, DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false)) {
-            Surface(shape = MaterialTheme.shapes.large, color = ink.sheet, contentColor = ink.text, modifier = Modifier.widthIn(max = 420.dp)) {
-                Column(Modifier.padding(24.dp), Arrangement.spacedBy(16.dp)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                        val app = rounds.next ?: rounds.apps.last()
-                        AppIcon(app.pkg, 44.dp)
-                        Column {
-                            Text(app.label, maxLines = 2, style = MaterialTheme.typography.titleLarge)
-                            Muted(t(R.string.n_of_m, count((rounds.at + 1).coerceAtMost(rounds.apps.size)), count(rounds.apps.size)))
-                        }
-                    }
-                    LinearProgressIndicator({ rounds.at.toFloat() / rounds.apps.size }, Modifier.fillMaxWidth(), ink.green, ink.raised, drawStopIndicator = {})
+    if (rounds.running) {
+        val app = rounds.next ?: rounds.apps.last()
+        Between(app.label, rounds.at.coerceAtMost(rounds.apps.size - 1), rounds.apps.size, rounds.skipped, t(R.string.rounds_enough), { rounds.enough = true }) { AppIcon(app.pkg, 44.dp) }
+    } else BottomSheet(
+        t(if (LocalContext.current.buttonsOf(rounds.errand).size > 1) R.string.rounds_two else R.string.rounds_one), { pulse.rounds = null },
+        main = { modifier, hide -> Primary(t(R.string.rounds_start), modifier) { hide { activity.go(rounds) } } },
+        other = { modifier, hide -> Quiet(t(R.string.cancel), modifier, ink.text) { hide { pulse.rounds = null } } },
+    ) { RoundsHelp(rounds.errand) }
+}
+
+/** Di sela dua halaman: apa berikutnya, dan jalan untuk berhenti. `at` mulai dari 0. */
+@Composable
+private fun Between(title: String, at: Int, of: Int, soon: Boolean, stopText: String, stop: () -> Unit, lead: @Composable () -> Unit) = Dialog(stop, DialogProperties(dismissOnClickOutside = false)) {
+    Surface(shape = MaterialTheme.shapes.large, color = ink.sheet, contentColor = ink.text, modifier = Modifier.widthIn(max = 420.dp)) {
+        Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 12.dp), Arrangement.spacedBy(16.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                lead()
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(title, style = MaterialTheme.typography.titleMedium)
+                    val part = t(R.string.n_of_m, count(at + 1), count(of))
+                    Muted(if (soon) t(R.string.rounds_soon, part) else part)
                 }
             }
-        }
-        !rounds.begun -> BottomSheet(
-            t(if (LocalContext.current.buttonsOf(rounds.errand).size > 1) R.string.rounds_two else R.string.rounds_one), { pulse.rounds = null },
-            main = { modifier, hide -> Primary(t(R.string.rounds_start), modifier) { hide { activity.go(rounds) } } },
-            other = { modifier, hide -> Quiet(t(R.string.cancel), modifier, ink.text) { hide { pulse.rounds = null } } },
-        ) { RoundsHelp(rounds.errand) }
-        else -> rounds.next?.let { next ->
-            BottomSheet(
-                t(R.string.rounds_so_far, count(rounds.settled), count(rounds.apps.size)), { pulse.finish(rounds) },
-                main = { modifier, hide -> Primary(t(R.string.rounds_go_on, next.label), modifier) { hide { activity.go(rounds) } } },
-                other = { modifier, hide -> Quiet(t(R.string.rounds_enough), modifier, ink.text) { hide { pulse.finish(rounds) } } },
-            ) { Muted(t(R.string.rounds_paused)) }
+            LinearProgressIndicator({ at.toFloat() / of }, Modifier.fillMaxWidth(), ink.green, ink.raised, drawStopIndicator = {})
+            Quiet(stopText, Modifier.fillMaxWidth(), ink.text, onClick = stop)
         }
     }
+}
+
+/** Pilihan di balik ⋮ pada info aplikasi. */
+fun Context.allowRestricted() = settingsWord("app_restricted_settings_lockscreen_title", R.string.android_allow_restricted)
+
+/** Yang harus dilakukan di tiap halaman sampai akses penggunaannya menyala, mulai dari 0. */
+fun Context.unlockStep(n: Int): String = when (n) {
+    0 -> getString(R.string.unlock_1)
+    1 -> getString(R.string.unlock_2, allowRestricted())
+    else -> getString(R.string.unlock_3)
+}
+
+@Composable
+fun UnlockUi(at: Int) {
+    val pulse = LocalPulse.current
+    Between(LocalContext.current.unlockStep(at), at, 3, true, t(R.string.cancel), { pulse.unlocking = null }) { Step(at + 1) }
 }
 
 /** Tombolnya digambar seperti di Setelan, jadi yang dicari langsung dikenali. */

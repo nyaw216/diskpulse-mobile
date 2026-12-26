@@ -33,11 +33,11 @@ class Prefs(context: Context) {
     var guided: Boolean by flag("guided")
     /** Kapan cache semua aplikasi terakhir dibersihkan dari sini. */
     var cacheCleared: Long by number("cacheCleared")
-    /** Cache yang tetap ada setelah dibersihkan, bila HP ini menahan lebih banyak dari perhitungan. Jumlah itu tidak dijanjikan lagi. */
-    var cacheHeld: Long by number("cacheHeld")
-    var locked: Set<String>
-        get() = store.getStringSet("locked", null).orEmpty().toSet()
-        set(value) = store.edit().putStringSet("locked", value).apply()
+    /** Cache yang tersisa setelah terakhir dibersihkan. Jumlah itu tidak dijanjikan lagi. */
+    var cacheStays: Long by number("cacheStays")
+    var locked: Set<String> by names("locked")
+    /** Yang centangnya dilepas di Bersihkan. */
+    var skipped: Set<String> by names("skipped")
 
     /** Bahasa Indonesia bila bahasa atau wilayah HP-nya Indonesia. */
     val locale: Locale
@@ -57,6 +57,11 @@ class Prefs(context: Context) {
     private fun number(key: String) = object : kotlin.properties.ReadWriteProperty<Any, Long> {
         override fun getValue(thisRef: Any, property: kotlin.reflect.KProperty<*>) = store.getLong(key, 0)
         override fun setValue(thisRef: Any, property: kotlin.reflect.KProperty<*>, value: Long) = store.edit().putLong(key, value).apply()
+    }
+
+    private fun names(key: String) = object : kotlin.properties.ReadWriteProperty<Any, Set<String>> {
+        override fun getValue(thisRef: Any, property: kotlin.reflect.KProperty<*>) = store.getStringSet(key, null).orEmpty().toSet()
+        override fun setValue(thisRef: Any, property: kotlin.reflect.KProperty<*>, value: Set<String>) = store.edit().putStringSet(key, value).apply()
     }
 
     private fun text(key: String, default: String) = object : kotlin.properties.ReadWriteProperty<Any, String> {

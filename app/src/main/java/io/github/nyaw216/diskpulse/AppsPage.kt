@@ -6,6 +6,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInstaller
+import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -22,6 +23,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -63,7 +65,7 @@ fun AppsPage() {
     // Yang bawaan HP tidak bisa di-uninstall, jadi baru muncul saat dicari.
     val listed = if (query.isBlank()) mine else pulse.apps?.filter { it.launchable && it.pkg != context.packageName }
     Column(Modifier.fillMaxSize()) {
-        TitleBar(t(R.string.tab_apps), help = Topic.APPS)
+        TitleBar(t(R.string.tab_apps), help = Topic.APPS) { Again(pulse.counting, pulse::loadApps) }
         if (mine == null || listed == null) return@Column Column(Modifier.padding(16.dp), Arrangement.spacedBy(12.dp)) {
             Muted(t(R.string.checking))
             LinearProgressIndicator(Modifier.fillMaxWidth(), ink.green, ink.raised)
@@ -75,7 +77,8 @@ fun AppsPage() {
                 AppSort.NAME -> compareBy { it.label.lowercase() }
             },
         )
-        LazyVerticalGrid(GridCells.Adaptive(360.dp), Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        val grid = rememberLazyGridState()
+        Fresh({ pulse.counting }, pulse::loadApps) { LazyVerticalGrid(GridCells.Adaptive(360.dp), Modifier.fillMaxSize().bar(grid), grid, PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             if (!usage) item(span = { GridItemSpan(maxLineSpan) }) {
                 UsageAsk(t(R.string.need_usage_title))
             }
@@ -92,19 +95,19 @@ fun AppsPage() {
             }
             if (shown.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) { if (query.isBlank()) Blank(R.drawable.ic_circle_check, t(if (rare) R.string.no_rare_apps else R.string.no_apps), tint = ink.greenText) else Blank(R.drawable.ic_search, t(R.string.nothing_found, query)) }
             items(shown, { it.pkg }) { AppRow(it) }
-        }
+        } }
     }
 }
 
 /** Tanpa akses penggunaan, Android tidak memberi tahu ukuran dan kegiatan aplikasi. */
 @Composable
 fun UsageAsk(title: String) {
-    val nav = LocalPulse.current.nav
+    val activity = LocalActivity.current as MainActivity
     Sheet(Modifier.padding(vertical = 8.dp)) {
         Column(Modifier.padding(16.dp), Arrangement.spacedBy(8.dp)) {
             Text(title, style = MaterialTheme.typography.titleMedium)
             Muted(t(R.string.need_usage_text))
-            Secondary(t(R.string.show_how)) { nav.open(Over.Help(Topic.USAGE)) }
+            Secondary(t(R.string.allow)) { activity.askUsage() }
         }
     }
 }
@@ -187,7 +190,8 @@ fun AppCachePage() {
     Column(Modifier.fillMaxSize()) {
         TitleBar(t(R.string.one_by_one), back = true)
         if (rows.isEmpty()) return@Column Blank(R.drawable.ic_circle_check, t(R.string.all_clean), tint = ink.greenText)
-        LazyVerticalGrid(GridCells.Adaptive(340.dp), Modifier.weight(1f), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        val grid = rememberLazyGridState()
+        LazyVerticalGrid(GridCells.Adaptive(340.dp), Modifier.weight(1f).bar(grid), grid, PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             item(span = { GridItemSpan(maxLineSpan) }) {
                 Column {
                     Big(sz(rows.sumOf { it.size!!.cache }))

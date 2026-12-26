@@ -24,12 +24,14 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -72,6 +74,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.nyaw216.diskpulse.core.Entry
 import io.github.nyaw216.diskpulse.core.FileRec
@@ -121,11 +124,9 @@ fun FilesPage() {
             else -> TitleBar(t(R.string.tab_files), help = Topic.FILES) { Refresh() }
         }
         if (inside == null) VolumeTabs()
-        Box(Modifier.weight(1f).fillMaxWidth()) {
+        Fresh({ pulse.checking }, pulse::check, Modifier.weight(1f).fillMaxWidth()) {
             when {
-                !pulse.filesAllowed || found == null -> Column(Modifier.verticalScroll(rememberScrollState())) {
-                    if (!pulse.filesAllowed) NeedFiles() else if (pulse.failed) Failed() else Checking()
-                }
+                !pulse.filesAllowed || found == null -> Unread()
                 // Tiap halaman menyimpan posisi gulir, urutan, dan pencariannya sendiri.
                 else -> holder.SaveableStateProvider(inside?.toString() ?: tab?.name ?: "home") {
                     if (inside != null) Files(found.whatsApps[inside.first]?.get(inside.second).orEmpty(), note = t(R.string.wa_note))
@@ -164,7 +165,7 @@ private fun Home(found: Found) {
         val wide = maxWidth >= 600.dp
         val large = LocalDensity.current.fontScale >= 1.3f
         val (quick, rest) = FilesTab.entries.partition { it.quick }
-        Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(start = 16.dp, end = 16.dp, bottom = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.fillMaxSize().bar(scroll).verticalScroll(scroll).padding(start = 16.dp, end = 16.dp, bottom = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Column(Modifier.widthIn(max = 720.dp).fillMaxWidth()) {
                 Heading(t(R.string.files_start), Modifier.padding(start = 4.dp))
                 Doors(found, quick)
@@ -297,6 +298,9 @@ private fun byMonth(files: List<FileRec>, media: Map<String, Media>, sort: Sort)
     return files.groupBy { YearMonth.from(Instant.ofEpochMilli(media[it.path]?.taken ?: it.modified).atZone(zone)) }.values.toList()
 }
 
+/** Di atas ini batang gulirnya bisa ditarik. */
+private const val LONG = 90
+
 private fun arrange(files: List<FileRec>, media: Map<String, Media>, sort: Sort, query: String): List<FileRec> {
     val shown = if (query.isBlank()) files else files.filter { it.name.contains(query.trim(), ignoreCase = true) || it.folder.name.contains(query.trim(), ignoreCase = true) }
     fun by(key: (FileRec) -> Long) = shown.map { it to key(it) }.sortedByDescending { it.second }.map { it.first }
@@ -325,11 +329,11 @@ private fun Files(files: List<FileRec>, rows: Boolean = files.none { it.visual }
     val grid = rememberLazyGridState()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    if (files.isEmpty()) return Blank(R.drawable.ic_circle_check, t(R.string.empty_list), tint = ink.greenText)
+    if (files.isEmpty()) return BlankPage(R.drawable.ic_circle_check, t(R.string.empty_list), tint = ink.greenText)
     val scale = LocalDensity.current.fontScale.coerceIn(1f, 1.4f)
     val view = remember(shown) { shown.filter { it.visual } }
     LazyVerticalGrid(
-        if (rows) GridCells.Adaptive(340.dp) else GridCells.Adaptive(104.dp * scale), Modifier.fillMaxSize().sweepToPick(grid, shown, pulse), grid, PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
+        if (rows) GridCells.Adaptive(340.dp) else GridCells.Adaptive(104.dp * scale), Modifier.fillMaxSize().then(if (shown.size > LONG) Modifier else Modifier.bar(grid)).sweepToPick(grid, shown, pulse), grid, PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
         horizontalArrangement = Arrangement.spacedBy(if (rows) 16.dp else 6.dp), verticalArrangement = Arrangement.spacedBy(if (rows) 0.dp else 6.dp),
     ) {
         full {
@@ -352,7 +356,7 @@ private fun Files(files: List<FileRec>, rows: Boolean = files.none { it.visual }
             }
         }
     }
-    if (shown.size > 90) Grip(grid) { at ->
+    if (shown.size > LONG) Grip(grid) { at ->
         val file = shown[(at * (shown.size - 1)).toInt()]
         when (now.sort) {
             Sort.BIGGEST -> sz(file.size)
@@ -505,7 +509,7 @@ private fun Moments() {
     val pulse = LocalPulse.current
     val all = pulse.moments ?: return Comparing(pulse.momentsProgress)
     val (moments, clips) = all.moments to all.shortClips
-    if (moments.isEmpty() && clips.isEmpty()) return Blank(R.drawable.ic_circle_check, t(R.string.empty_moments), tint = ink.greenText)
+    if (moments.isEmpty() && clips.isEmpty()) return BlankPage(R.drawable.ic_circle_check, t(R.string.empty_moments), tint = ink.greenText)
     GroupGrid {
         full { PickSuggested(moments.flatten() + clips) }
         if (moments.isNotEmpty()) full { Heading(t(R.string.same_moment)) }
@@ -531,19 +535,22 @@ private fun Twins() {
 }
 
 @Composable
-private fun GroupGrid(content: LazyGridScope.() -> Unit) = LazyVerticalGrid(
-    GridCells.Adaptive(340.dp), Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
-    horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(14.dp), content = content,
-)
+private fun GroupGrid(gap: Dp = 14.dp, content: LazyGridScope.() -> Unit) {
+    val state = rememberLazyGridState()
+    LazyVerticalGrid(
+        GridCells.Adaptive(340.dp), Modifier.fillMaxSize().bar(state), state, PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(gap), content = content,
+    )
+}
 
 @Composable
 private fun Groups(groups: List<Group>, empty: Int, flat: Boolean = false, note: String? = null) {
     val pulse = LocalPulse.current
-    if (groups.isEmpty()) return Blank(R.drawable.ic_circle_check, t(empty), tint = ink.greenText)
+    if (groups.isEmpty()) return BlankPage(R.drawable.ic_circle_check, t(empty), tint = ink.greenText)
     if (flat) {
         val entries = groups.flatten()
         val view = entries.map { it.file }.filter { it.visual }
-        return LazyVerticalGrid(GridCells.Adaptive(340.dp), Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        return GroupGrid(0.dp) {
             // Yang sekadar lama tidak disarankan, jadi harus ada cara mencentang semuanya sendiri.
             full {
                 Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -618,8 +625,9 @@ private fun firstOf(entries: List<Entry>): Pair<List<Entry>, @Composable () -> U
 private fun WhatsAppList(found: Found) {
     val pulse = LocalPulse.current
     val apps = found.whatsApps.filterValues { it.isNotEmpty() }
-    if (apps.isEmpty()) return Blank(R.drawable.ic_message_circle, t(R.string.empty_whatsapp))
-    androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
+    if (apps.isEmpty()) return BlankPage(R.drawable.ic_message_circle, t(R.string.empty_whatsapp))
+    val state = rememberLazyListState()
+    LazyColumn(Modifier.fillMaxSize().bar(state), state, PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
         for ((pkg, all) in apps) for (sent in listOf(true, false)) {
             val parts = all.entries.filter { it.key.sent == sent }.map { (part, files) -> Triple(part, files.size, files.sumOf { it.size }) }.filter { it.third > 0 }.sortedByDescending { it.third }
             if (parts.isNotEmpty()) item {

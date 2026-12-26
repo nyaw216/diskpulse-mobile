@@ -7,7 +7,7 @@ import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 
-/** Yang sudah dipilih "Simpan" di mode geser, supaya tidak ditanyakan lagi. Yang dicatat hanya sidiknya, bukan nama filenya. */
+/** File yang ditandai pengguna: yang disimpan di mode geser, supaya tidak ditanyakan lagi, dan isi keranjang. Yang dicatat hanya sidiknya, bukan nama filenya. */
 class Kept(private val store: File, private val limit: Int = 200_000) {
     private val marks = LinkedHashSet<Long>()
     private var changed = false
@@ -20,7 +20,7 @@ class Kept(private val store: File, private val limit: Int = 200_000) {
         }
     }
 
-    @Synchronized operator fun contains(file: FileRec): Boolean = mark(file) in marks
+    @Synchronized operator fun contains(file: FileRec): Boolean = marks.isNotEmpty() && mark(file) in marks
 
     @Synchronized fun add(file: FileRec) {
         if (marks.add(mark(file))) changed = true
@@ -29,6 +29,14 @@ class Kept(private val store: File, private val limit: Int = 200_000) {
 
     @Synchronized fun remove(files: Collection<FileRec>) {
         for (file in files) if (marks.remove(mark(file))) changed = true
+    }
+
+    @Synchronized fun set(files: Collection<FileRec>) {
+        val next = files.mapTo(HashSet()) { mark(it) }
+        if (next == marks) return
+        marks.clear()
+        marks += next
+        changed = true
     }
 
     @Synchronized fun save() {

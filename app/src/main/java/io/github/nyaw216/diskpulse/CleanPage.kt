@@ -1,5 +1,6 @@
 package io.github.nyaw216.diskpulse
 
+import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -36,7 +38,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
@@ -60,8 +61,8 @@ fun Pulse.cached(): List<AppInfo> = apps.orEmpty().filter { (it.size?.cache ?: 0
 val Pulse.cacheLeft: Long get() {
     val ready = cacheReady ?: return 0
     val rest = cached().sumOf { it.size!!.cache } - ready
-    // Di HP kecil, yang sedikit pun berarti.
-    val little = minOf(300_000_000, (volumes.firstOrNull { it.primary }?.total ?: 0) / 100)
+    // Sesudah dilepas pun aplikasi langsung membuat cache baru. Yang sesedikit itu tidak layak dikerjakan satu per satu.
+    val little = minOf(1_000_000_000, (volumes.firstOrNull { it.primary }?.total ?: 0) / 20)
     return if (rest < little || ready > rest / 4) 0 else rest
 }
 
@@ -150,8 +151,8 @@ fun CleanPage() {
             if (!pulse.filesAllowed) item { FilesAsk() } else if (pulse.failed) item { Failed() }
             item { SafeList(items.filter { it.rule.safe }, if (primary) pulse.cacheReady else 0) }
             items.filter { !it.rule.safe }.let { own -> if (own.isNotEmpty()) item { OwnChoice(own) } }
-            // Tanpa akses penggunaan, cache yang tidak bisa dilepas sekaligus tidak ketahuan ada atau tidak. Jalannya tetap disediakan.
-            val ask = primary && !pulse.usageAllowed && pulse.cacheReady == 0L
+            // HP yang tidak melepas cache-nya sekaligus masih punya jalan lain, dan jalan itu butuh akses penggunaan.
+            val ask = primary && !pulse.usageAllowed && pulse.cacheReady == 0L && pulse.prefs.cacheStays > 1_000_000_000
             if (found != null) item { Doors(ask || primary && !now.empty && pulse.cacheLeft > 0, !onward) }
         }
     }
@@ -159,13 +160,15 @@ fun CleanPage() {
     Column(Modifier.fillMaxSize()) {
         TitleBar(t(R.string.app_name), help = Topic.CLEAN) { Refresh() }
         VolumeTabs()
-        if (LocalConfiguration.current.screenWidthDp >= 840) Row(Modifier.weight(1f)) {
-            Column(Modifier.weight(.42f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 8.dp), Arrangement.spacedBy(24.dp)) { head(); action?.invoke() }
-            LazyColumn(Modifier.weight(.58f).fillMaxHeight(), contentPadding = padding, content = list)
-        } else {
-            LazyColumn(Modifier.weight(1f), contentPadding = padding) { item { head() }; list() }
-            action?.let { BottomBar { it() } }
+        val wide = LocalConfiguration.current.screenWidthDp >= 840
+        val state = rememberLazyListState()
+        Fresh({ pulse.checking || pulse.counting }, pulse::check, Modifier.weight(1f)) {
+            if (wide) Row {
+                Column(Modifier.weight(.42f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 8.dp), Arrangement.spacedBy(24.dp)) { head(); action?.invoke() }
+                LazyColumn(Modifier.weight(.58f).fillMaxHeight().bar(state), state, padding, content = list)
+            } else LazyColumn(Modifier.fillMaxSize().bar(state), state, padding) { item { head() }; list() }
         }
+        if (!wide) action?.let { BottomBar { it() } }
     }
 }
 
@@ -320,6 +323,7 @@ fun shortPath(path: String, volumes: List<Volume>): String {
 @Composable
 private fun CacheRow(size: Long?, checked: Boolean, set: (Boolean) -> Unit) {
     val pulse = LocalPulse.current
+    val activity = LocalActivity.current as MainActivity
     Row(CACHE, t(R.string.app_cache), size?.let { sz(it) }, R.drawable.ic_layout_grid, checked, set) {
         Muted(t(R.string.app_cache_what))
         for (app in pulse.cached().take(5)) Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
@@ -330,8 +334,7 @@ private fun CacheRow(size: Long?, checked: Boolean, set: (Boolean) -> Unit) {
         // Tanpa ini, jumlah aplikasinya tampak tidak cocok dengan ukuran di barisnya.
         val held = pulse.cached().sumOf { it.size!!.cache } - (size ?: 0)
         if (size != null && held >= 100_000_000) Muted(t(R.string.cache_held, sz(held)), Modifier.padding(top = 4.dp))
-        if (size == null && held > 0) Muted(t(R.string.cache_total, sz(held)), Modifier.padding(top = 4.dp))
-        Quiet(t(if (pulse.usageAllowed) R.string.pick_apps else R.string.see_size), Modifier.offset(x = (-12).dp)) { pulse.nav.open(if (pulse.usageAllowed) Over.AppCache else Over.Help(Topic.USAGE)) }
+        Quiet(t(if (pulse.usageAllowed) R.string.pick_apps else R.string.see_size), Modifier.offset(x = (-12).dp)) { if (pulse.usageAllowed) pulse.nav.open(Over.AppCache) else activity.askUsage() }
     }
 }
 
@@ -339,11 +342,12 @@ private fun CacheRow(size: Long?, checked: Boolean, set: (Boolean) -> Unit) {
 @Composable
 private fun Doors(cache: Boolean, files: Boolean) {
     val pulse = LocalPulse.current
+    val activity = LocalActivity.current as MainActivity
     if (!cache && !files) return
     val onward: @Composable RowScope.() -> Unit = { Glyph(R.drawable.ic_chevron_right, modifier = Modifier.padding(end = 12.dp), size = 20.dp) }
     Sheet(Modifier.padding(top = 16.dp)) {
         val sizes = pulse.usageAllowed
-        if (cache) Line(t(R.string.one_by_one), size = if (sizes) sz(pulse.cacheLeft) else null, leading = { Tile(R.drawable.ic_app_window) }, trailing = onward) { pulse.nav.open(if (sizes) Over.AppCache else Over.Help(Topic.USAGE)) }
+        if (cache) Line(t(R.string.one_by_one), size = if (sizes) sz(pulse.cacheLeft) else null, leading = { Tile(R.drawable.ic_app_window) }, trailing = onward) { if (sizes) pulse.nav.open(Over.AppCache) else activity.askUsage() }
         if (cache && files) Split(70.dp)
         if (files) Line(t(R.string.look_in_files), leading = { Tile(R.drawable.ic_images) }, trailing = onward) { pulse.show(Tab.FILES) }
     }
@@ -351,12 +355,12 @@ private fun Doors(cache: Boolean, files: Boolean) {
 
 @Composable
 private fun FilesAsk() {
-    val context = LocalContext.current
+    val activity = LocalActivity.current as MainActivity
     Sheet(Modifier.padding(bottom = 12.dp)) {
         Column(Modifier.padding(16.dp), Arrangement.spacedBy(10.dp)) {
             Text(t(R.string.need_files_title), style = MaterialTheme.typography.titleMedium)
             Muted(t(R.string.need_files_text))
-            Secondary(t(R.string.allow)) { context.askFiles() }
+            Secondary(t(R.string.allow)) { activity.askFiles() }
         }
     }
 }
@@ -367,8 +371,18 @@ fun Failed() {
     Blank(R.drawable.ic_triangle_alert, t(R.string.check_failed), t(R.string.check_failed_text), tint = ink.warn) { Secondary(t(R.string.try_again), icon = R.drawable.ic_refresh_cw) { pulse.check() } }
 }
 
+/** Belum ada yang bisa ditampilkan: izinnya belum ada, gagal, atau masih diperiksa. */
+@Composable
+fun Unread() = Column(Modifier.verticalScroll(rememberScrollState())) {
+    val pulse = LocalPulse.current
+    if (!pulse.filesAllowed) NeedFiles() else if (pulse.failed) Failed() else Checking()
+}
+
 @Composable
 fun Refresh() {
     val pulse = LocalPulse.current
-    if (pulse.filesAllowed) IconTap(R.drawable.ic_refresh_cw, t(R.string.check_again), enabled = !pulse.checking) { pulse.check() }
+    if (pulse.filesAllowed) Again(pulse.checking, pulse::check)
 }
+
+/** Menarik ke bawah tidak bisa dilakukan semua orang, jadi tombolnya selalu ada. */
+@Composable fun Again(busy: Boolean, again: () -> Unit) = IconTap(R.drawable.ic_refresh_cw, t(R.string.check_again), enabled = !busy, onClick = again)

@@ -57,7 +57,7 @@ private fun Chips(content: @Composable () -> Unit) = FlowRow(Modifier.selectable
 fun OptionsPage() {
     val pulse = LocalPulse.current
     val context = LocalContext.current
-    val activity = LocalActivity.current
+    val activity = LocalActivity.current as MainActivity
     val prefs = pulse.prefs
     var permanent by remember { mutableStateOf(prefs.permanent) }
     var reminder by remember { mutableStateOf(prefs.reminder && Reminder.allowed(context)) }
@@ -95,9 +95,9 @@ fun OptionsPage() {
             }
             Part(t(R.string.permissions)) {
                 Sheet {
-                    Allowed(R.drawable.ic_folder, t(R.string.files_access), pulse.filesAllowed) { context.askFiles() }
+                    Allowed(R.drawable.ic_folder, t(R.string.files_access), pulse.filesAllowed) { activity.askFiles() }
                     Split(70.dp)
-                    Allowed(R.drawable.ic_layout_grid, t(R.string.usage_access), pulse.usageAllowed) { if (pulse.usageAllowed) context.askUsage() else pulse.nav.open(Over.Help(Topic.USAGE)) }
+                    Allowed(R.drawable.ic_layout_grid, t(R.string.usage_access), pulse.usageAllowed) { activity.askUsage() }
                 }
             }
             Part(t(R.string.about)) {

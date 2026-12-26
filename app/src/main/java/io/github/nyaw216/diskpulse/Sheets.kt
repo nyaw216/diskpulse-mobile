@@ -2,6 +2,7 @@ package io.github.nyaw216.diskpulse
 
 import android.os.SystemClock
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -130,7 +131,7 @@ fun BottomSheet(title: String?, close: () -> Unit, lead: String? = null, main: @
         Column(Modifier.padding(horizontal = 20.dp)) {
             if (title != null) Text(title, Modifier.semantics { heading() }.padding(bottom = if (lead == null) 12.dp else 4.dp), style = MaterialTheme.typography.headlineMedium)
             if (lead != null) Muted(lead, Modifier.padding(bottom = 8.dp))
-            Column(Modifier.weight(1f, fill = false).fades(scroll, ink.sheet).verticalScroll(scroll), content = content)
+            Column(Modifier.weight(1f, fill = false).fades(scroll, ink.sheet).bar(scroll).verticalScroll(scroll), content = content)
             Foot({ main(it, hide) }, { other(it, hide) })
         }
     }
@@ -390,6 +391,7 @@ fun restoreProblem(why: Restored?): String? = when (why) {
 @Composable
 fun ReportSheet(report: Report) {
     val pulse = LocalPulse.current
+    val activity = LocalActivity.current as MainActivity
     val job = report.job
     val close = { pulse.report = null }
     val measured = report.after - report.before
@@ -461,7 +463,7 @@ fun ReportSheet(report: Report) {
             val more = if (report.cache != null && !pulse.settling && pulse.nav.over.lastOrNull() != Over.AppCache) pulse.cacheLeft else 0
             if (!trashed && !pulse.checking) {
                 if (more > 0) Onward(t(R.string.more_cache, sz(more)), t(R.string.pick_apps), { close(); pulse.nav.open(Over.AppCache) })
-                else if (held && !pulse.usageAllowed) Onward(t(R.string.one_by_one), t(R.string.see_size), { close(); pulse.nav.open(Over.Help(Topic.USAGE)) })
+                else if (held && !pulse.usageAllowed) Onward(t(R.string.one_by_one), t(R.string.see_size), { close(); activity.askUsage() })
                 else pulse.found?.takeIf { it.tight }?.largest?.let { (tab, files) -> Onward(t(R.string.still_full), t(R.string.see_largest), { close(); pulse.show(tab) }) { Largest(files) } }
             }
             Spacer(Modifier.height(4.dp))

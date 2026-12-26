@@ -10,6 +10,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
+import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.net.Uri
@@ -45,25 +46,31 @@ fun volumes(context: Context): List<Volume> {
         .mapNotNull {
             val root = it.directory!!.path
             try {
-                val space = StatFs(root)
                 // Kapasitas yang tertulis di dusnya, seperti di Setelan. Yang bukan memori internal dibaca apa adanya.
-                val total = if (it.isPrimary) stats.getTotalBytes(StorageManager.UUID_DEFAULT) else space.totalBytes
-                Volume(it.uuid ?: "internal", root, if (it.isPrimary) words.getString(R.string.internal) else it.getDescription(context), it.isPrimary, total, space.availableBytes, it.mediaStoreVolumeName in indexed)
+                val total = if (it.isPrimary) stats.getTotalBytes(StorageManager.UUID_DEFAULT) else StatFs(root).totalBytes
+                Volume(it.uuid ?: "internal", root, if (it.isPrimary) words.getString(R.string.internal) else it.getDescription(context), it.isPrimary, total, freeSpace(root), it.mediaStoreVolumeName in indexed)
             } catch (_: Exception) {
                 null // Dicabut tepat saat dibaca.
             }
         }.sortedByDescending { it.primary }
 }
 
-fun freeSpace(root: String): Long = try { StatFs(root).availableBytes } catch (_: IllegalArgumentException) { 0 }
+private val internal = Environment.getExternalStorageDirectory().path
+
+fun freeSpace(root: String): Long = try {
+    val read = { StatFs(root).availableBytes }
+    if (root == internal) Loan.free(read) else read()
+} catch (_: IllegalArgumentException) {
+    0
+}
 
 fun canReadFiles(): Boolean = Environment.isExternalStorageManager()
 
 fun canReadUsage(context: Context): Boolean =
     context.getSystemService(AppOpsManager::class.java).unsafeCheckOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), context.packageName) == AppOpsManager.MODE_ALLOWED
 
-/** `total` sama dengan jumlah di Setelan Android. `sharedCache`: bagian cache yang bisa dibersihkan sekaligus, null sebelum Android 12. */
-class AppSize(val app: Long, val data: Long, val cache: Long, val sharedCache: Long?) {
+/** `total` sama dengan jumlah di Setelan Android. */
+class AppSize(val app: Long, val data: Long, val cache: Long) {
     val total: Long get() = app + data
 }
 
@@ -77,7 +84,7 @@ class AppInfo(
     /** Null bila Android tidak punya catatannya. */
     val lastOpened: Long?,
 ) {
-    fun withData(data: Long) = AppInfo(pkg, label, system, launchable, installed, size?.let { AppSize(it.app, data, it.cache, it.sharedCache) }, lastOpened)
+    fun withData(data: Long) = AppInfo(pkg, label, system, launchable, installed, size?.let { AppSize(it.app, data, it.cache) }, lastOpened)
 }
 
 /** Nama paket ke nomor versinya. `kept`: termasuk yang diarsipkan atau dilepas tetapi datanya disimpan. */
@@ -94,7 +101,7 @@ fun apps(context: Context): List<AppInfo> {
         val info = found.applicationInfo ?: return@map null
         val size = if (!allowed) null else try {
             stats.queryStatsForPackage(info.storageUuid, info.packageName, Process.myUserHandle()).let {
-                AppSize(it.appBytes, it.dataBytes, it.cacheBytes, if (Build.VERSION.SDK_INT >= 31) it.externalCacheBytes else null)
+                AppSize(it.appBytes, it.dataBytes, it.cacheBytes)
             }
         } catch (_: Exception) {
             null // Dilepas tepat saat dibaca, atau izinnya baru dicabut.
@@ -196,8 +203,13 @@ private fun Context.self(): Uri = Uri.fromParts("package", packageName, null)
 /** Dikunci ke Setelan bawaan HP, karena aplikasi lain juga bisa mendaftarkan halaman ini. */
 fun Context.appDetails(pkg: String) = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", pkg, null)).apply { setPackage(packageManager.queryIntentActivities(this, PackageManager.MATCH_SYSTEM_ONLY).firstOrNull()?.activityInfo?.packageName) }
 
-fun Context.askFiles() = open(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, self()), Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION), appDetails(packageName))
-fun Context.askUsage() = open(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS, self()), Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS), appDetails(packageName))
+/** Halaman izin milik DiskPulse sendiri. Bila HP-nya tidak punya, daftar semua aplikasi. */
+fun Context.filesPages() = arrayOf(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, self()), Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION), appDetails(packageName))
+fun Context.usagePages() = arrayOf(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS, self()), Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS), appDetails(packageName))
+
+/** Sejak Android 15, akses penggunaan untuk aplikasi yang dipasang dari file dikunci dulu. Kuncinya hanya bisa dibuka pengguna, di info aplikasi. */
+fun isUsageLocked(context: Context): Boolean = Build.VERSION.SDK_INT >= 35 && context.packageManager.getInstallSourceInfo(context.packageName).packageSource.let { it == PackageInstaller.PACKAGE_SOURCE_LOCAL_FILE || it == PackageInstaller.PACKAGE_SOURCE_DOWNLOADED_FILE }
+
 fun Context.openApp(pkg: String) = open(appDetails(pkg), Intent(Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS))
 fun Context.uninstall(pkg: String) = open(Intent(Intent.ACTION_DELETE, Uri.fromParts("package", pkg, null)), appDetails(pkg))
 fun Context.openBatterySaver() = open(Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS), Intent(Settings.ACTION_SETTINGS))

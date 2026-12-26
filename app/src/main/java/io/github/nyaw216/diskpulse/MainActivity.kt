@@ -5,13 +5,16 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.graphics.Color
+import android.os.Build
 import android.os.Bundle
-import android.view.MotionEvent
 import android.os.storage.StorageManager
+import android.view.MotionEvent
+import android.view.accessibility.AccessibilityManager
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -58,6 +61,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -108,52 +112,130 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** Membuka halaman tiap aplikasi bergiliran, sampai habis atau sampai pengguna kembali sendiri. */
+    /** Membuka halaman tiap aplikasi bergiliran, sampai habis atau dirasa cukup. */
     fun go(rounds: Rounds) {
         if (rounds.running) return
-        rounds.begun = true
         rounds.running = true
         lifecycleScope.launch {
             try {
-                while (true) {
+                // Yang meninggalkan DiskPulse di tengah jalan sudah selesai.
+                while (!rounds.enough && resumed) {
                     val app = rounds.next ?: break
                     val pressed = visit(rounds, app)
                     rounds.passed(pressed)
-                    if (!pressed) break
+                    if (pressed || !resumed || rounds.next == null) continue
+                    // Kembali sendiri berarti aplikasi itu dilewati. Ada waktu untuk berhenti sebelum yang berikutnya terbuka.
+                    rounds.skipped = true
+                    pause(3000) { rounds.enough }
+                    rounds.skipped = false
                 }
             } finally {
+                stopService(Intent(this@MainActivity, RoundsService::class.java))
                 rounds.running = false
+                // Juga bila layarnya ditutup di tengah jalan, supaya yang sudah lega tetap dilaporkan.
+                pulse.finish(rounds)
             }
-            if (rounds.next == null) pulse.finish(rounds)
         }
     }
 
-    /** True setelah tombolnya ditekan. False bila pengguna kembali tanpa menekannya, atau halamannya tidak ada di HP ini. */
-    @Suppress("DEPRECATION") // Hanya cara lama ini yang bisa menutup lagi halaman yang dibuka.
+    private val resumed get() = lifecycle.currentState == Lifecycle.State.RESUMED
+
+    /** Waktu untuk membaca sebelum halaman berikutnya terbuka. Yang memakai pembaca layar mendapat lebih lama. */
+    private suspend fun pause(millis: Int, stop: () -> Boolean) {
+        val long = getSystemService(AccessibilityManager::class.java).getRecommendedTimeoutMillis(millis, AccessibilityManager.FLAG_CONTENT_TEXT or AccessibilityManager.FLAG_CONTENT_CONTROLS)
+        withTimeoutOrNull(long.toLong()) { snapshotFlow(stop).first { it } }
+    }
+
+    private var asking = false
+
+    /** Halaman izin dibuka bergantian, dan tertutup sendiri begitu izinnya menyala. */
+    private fun ask(block: suspend () -> Unit) {
+        if (asking) return
+        asking = true
+        lifecycleScope.launch {
+            try {
+                block()
+            } finally {
+                stopService(Intent(this@MainActivity, RoundsService::class.java))
+                asking = false
+            }
+        }
+    }
+
+    private suspend fun grant(pages: Array<Intent>, hint: String, allowed: () -> Boolean): Boolean = visit(pages, hint) {
+        away()
+        while (!allowed() && !resumed) delay(200)
+        allowed()
+    }
+
+    fun askFiles() {
+        if (canReadFiles()) open(*filesPages()) // Untuk mematikannya.
+        else ask { grant(filesPages(), getString(R.string.turn_on), ::canReadFiles) }
+    }
+
+    fun askUsage() {
+        if (canReadUsage(this)) open(*usagePages())
+        else if (pulse.usageLocked) pulse.nav.open(Over.Help(Topic.USAGE))
+        else ask {
+            // Sebagian HP tidak menyebut dari mana aplikasinya dipasang, jadi kuncinya baru ketahuan setelah ditolak.
+            if (!grant(usagePages(), getString(R.string.turn_on)) { canReadUsage(this) } && resumed && Build.VERSION.SDK_INT >= 35) {
+                pulse.usageLocked = true
+                pulse.nav.open(Over.Help(Topic.USAGE))
+            }
+        }
+    }
+
+    /** Pilihan untuk membuka kuncinya baru muncul di info aplikasi setelah sakelarnya sekali ditolak, jadi urutannya harus begini. */
+    fun unlockUsage() = ask {
+        try {
+            for ((n, pages) in listOf(usagePages(), arrayOf(appDetails(packageName)), usagePages()).withIndex()) {
+                pulse.unlocking = n
+                if (n > 0) pause(4000) { pulse.unlocking == null }
+                if (pulse.unlocking == null || !resumed || grant(pages, unlockStep(n)) { canReadUsage(this) }) break
+            }
+        } finally {
+            pulse.unlocking = null
+        }
+    }
+
+    /** True setelah tombolnya ditekan. False bila pengguna kembali tanpa menekannya. */
     private suspend fun visit(rounds: Rounds, app: AppInfo): Boolean {
         val errand = rounds.errand
         suspend fun left() = withContext(Dispatchers.IO) { errand.left(this@MainActivity, app.pkg) }
         val begun = left()
         if (if (errand == Errand.STOP) begun == 0L else begun < 1_000_000) return true
-        if (listOf(pageOf(errand, app.pkg), appDetails(app.pkg)).none { page -> try { startActivityForResult(page, VISIT); true } catch (_: RuntimeException) { false } }) return false
-        val hint = Toast.makeText(this, getString(R.string.rounds_press, buttonsOf(errand).joinToString(" → "), rounds.at + 1, rounds.apps.size), Toast.LENGTH_LONG).apply { show() }
-        // Halaman yang ditinggal begitu saja tidak diawasi terus.
-        val pressed = withTimeoutOrNull(120_000) { pressed(errand, begun, ::left) } == true
-        hint.cancel()
-        if (!pressed || lifecycle.currentState == Lifecycle.State.RESUMED) return pressed
+        return visit(arrayOf(pageOf(errand, app.pkg), appDetails(app.pkg)), getString(R.string.rounds_press, pressing(errand), rounds.at + 1, rounds.apps.size)) { pressed(errand, begun, ::left) }
+    }
+
+    /** Membuka halaman pertama yang ada di HP ini, dan menutupnya begitu `done` selesai menunggu. */
+    @Suppress("DEPRECATION") // Hanya cara lama ini yang bisa menutup lagi halaman yang dibuka.
+    private suspend fun visit(pages: Array<Intent>, hint: String, done: suspend () -> Boolean): Boolean {
+        // Tiap halaman memulai lagi batas waktunya.
+        startService(Intent(this, RoundsService::class.java))
+        if (pages.none { page -> try { startActivityForResult(page, VISIT); true } catch (_: RuntimeException) { false } }) return false
+        val toast = Toast.makeText(this, hint, Toast.LENGTH_LONG).apply { show() }
+        // Halaman yang ditinggal begitu saja tidak diawasi terus, dan ditutup.
+        val ok = withTimeoutOrNull(120_000) { done() } == true
+        toast.cancel()
+        if (resumed) return ok
+        if (!ok) return false.also { finishActivity(VISIT) }
         delay(350) // Terlihat dulu bahwa tombolnya sudah tertekan.
         finishActivity(VISIT)
         // Sebagian halaman membuka halaman lain di atasnya, yang hanya tertutup dengan cara ini.
         withTimeoutOrNull(700) { lifecycle.currentStateFlow.first { it == Lifecycle.State.RESUMED } }
             ?: startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
-        lifecycle.currentStateFlow.first { it == Lifecycle.State.RESUMED }
+        // Bila sudah pindah ke aplikasi lain, DiskPulse tidak muncul sendiri.
+        withTimeoutOrNull(5000) { lifecycle.currentStateFlow.first { it == Lifecycle.State.RESUMED } }
         delay(300)
         return true
     }
 
+    /** Menunggu sampai halamannya menutupi layar ini. False bila tidak terbuka. */
+    private suspend fun away() = withTimeoutOrNull(3000) { lifecycle.currentStateFlow.first { it != Lifecycle.State.RESUMED } } != null
+
     /** Menunggu sampai tombolnya bekerja, atau sampai pengguna kembali sendiri. */
     private suspend fun pressed(errand: Errand, begun: Long, left: suspend () -> Long): Boolean {
-        withTimeoutOrNull(3000) { lifecycle.currentStateFlow.first { it != Lifecycle.State.RESUMED } } ?: return false
+        if (!away()) return false
         var last = begun
         while (true) {
             delay(250)
@@ -161,9 +243,9 @@ class MainActivity : ComponentActivity() {
             // Yang tersisa bisa langsung dibuat lagi oleh aplikasinya, jadi berhenti turun pun berarti selesai.
             if (errand.settled(begun, now) || now < begun / 2 && now == last) return true
             last = now
-            if (lifecycle.currentState != Lifecycle.State.RESUMED) continue
-            // Kembali sendiri. Tombolnya bisa jadi baru saja ditekan, jadi hasilnya ditunggu sebentar.
-            repeat(4) { if (errand.settled(begun, left())) return true; delay(250) }
+            if (!resumed) continue
+            // Kembali sendiri. Tombolnya bisa jadi baru saja ditekan, dan cache yang besar butuh beberapa detik untuk habis.
+            repeat(4) { if (left() < begun - begun / 50) return true; delay(250) }
             return false
         }
     }
@@ -250,6 +332,7 @@ private fun Root() {
         nav.cleaning?.let { CleanSheet(it) }
         pulse.report?.let { ReportSheet(it) }
         pulse.rounds?.let { RoundsUi(it) }
+        pulse.unlocking?.let { if (it > 0) UnlockUi(it) }
         Progress()
     }
 }
@@ -345,6 +428,7 @@ private fun MoreMenu(help: Topic?) {
         DropdownMenu(open, { open = false }, shape = MaterialTheme.shapes.medium, containerColor = if (ink.dark) ink.raised else ink.sheet) {
             for ((icon, label, to) in listOf(
                 Triple(R.drawable.ic_history, R.string.history, Over.Past),
+                Triple(R.drawable.ic_trash_2, R.string.clean_trash, Over.Trash),
                 Triple(R.drawable.ic_settings, R.string.settings, Over.Options),
                 Triple(R.drawable.ic_circle_help, R.string.guide, Over.Help(help)),
             )) DropdownMenuItem({ Text(t(label), style = MaterialTheme.typography.bodyLarge) }, { open = false; nav.open(to) }, leadingIcon = { Glyph(icon) })
@@ -355,6 +439,6 @@ private fun MoreMenu(help: Topic?) {
 /** Pengguna harus tahu mengapa daftarnya kosong, dan bisa berubah pikiran kapan saja. */
 @Composable
 fun NeedFiles() {
-    val context = LocalContext.current
-    Blank(R.drawable.ic_folder_lock, t(R.string.need_files_title), t(R.string.need_files_text)) { Primary(t(R.string.allow)) { context.askFiles() } }
+    val activity = LocalActivity.current as MainActivity
+    Blank(R.drawable.ic_folder_lock, t(R.string.need_files_title), t(R.string.need_files_text)) { Primary(t(R.string.allow)) { activity.askFiles() } }
 }

@@ -36,6 +36,17 @@ class KeptTest {
         assertTrue(photo("b.jpg") in again)
     }
 
+    @Test fun `keranjang yang disimpan mengganti yang lama seluruhnya`() {
+        Kept(store).apply { set(listOf(photo("a.jpg"), photo("b.jpg"))); save() }
+        Kept(store).apply { set(listOf(photo("b.jpg"), photo("c.jpg"))); save() }
+        val again = Kept(store)
+        assertFalse("yang batal dicentang tidak kembali", photo("a.jpg") in again)
+        assertTrue(photo("b.jpg") in again)
+        assertTrue(photo("c.jpg") in again)
+        Kept(store).apply { set(emptyList()); save() }
+        assertFalse("keranjang yang sudah dikosongkan tetap kosong", photo("b.jpg") in Kept(store))
+    }
+
     @Test fun `nama file tidak ikut tersimpan`() {
         Kept(store).apply { add(photo("liburan-rahasia.jpg")); save() }
         assertFalse(String(store.readBytes(), Charsets.ISO_8859_1).contains("liburan"))

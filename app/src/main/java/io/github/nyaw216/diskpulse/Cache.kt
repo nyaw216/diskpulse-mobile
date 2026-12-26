@@ -3,6 +3,7 @@ package io.github.nyaw216.diskpulse
 import android.content.Context
 import android.os.Build
 import android.os.Environment
+import android.os.SystemClock
 import android.os.storage.StorageManager
 import android.system.ErrnoException
 import android.system.Os
@@ -12,19 +13,43 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileDescriptor
 import java.io.IOException
 
-/** Selisih kecil yang tidak diminta, supaya permintaannya tidak gagal hanya karena aplikasi lain sedang menulis. */
-private const val SLACK = 32_000_000L
-
-/** Di bawah ini pinjamannya langsung dikembalikan, supaya foto atau pesan yang masuk tetap muat. */
-private const val ENOUGH = 700_000_000L
-
 /** Di bawah ini dianggap sudah bersih: cache memang terus terisi sedikit-sedikit. */
 private const val LITTLE = 50_000_000L
+
+/** Ruang yang sedang dipinjam `CacheRelease`. Sebentar lagi kembali, jadi yang menampilkan ruang kosong tetap menghitungnya sebagai kosong. */
+object Loan {
+    private var file: FileDescriptor? = null
+    @get:Synchronized var bytes = 0L
+        private set
+    val held: Boolean @Synchronized get() = file != null
+
+    /** File-nya tanpa nama, jadi tidak bisa dihapus Android, dan ruangnya kembali sendiri walaupun aplikasinya mati. */
+    @Synchronized fun open(path: File) {
+        file = Os.open(path.path, OsConstants.O_CREAT or OsConstants.O_RDWR, 384)
+        Os.remove(path.path)
+    }
+
+    @Synchronized fun add(part: Long) {
+        Os.posix_fallocate(file!!, bytes, part)
+        bytes += part
+    }
+
+    @Synchronized fun giveBack() {
+        try { file?.let(Os::close) } catch (_: ErrnoException) {}
+        file = null
+        bytes = 0
+    }
+
+    /** `read` tidak pernah melihat pinjaman yang baru separuh jalan. */
+    @Synchronized fun free(read: () -> Long): Long = read() + bytes
+}
 
 /**
  * Cache semua aplikasi, dilepas oleh Android sendiri. Bila sebuah aplikasi meminta ruang, Android menghapus cache sampai cukup,
@@ -34,93 +59,104 @@ class CacheRelease(private val app: Context, private val prefs: Prefs) {
     private val storage = app.getSystemService(StorageManager::class.java)
     private val room = CacheRoom(Environment.getDataDirectory().totalSpace, Build.VERSION.SDK_INT)
 
-    /** Ruang yang sedang dipinjam. Hanya disentuh dari `run`. */
-    private var loan: FileDescriptor? = null
+    /** Mengukur dan membersihkan sama-sama meminjam, jadi bergantian. */
+    private val lending = Mutex()
+    private var measured: Long? = null
+    private var measuredAt = 0L
 
     private fun free() = app.filesDir.usableSpace
     private fun allocatable() = try { storage.getAllocatableBytes(StorageManager.UUID_DEFAULT) } catch (_: IOException) { 0 }
 
-    /** Cache semua aplikasi. Tanpa akses penggunaan, dihitung balik dari ruang yang menurut Android bisa disediakan, atau null bila tidak ketahuan. */
-    private fun cached(apps: List<AppInfo>, sizes: Boolean, free: Long): Long? {
+    /** Cache semua aplikasi. Tanpa akses penggunaan, dihitung dari ruang yang menurut Android bisa disediakan selagi sebagian dipinjam sekejap. Null bila tidak ketahuan. */
+    private suspend fun cached(apps: List<AppInfo>, sizes: Boolean): Long? {
         if (sizes) return apps.sumOf { it.size?.cache ?: 0 }
-        val spare = allocatable().let { if (it > 0) it - free + room.low else 0 }
-        return if (spare > 0) spare + room.reserve(free) else null
+        return lending.withLock {
+            if (measuredAt > 0 && SystemClock.elapsedRealtime() - measuredAt < 10_000) return@withLock measured
+            val free = free()
+            val loan = room.loan(free)
+            try {
+                // Selagi ruangnya sempit, sekejap pun tidak dipinjam hanya untuk mengukur.
+                val lent = if (free - loan < 1_000_000_000 || room.cache(allocatable(), free) != null) 0 else borrow(loan) { true }
+                measured = room.cache(allocatable(), free(), lent)
+                measuredAt = SystemClock.elapsedRealtime()
+            } finally {
+                Loan.giveBack()
+            }
+            measured
+        }
     }
 
     /** Yang lega sekali tekan. Null bila belum bisa diperkirakan, karena ukuran cache-nya tidak terbaca. */
-    fun expected(apps: List<AppInfo>, sizes: Boolean): Long? {
+    suspend fun expected(apps: List<AppInfo>, sizes: Boolean): Long? {
+        val cache = cached(apps, sizes)
         val free = free()
         // Sebulan kemudian dicoba lagi, karena pembaruan sistem bisa mengubahnya.
-        val held = if (System.currentTimeMillis() - prefs.cacheCleared < 30 * DAY) prefs.cacheHeld else 0
-        val cache = cached(apps, sizes, free)
-        // Ukurannya tidak ketahuan: hanya ditawarkan bila hasilnya mungkin terasa, dan belum pernah ternyata nihil di HP ini.
-        if (cache == null && Build.VERSION.SDK_INT >= 33 && (held > 0 || !room.worth(free))) return 0
-        val released = cache?.let { room.freed(it, free, held) - SLACK }
-        // Sampai Android 12 jendela pembersihan milik Android bisa melepas lebih banyak.
-        val shared = if (Build.VERSION.SDK_INT >= 33) 0 else if (sizes && Build.VERSION.SDK_INT >= 31) apps.sumOf { it.size?.sharedCache ?: 0 } else null
-        val most = maxOf(released ?: return null, shared ?: if (released > LITTLE) 0 else return null)
-        return if (most < LITTLE) 0 else most
+        val held = if (System.currentTimeMillis() - prefs.cacheCleared < 30 * DAY) prefs.cacheStays else 0
+        if (cache == null) return if (held > 0 || room.stays(free) > 0) 0 else null
+        return room.freed(cache, free, held).let { if (it < LITTLE) 0 else it }
     }
 
-    /** Bila HP ini menahan jauh lebih banyak dari perhitungan, jumlah yang ditahannya tidak dijanjikan lagi. */
-    fun learn(promised: Long?, freed: Long, apps: List<AppInfo>, sizes: Boolean) {
-        val free = free()
-        prefs.cacheHeld = room.held(promised, freed, cached(apps, sizes, free), free)
+    /** Yang ternyata tersisa di HP ini tidak dijanjikan lagi. */
+    suspend fun learn(promised: Long?, freed: Long, apps: List<AppInfo>, sizes: Boolean) {
+        val left = cached(apps, sizes)
+        // Yang tidak terbaca dan hanya sedikit lega: bila sebelumnya pernah berhasil, berarti memang baru saja dibersihkan.
+        val worked = left == null && prefs.cacheCleared > 0 && prefs.cacheStays == 0L
+        prefs.cacheStays = if (worked) 0 else room.held(promised, freed, left)
     }
 
     /** Meminta semuanya dilepas. `progress` menerima yang sudah lega, `stay` false bila pengguna berhenti atau pergi. Hasilnya diukur dari ruang kosong, bukan diperkirakan. */
-    suspend fun run(stay: () -> Boolean, progress: (Long) -> Unit): Long = withContext(Dispatchers.IO) {
+    suspend fun run(stay: () -> Boolean, progress: (Long) -> Unit): Long = withContext(Dispatchers.IO) { lending.withLock {
+        measuredAt = 0
         val before = free()
-        try {
-            val borrowed = borrow(room.borrow(before), stay)
+        for (round in 1..CacheRoom.ROUNDS) {
             val start = free()
-            if (stay()) {
-                // Sekali diminta, Android menghapus sampai selesai. Yang berhenti hanya menunggunya, jadi permintaannya berjalan sendiri.
-                val request = CoroutineScope(Dispatchers.IO).launch {
-                    try {
-                        storage.allocateBytes(StorageManager.UUID_DEFAULT, (allocatable() - SLACK).coerceAtLeast(0))
-                    } catch (_: IOException) {
-                        // Sebagian tetap sudah dilepas. Yang dipercaya hanya ruang kosongnya.
-                    }
-                }
-                while (request.isActive && stay()) {
-                    delay(120)
-                    val now = free()
-                    // Setelah pinjamannya kembali, selisihnya bukan lagi cache.
-                    if ((loan != null) == borrowed) progress((now - start).coerceAtLeast(0))
-                    if (now < ENOUGH) giveBack()
-                }
-            }
-        } finally {
-            giveBack()
+            // Hanya di HP yang hampir penuh pinjamannya belum cukup untuk melepas semuanya sekaligus.
+            val whole = room.stays(start) == 0L
+            release(stay) { progress((start - before + it).coerceAtLeast(0)) }
+            if (whole || !stay() || free() - start < 5_000_000) break
         }
         (free() - before).coerceAtLeast(0)
+    } }
+
+    private suspend fun release(stay: () -> Boolean, progress: (Long) -> Unit) {
+        try {
+            val lent = borrow(room.loan(free()), stay)
+            val start = free()
+            if (!stay()) return
+            // Kelebihan pinjamannya tidak ikut diminta. Bila diminta, Android mencari yang lain untuk dihapus.
+            val ask = allocatable() - (lent - room.reserve(start)).coerceAtLeast(0) - CacheRoom.SLACK
+            // Sekali diminta, Android menghapus sampai selesai. Yang berhenti hanya menunggunya, jadi permintaannya berjalan sendiri.
+            val request = CoroutineScope(Dispatchers.IO).launch {
+                try {
+                    storage.allocateBytes(StorageManager.UUID_DEFAULT, ask.coerceAtLeast(0))
+                } catch (_: IOException) {
+                    // Sebagian tetap sudah dilepas. Yang dipercaya hanya ruang kosongnya.
+                }
+            }
+            while (request.isActive && stay()) {
+                delay(120)
+                val now = free()
+                // Setelah pinjamannya kembali, selisihnya bukan lagi cache.
+                if (Loan.held == (lent > 0)) progress(now - start)
+                // Ada aplikasi lain yang sedang menulis banyak: pinjamannya langsung dikembalikan.
+                if (now < room.low) Loan.giveBack()
+            }
+        } finally {
+            Loan.giveBack()
+        }
     }
 
-    /** Selama ruang kosongnya terpakai, cache yang ditahan Android mengecil. Tanpa nama, ruangnya kembali sendiri walaupun aplikasinya mati. */
-    private fun borrow(bytes: Long, stay: () -> Boolean): Boolean {
-        if (bytes <= 0) return false
-        val file = File(app.noBackupFilesDir, "loan")
+    /** Yang terpinjam, atau 0 bila tidak bisa sebanyak itu. */
+    private fun borrow(bytes: Long, stay: () -> Boolean): Long {
+        if (bytes <= 0) return 0
         try {
-            val held = Os.open(file.path, OsConstants.O_CREAT or OsConstants.O_RDWR, 384)
-            loan = held
-            Os.remove(file.path)
+            Loan.open(File(app.cacheDir, "loan"))
             // Sepotong demi sepotong: di HP besar bisa beberapa detik, dan aplikasi lain mungkin sedang menulis.
-            var at = 0L
-            while (at < bytes && stay() && free() > ENOUGH) {
-                val part = minOf(4_000_000_000, bytes - at)
-                Os.posix_fallocate(held, at, part)
-                at += part
-            }
-            if (at >= bytes) return true
+            while (Loan.bytes < bytes && stay() && free() > room.low) Loan.add(minOf(4_000_000_000, bytes - Loan.bytes))
+            if (Loan.bytes >= bytes) return bytes
         } catch (_: ErrnoException) {
         }
-        giveBack()
-        return false
-    }
-
-    private fun giveBack() {
-        try { loan?.let(Os::close) } catch (_: ErrnoException) {}
-        loan = null
+        Loan.giveBack()
+        return 0
     }
 }

@@ -46,6 +46,7 @@ class Reminder : JobService() {
         fun set(context: Context, on: Boolean) {
             val scheduler = context.getSystemService(JobScheduler::class.java)
             if (!on) return scheduler.cancel(1)
+            if (scheduler.getPendingJob(1) != null) return
             scheduler.schedule(JobInfo.Builder(1, ComponentName(context, Reminder::class.java)).setPeriodic(DAY).setPersisted(true).build())
         }
 

@@ -192,7 +192,7 @@ fun DiskPage() {
         if (at.isEmpty()) TitleBar(title, help = Topic.DISK) { Refresh() }
         else TitleBar(title, back = true, help = Topic.DISK)
         if (at.isEmpty()) VolumeTabs()
-        Box(Modifier.weight(1f).fillMaxWidth()) {
+        Fresh({ pulse.checking || pulse.counting }, pulse::check, Modifier.weight(1f).fillMaxWidth()) {
             when {
                 !pulse.filesAllowed -> NeedFiles()
                 pulse.found == null && pulse.failed -> Failed()
@@ -223,9 +223,9 @@ private fun Panes(head: @Composable () -> Unit, list: LazyListScope.() -> Unit) 
     LaunchedEffect(pulse.nav.upwards) { if (pulse.nav.upwards != seen) state.scrollToItem(0) }
     if (LocalConfiguration.current.screenWidthDp >= 840) Row(Modifier.fillMaxSize()) {
         Box(Modifier.weight(.42f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 12.dp, bottom = 24.dp)) { head() }
-        LazyColumn(Modifier.weight(.58f).fillMaxHeight(), state, PaddingValues(start = 12.dp, end = 24.dp, bottom = 24.dp), content = list)
+        LazyColumn(Modifier.weight(.58f).fillMaxHeight().bar(state), state, PaddingValues(start = 12.dp, end = 24.dp, bottom = 24.dp), content = list)
     } else Box(Modifier.fillMaxSize(), Alignment.TopCenter) {
-        LazyColumn(Modifier.widthIn(max = 720.dp).fillMaxSize(), state, PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
+        LazyColumn(Modifier.widthIn(max = 720.dp).fillMaxSize().bar(state), state, PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
             item { head() }
             list()
         }

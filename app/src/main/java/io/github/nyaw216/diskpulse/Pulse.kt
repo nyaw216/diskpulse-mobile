@@ -143,6 +143,9 @@ class Pulse(private val app: Application) {
         private set
     var apps by mutableStateOf<List<AppInfo>?>(null)
         private set
+    /** Daftar aplikasinya sedang dibaca ulang. */
+    var counting by mutableStateOf(false)
+        private set
     /** Cache semua aplikasi yang lega sekali tekan. Null bila ukurannya belum bisa diketahui. */
     var cacheReady by mutableStateOf<Long?>(0)
         private set
@@ -170,6 +173,10 @@ class Pulse(private val app: Application) {
         private set
     /** Antrean halaman Setelan yang sedang berjalan atau menunggu. */
     var rounds by mutableStateOf<Rounds?>(null)
+    /** Android menguncinya untuk aplikasi yang dipasang dari file, jadi jalannya lewat tiga halaman. */
+    var usageLocked by mutableStateOf(isUsageLocked(app))
+    /** Halaman keberapa dari tiga itu, atau null bila tidak sedang berjalan. */
+    var unlocking by mutableStateOf<Int?>(null)
     /** Yang bekerja di belakang layar menurut pemeriksaan terakhir, supaya Percepat tidak kosong dulu tiap dibuka. */
     var busy by mutableStateOf<List<Busy>?>(null)
     /** Hasil menghentikan aplikasi, sampai halamannya ditinggal. */
@@ -199,12 +206,16 @@ class Pulse(private val app: Application) {
     val kept by lazy { Kept(File(app.filesDir, "kept.bin")) }
     /** Keranjang: semua yang dicentang di File saya dan Isi HP, menurut alamatnya. Tetap ada saat berpindah halaman. */
     val picked = mutableStateMapOf<String, FileRec>()
+    private val basket by lazy { Kept(File(app.filesDir, "picked.bin")) }
+    /** Yang dicentang sebelum aplikasinya ditutup Android sudah dipasang lagi. */
+    private var basketBack = false
     /** Alamat folder yang dicentang utuh. */
     val pickedFolders = HashSet<String>()
     /** Kembaran yang terakhir ditemukan. Setelah diperiksa ulang pun, satu salinan tetap harus tinggal. */
     var knownTwins: List<Group> = emptyList()
         private set
-    val cleanOff = mutableStateSetOf<String>()
+    /** Yang dilepas tetap terlepas walaupun aplikasinya sempat tertutup. Yang dicentang sendiri tidak: itu harus dipilih lagi. */
+    val cleanOff = mutableStateSetOf<String>().apply { addAll(prefs.skipped) }
     val cleanOn = mutableStateSetOf<String>()
 
     private var checkJob: kotlinx.coroutines.Job? = null
@@ -221,6 +232,8 @@ class Pulse(private val app: Application) {
             override fun onStateChanged(volume: StorageVolume) = volumesChanged()
         })
         catchUp()
+        // Jadwalnya dihapus Android bila aplikasi ini dipaksa berhenti.
+        if (prefs.reminder) Reminder.set(app, true)
     }
 
     /** Pekerjaan yang terputus dicocokkan dengan isi disk. Yang ada di kartu menunggu sampai kartunya terpasang lagi. */
@@ -263,7 +276,7 @@ class Pulse(private val app: Application) {
             settling = false
             forget()
         }
-        if (!started || working != null || askCache || rounds?.running == true) return
+        if (!started || working != null || askCache || rounds?.running == true || unlocking != null && !changed) return
         val stale = found.let { it == null || System.currentTimeMillis() - it.at > 5 * 60_000 }
         if (changed || files && stale && !checking && twinsJob?.isActive != true) check() else loadApps()
     }
@@ -331,6 +344,7 @@ class Pulse(private val app: Application) {
             momentsProgress = 0f
             val more = result?.let { async(Dispatchers.IO) { repeats(it.library, it.claims) { files -> looksOf(files, { !isActive }) { done -> momentsProgress = done } } } }
             val quick = more?.let { withTimeoutOrNull(400) { it.await() } }
+            val before = if (basketBack || result == null) emptyList() else withContext(Dispatchers.IO) { result.library.files.filter { it in basket } }
             ensureActive()
             checking = false
             settling = false
@@ -341,6 +355,8 @@ class Pulse(private val app: Application) {
             twins = null
             knownTwins = stillTwins(knownTwins, result.library.files)
             stillPicked(picked.toMap(), result.library.files).let { picked.clear(); picked.putAll(it) }
+            before.forEach { picked[it.path] = it }
+            basketBack = true
             if (quick == null) moments = more?.await()
         }
     }
@@ -375,9 +391,11 @@ class Pulse(private val app: Application) {
 
     fun loadApps() {
         appsJob?.cancel()
+        counting = true
         appsJob = scope.launch {
             val (list, ready, now) = withContext(Dispatchers.IO) { apps(app).let { Triple(it, release.expected(it, canReadUsage(app)), volumes(app)) } }
             apps = list
+            counting = false
             found?.run { volumes = now.filter { new -> volumes.any { it.id == new.id } }.ifEmpty { volumes } }
             // Tanpa ukuran, yang baru saja dibersihkan tidak ditawarkan lagi.
             cacheReady = ready ?: if (System.currentTimeMillis() - prefs.cacheCleared < DAY) 0 else null
@@ -386,6 +404,8 @@ class Pulse(private val app: Application) {
 
     fun shown(now: Boolean) {
         shown.value = now
+        if (!now) prefs.skipped = cleanOff.toSet()
+        if (!now && basketBack) picked.values.toList().let { scope.launch(Dispatchers.IO) { basket.set(it); basket.save() } }
         // Ditinggal di tengah jalan: ruang pinjamannya dikembalikan, dan yang sudah lega dilaporkan begitu dibuka lagi.
         if (!now) working?.takeIf { it.doing == Doing.CACHE }?.stopping = true
     }
@@ -456,8 +476,8 @@ class Pulse(private val app: Application) {
                 // Yang dihentikan atau ditinggal di tengah jalan belum selesai, dan tidak membuktikan apa pun tentang HP ini.
                 val whole = working?.stopping != true
                 if (allowed && whole) {
-                    prefs.cacheCleared = System.currentTimeMillis()
                     withContext(Dispatchers.IO) { release.learn(promised, freed, apps(app), canReadUsage(app)) }
+                    prefs.cacheCleared = System.currentTimeMillis()
                 }
                 finish(Report(job, before, now, look.sumOf { it.total }, freed.takeIf { whole || it >= 1_000_000 }, declined = !allowed && freed < 1_000_000))
             } else finish(Report(job, before, begun, look.sumOf { it.total }))
@@ -474,10 +494,7 @@ class Pulse(private val app: Application) {
         val freed = release.run({ !now.stopping }) { now.done = it }
         now.done = freed
         // Dihentikan, atau ditinggal di tengah jalan: yang sudah lega dilaporkan, tanpa membuka jendela apa pun.
-        if (now.stopping) return true
-        if (Build.VERSION.SDK_INT >= 33) return freed >= if (expected > 0) expected / 10 else 20_000_000
-        val shared = withContext(Dispatchers.IO) { if (Build.VERSION.SDK_INT >= 31 && canReadUsage(app)) apps(app).sumOf { it.size?.sharedCache ?: 0 } else null }
-        return if (shared != null) shared < 100_000_000 else freed >= 500_000_000
+        return now.stopping || freed >= if (expected > 0) expected / 10 else 20_000_000
     }
 
     /** Jendela pembersihan cache milik Android, untuk HP yang tidak melepasnya sendiri. Butuh izin akses semua file. */

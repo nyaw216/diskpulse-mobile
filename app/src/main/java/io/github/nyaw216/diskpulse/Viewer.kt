@@ -124,10 +124,9 @@ fun Viewer(view: Over.View) {
 @Composable
 fun ComparePage(group: Group) {
     val pulse = LocalPulse.current
-    var left by remember { mutableStateOf(0) }
-    var right by remember { mutableStateOf(1) }
+    var other by remember { mutableStateOf(1) }
     val tall = LocalConfiguration.current.let { it.screenHeightDp > it.screenWidthDp }
-    val side: @Composable (Int, (Int) -> Unit, Modifier) -> Unit = { at, move, modifier ->
+    val side: @Composable (Int, Modifier) -> Unit = { at, modifier ->
         val entry = group[at.coerceIn(group.indices)]
         val file = entry.file
         val on = file.path in pulse.picked
@@ -138,10 +137,8 @@ fun ComparePage(group: Group) {
                     Why(entry, kept = Color(0xFF56D38C), color = Color.White, maxLines = 2)
                     Muted(listOfNotNull(sz(file.size), pulse.found?.library?.media?.get(file.path)?.durationMs?.let { duration(it) }).joinToString(" · "), color = Color(0xFFB9C2CB), maxLines = 1)
                 }
-                if (group.size > 2) {
-                    val others = group.indices.filter { it != left && it != right }
-                    Quiet(t(R.string.show_another), color = Color.White) { move(others.firstOrNull { it > at } ?: others.first()) }
-                }
+                // Yang disarankan untuk disimpan tetap di tempatnya, jadi yang lain selalu dibandingkan dengannya.
+                if (at > 0 && group.size > 2) Quiet(t(R.string.show_another), color = Color.White) { other = if (at >= group.lastIndex) 1 else at + 1 }
                 TileCheck(on, file.name) { pulse.toggle(file, it) }
             }
         }
@@ -151,8 +148,8 @@ fun ComparePage(group: Group) {
             IconTap(R.drawable.ic_arrow_left, t(R.string.back), Color.White) { pulse.back() }
             Text(t(R.string.compare), color = Color.White, style = MaterialTheme.typography.titleLarge)
         }
-        if (tall) Column(Modifier.fillMaxSize().padding(horizontal = 12.dp), Arrangement.spacedBy(6.dp)) { side(left, { left = it }, Modifier.weight(1f)); side(right, { right = it }, Modifier.weight(1f)) }
-        else Row(Modifier.fillMaxSize().padding(horizontal = 12.dp), Arrangement.spacedBy(12.dp)) { side(left, { left = it }, Modifier.weight(1f)); side(right, { right = it }, Modifier.weight(1f)) }
+        if (tall) Column(Modifier.fillMaxSize().padding(horizontal = 12.dp), Arrangement.spacedBy(6.dp)) { side(0, Modifier.weight(1f)); side(other, Modifier.weight(1f)) }
+        else Row(Modifier.fillMaxSize().padding(horizontal = 12.dp), Arrangement.spacedBy(12.dp)) { side(0, Modifier.weight(1f)); side(other, Modifier.weight(1f)) }
     }
 }
 

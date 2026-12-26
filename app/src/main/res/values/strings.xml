@@ -97,7 +97,6 @@
     <string name="need_files_text">Without it, DiskPulse can’t see what is filling up your phone.</string>
     <string name="need_usage_title">See the size of each app</string>
     <string name="need_usage_text">Android asks for the Usage access permission for this.</string>
-    <string name="show_how">Show me how</string>
     <string name="allowed">Allowed</string>
     <string name="not_allowed">Not allowed yet</string>
     <string name="files_access">All files access</string>
@@ -122,7 +121,7 @@
     </plurals>
     <string name="all_clean">All clean</string>
     <string name="only_empty">Only empty folders left</string>
-    <string name="not_checked">Not checked yet</string>
+    <string name="not_checked">Files not checked yet</string>
     <string name="amount_plus_cache">%s + cache</string>
     <string name="cache_word">Cache</string>
     <string name="used">%s used</string>
@@ -137,9 +136,8 @@
     <string name="clean_forever">Deleted permanently.</string>
     <string name="app_cache">App cache</string>
     <string name="app_cache_what">Temporary files that apps make again when needed. Logins and content stay.</string>
-    <string name="cache_total">%s in total. Android decides how much of it to release.</string>
     <string name="cache_held">Android holds back another %s. Clear that part app by app.</string>
-    <string name="see_size">See the size</string>
+    <string name="see_size">See each app</string>
     <string name="clean_apk">Used installers</string>
     <string name="clean_apk_what">Installers for apps already on this phone.</string>
     <string name="clean_failed">Failed downloads</string>
@@ -172,10 +170,10 @@
     <string name="rounds_how">The pages open one after another and close by themselves.</string>
     <string name="rounds_start">Start</string>
     <string name="rounds_press">Tap %1$s (%2$d of %3$d)</string>
-    <string name="rounds_so_far">%1$s of %2$s done</string>
-    <string name="rounds_go_on">Continue with %s</string>
+    <string name="rounds_soon">%s, opening in a moment</string>
     <string name="rounds_enough">That’s enough</string>
-    <string name="rounds_paused">Paused because you came back here.</string>
+    <string name="rounds_channel">Opening Android’s pages</string>
+    <string name="twice">%s twice</string>
 
     <!-- Hasil -->
     <string name="deleting">Deleting…</string>
@@ -411,13 +409,9 @@
     <string name="swipe_open">Swipe to delete or keep</string>
     <string name="swipe_hint">Swiping left only selects. Nothing is deleted yet.</string>
     <string name="swipe_done">You’ve been through them all</string>
-    <string name="swipe_sorted">Marked so far: %s</string>
-    <string name="n_delete">%s delete</string>
-    <string name="n_keep">%s keep</string>
-    <string name="swipe_resume">Go on with the other %s</string>
     <string name="kept_badge">Kept</string>
     <string name="swipe_marked">%1$s selected, %2$s</string>
-    <string name="start_over">Start over</string>
+    <string name="start_over">Go through all again</string>
     <string name="delete">Delete</string>
     <string name="keep">Keep</string>
     <string name="delete_some">Delete %s</string>
@@ -551,7 +545,7 @@
     <string name="start">Get started</string>
     <string name="welcome_ask_title">Turn on one permission</string>
     <string name="welcome_ask_why">So DiskPulse can see how much space your photos, downloads, and WhatsApp files take. Nothing is deleted without your OK.</string>
-    <string name="welcome_ask_text">On the next screen, turn on a switch like this one. Then come back to DiskPulse.</string>
+    <string name="welcome_ask_text">On the next screen, turn on a switch like this one. The page closes by itself.</string>
     <string name="android_all_files">Allow access to manage all files</string>
     <string name="open_permission">Open permission</string>
     <string name="later">Not now</string>
@@ -577,7 +571,6 @@
     <string name="help_clean_1">Safe items are already ticked. Untick anything you’re unsure about.</string>
     <string name="help_clean_2">Tap a name to see what’s inside.</string>
     <string name="help_clean_3">Tap Clean up. You’ll see the list once more before anything is deleted.</string>
-    <string name="help_clean_ask">If Android asks about the cache, choose allow.</string>
     <string name="help_cache_1">Tick the apps, then tap Clear.</string>
     <string name="help_cache_2">Each app’s page opens in turn. Tap %1$s.</string>
     <string name="help_cache_3">The page closes by itself, then the next app opens.</string>
@@ -590,12 +583,11 @@
     <string name="help_apps_1">Tap a name to see the size of the app, its data and its cache.</string>
     <string name="help_apps_2">Uninstall removes the app and its data.</string>
     <string name="usage_why">This lets DiskPulse see the size and cache of each app, and what works in the background.</string>
-    <string name="help_usage_1">Open usage access and turn on DiskPulse. If the switch is grey and won’t move, tap it once.</string>
-    <string name="help_usage_2">Only if it was grey: open app info, tap ⋮ at the top right, then %1$s.</string>
-    <string name="help_usage_3">Go back to usage access and turn it on.</string>
-    <string name="help_usage_plain">Open usage access, choose DiskPulse, then turn it on.</string>
-    <string name="open_usage">Open usage access</string>
-    <string name="open_app_info">Open app info</string>
+    <string name="unlock_1">Tap the switch. Android refuses at first, that’s normal. Then go back.</string>
+    <string name="unlock_2">Tap ⋮ at the top right, then %1$s. Then go back.</string>
+    <string name="unlock_3">Turn on the switch. The page closes by itself.</string>
+    <string name="unlock_why">Android locks this permission at first for apps that didn’t come from Play Store.</string>
+    <string name="turn_on">Turn on the switch for DiskPulse. The page closes by itself.</string>
     <string name="help_history_1">Tap ⋮ at the top right, then History.</string>
     <string name="help_history_2">Open an entry, then tap the arrow next to the file you want back.</string>
     <string name="help_history_note">Files you deleted from Gallery are in My files, Trash. Files deleted permanently can’t be restored.</string>

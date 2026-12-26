@@ -6,12 +6,16 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.ScrollIndicatorState
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -27,11 +31,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -41,12 +47,20 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.nonInteractiveScrollbar
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -82,6 +96,7 @@ import io.github.nyaw216.diskpulse.core.Media
 import java.text.NumberFormat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /** Tanpa isian, teksnya dibaca apa adanya, jadi "10%" tidak dikira penanda isian. */
@@ -281,6 +296,38 @@ fun Modifier.fades(scroll: ScrollState, color: Color) = drawWithContent {
     val high = 40.dp.toPx()
     if (scroll.canScrollForward) drawRect(Brush.verticalGradient(listOf(color.copy(alpha = 0f), color), size.height - high, size.height), Offset(0f, size.height - high), Size(size.width, high))
 }
+
+/** Batang tipis di tepi kanan: seberapa panjang daftarnya, dan sudah sampai mana. Hanya ada bila isinya tidak muat selayar. */
+@Composable
+fun Modifier.bar(state: ScrollableState): Modifier {
+    // Panjang `ScrollState` sudah pasti; yang ditaksir hanya daftar.
+    val length = remember(state) { state.scrollIndicatorState?.let { if (state is ScrollState) it else Length(it, state) } } ?: return this
+    return nonInteractiveScrollbar(length, Orientation.Vertical, ink.muted, isFadeEnabled = false)
+}
+
+/** Daftar dua kolom yang berjudul ditaksir terlalu pendek, sehingga batangnya hilang padahal masih ada lanjutannya. */
+private class Length(private val guess: ScrollIndicatorState, private val list: ScrollableState) : ScrollIndicatorState by guess {
+    override val contentSize: Int get() = maxOf(guess.contentSize, guess.scrollOffset + guess.viewportSize + if (list.canScrollForward) guess.viewportSize / 4 else 0)
+}
+
+/** Tarik ke bawah untuk memeriksa ulang. `busy`: yang ditunggu sebelum tandanya hilang. */
+@Composable
+fun Fresh(busy: () -> Boolean, again: () -> Unit, modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
+    val state = rememberPullToRefreshState()
+    var pulled by remember { mutableStateOf(false) }
+    LaunchedEffect(pulled) {
+        if (!pulled) return@LaunchedEffect
+        again()
+        delay(500) // Yang selesai seketika pun sempat terlihat.
+        snapshotFlow(busy).first { !it }
+        pulled = false
+    }
+    PullToRefreshBox(pulled, { pulled = true }, modifier, state, indicator = { PullToRefreshDefaults.Indicator(state, pulled, Modifier.align(Alignment.TopCenter), ink.sheet, ink.greenText) }, content = content)
+}
+
+/** `Blank` sehalaman penuh. Bisa digulir, supaya tetap bisa ditarik untuk memeriksa ulang dan tidak terpotong di huruf besar. */
+@Composable
+fun BlankPage(@DrawableRes icon: Int, title: String, text: String? = null, tint: Color = ink.muted) = Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) { Blank(icon, title, text, tint = tint) }
 
 /** Bidang bawah yang selalu terlihat, tempat tombol utama halaman. */
 @Composable

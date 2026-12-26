@@ -12,9 +12,6 @@ class Deck(private val files: List<FileRec>, private val now: (FileRec) -> Choic
 
     val card: FileRec? get() = cards.getOrNull(at)
 
-    /** Banyaknya tiap pilihan sejauh ini. */
-    fun sorted(): Map<Choice, Int> = files.mapNotNull(now).groupingBy { it }.eachCount()
-
     /** Hanya yang belum dipilah. */
     fun resume() = deal(files.filter { now(it) == null })
 

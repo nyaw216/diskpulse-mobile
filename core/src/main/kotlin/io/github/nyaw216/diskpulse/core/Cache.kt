@@ -21,20 +21,53 @@ class CacheRoom(private val total: Long, private val sdk: Int) {
         }
     }
 
-    /** Ruang kosong yang dipakai sebentar supaya yang ditahan mengecil. Android membatasi satu aplikasi 90% penyimpanan. */
-    fun borrow(free: Long): Long = if (sdk < 33) 0 else (free - LEFT).coerceIn(0, total / 100 * 85)
+    /**
+     * Ruang yang dipinjam sebentar di folder cache sendiri. Android ikut menghitungnya sebagai cache, jadi pinjaman sebesar yang
+     * ditahan membuat semua cache aplikasi lain boleh dilepas. Ruang kosong yang terpakai juga mengecilkan yang ditahan itu.
+     */
+    fun loan(free: Long): Long {
+        var short = 0L
+        var enough = reserve(free)
+        while (enough - short > 1_000_000) {
+            val half = (short + enough) / 2
+            if (half < reserve(free - half)) short = half else enough = half
+        }
+        return min(enough + SPARE, free - low - LEFT).coerceAtLeast(0)
+    }
 
-    /** Layak dicoba walaupun ukuran cache-nya tidak diketahui: selama ruangnya dipinjam, yang ditahan berkurang banyak. */
-    fun worth(free: Long): Boolean = reserve(free) - reserve(free - borrow(free)) >= 2_000_000_000
+    /** Cache semua aplikasi, dihitung balik dari ruang yang menurut Android bisa disediakan selagi `lent` dipinjam. Null bila semuanya masuk jatah yang ditahan. */
+    fun cache(allocatable: Long, free: Long, lent: Long = 0): Long? {
+        val spare = allocatable - free + low
+        return if (allocatable > 0 && spare > 0) (spare + reserve(free) - lent).coerceAtLeast(0) else null
+    }
 
-    /** `held`: cache yang pernah ternyata tetap ditahan di HP ini, bila lebih banyak dari hitungannya. */
-    fun freed(cache: Long, free: Long, held: Long = 0): Long = (cache - maxOf(reserve(free - borrow(free)), held)).coerceAtLeast(0)
+    /** Yang tetap ditahan walaupun sudah meminjam, karena ruang kosongnya kurang. */
+    fun stays(free: Long): Long = loan(free).let { (reserve(free - it) - it).coerceAtLeast(0) }
 
-    /** Cache yang ternyata ditahan HP ini, atau 0 bila hasilnya sesuai `promised`. `left`: sisa cache sesudahnya, null bila tidak terbaca. */
-    fun held(promised: Long?, freed: Long, left: Long?, free: Long): Long = if (freed >= (promised?.let { it / 4 * 3 } ?: 50_000_000)) 0 else left ?: reserve(free)
+    /** Cache yang bisa dilepas. Tiap putaran memberi ruang untuk pinjaman berikutnya. `held`: yang terakhir kali ternyata tersisa. */
+    fun freed(cache: Long, free: Long, held: Long = 0): Long {
+        var left = cache
+        repeat(ROUNDS) { left = min(left, stays(free + cache - left) + SLACK) }
+        return (cache - maxOf(left, held)).coerceAtLeast(0)
+    }
 
-    private companion object {
-        /** Cukup untuk foto atau pesan yang masuk pada saat yang sama. */
-        const val LEFT = 1_000_000_000L
+    /** Cache yang tidak bisa dilepas HP ini. 0 bila sisanya hanya karena ruangnya kurang untuk meminjam. `left`: sisa cache, null bila tidak terbaca. */
+    fun held(promised: Long?, freed: Long, left: Long?): Long = when {
+        left == null -> if (freed >= 50_000_000) 0 else Long.MAX_VALUE
+        promised != null && freed >= promised / 4 * 3 && left > maxOf(promised / 10, 300_000_000) -> 0
+        else -> left
+    }
+
+    companion object {
+        const val ROUNDS = 8
+
+        /** Tidak ikut diminta, supaya permintaannya tidak gagal hanya karena aplikasi lain sedang menulis. */
+        const val SLACK = 32_000_000L
+
+        /** Di atas batas hampir penuh, supaya foto atau pesan yang masuk pada detik itu tetap muat dan Android tidak memberi peringatan. */
+        private const val LEFT = 100_000_000L
+
+        /** Yang ditahan bisa sedikit bertambah selama cache-nya dilepas. */
+        private const val SPARE = 64_000_000L
     }
 }
