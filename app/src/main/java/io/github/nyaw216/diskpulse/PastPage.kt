@@ -23,6 +23,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -43,6 +44,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -88,7 +90,13 @@ fun PastPage() {
     val roots = pulse.volumes.map { it.root }
     val emptied by produceState(emptySet<Long>(), jobs, roots) { value = withContext(Dispatchers.IO) { jobs.filter { it.mode == Mode.TRASH && it.emptied(roots) }.mapTo(HashSet()) { it.id } } }
     Column(Modifier.fillMaxSize()) {
-        TitleBar(t(R.string.history), back = true)
+        var clearing by remember { mutableStateOf(false) }
+        TitleBar(t(R.string.history), back = true) { if (jobs.isNotEmpty()) Quiet(t(R.string.clear_history), color = ink.text, enabled = pulse.working == null && !pulse.restoring) { clearing = true } }
+        if (clearing) BottomSheet(
+            t(R.string.clear_history_ask), { clearing = false },
+            main = { modifier, hide -> Primary(t(R.string.clear_history), modifier, red = true) { hide { clearing = false; pulse.clearHistory() } } },
+            other = { modifier, hide -> Quiet(t(R.string.cancel), modifier, ink.text) { hide { clearing = false } } },
+        ) { Muted(t(R.string.clear_history_text)) }
         if (jobs.isEmpty()) return@Column Blank(R.drawable.ic_history, t(R.string.empty_history), t(R.string.empty_history_text))
         val list = rememberLazyListState()
         LazyColumn(Modifier.fillMaxSize().bar(list), list, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
@@ -132,6 +140,12 @@ fun TrashPage(screen: Over.Trash) {
         if (!pulse.filesAllowed || found == null) return@Column Unread()
         if (files.isEmpty()) return@Column Blank(R.drawable.ic_trash_2, t(R.string.trash_empty))
         val list = rememberLazyListState()
+        LaunchedEffect(back, screen.problem) {
+            val at = files.indexOfFirst { it.path == screen.look } + 1
+            screen.look = null
+            val seen = snapshotFlow { list.layoutInfo.visibleItemsInfo }.first { it.isNotEmpty() }
+            if (at > 0 && seen.none { it.index == at }) list.scrollToItem(at)
+        }
         LazyColumn(Modifier.weight(1f).bar(list), list, PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
             item {
                 Column(Modifier.padding(bottom = 12.dp), Arrangement.spacedBy(6.dp)) {

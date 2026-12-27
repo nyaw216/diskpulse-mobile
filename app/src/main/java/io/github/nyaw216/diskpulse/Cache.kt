@@ -55,7 +55,7 @@ object Loan {
  * Cache semua aplikasi, dilepas oleh Android sendiri. Bila sebuah aplikasi meminta ruang, Android menghapus cache sampai cukup,
  * jadi tidak perlu izin tambahan dan tidak ada folder aplikasi lain yang disentuh dari sini.
  */
-class CacheRelease(private val app: Context, private val prefs: Prefs) {
+class CacheRelease(private val app: Context, private val prefs: Prefs, private val visible: () -> Boolean) {
     private val storage = app.getSystemService(StorageManager::class.java)
     private val room = CacheRoom(Environment.getDataDirectory().totalSpace, Build.VERSION.SDK_INT, isOplus)
 
@@ -76,13 +76,14 @@ class CacheRelease(private val app: Context, private val prefs: Prefs) {
             val loan = room.loan(free)
             try {
                 // Hanya untuk mengukur, jangan sampai HP-nya memperingatkan hampir penuh.
-                val lent = if (free - loan < 1_000_000_000 || room.alarms(free) || room.cache(allocatable(), free) != null) 0 else borrow(loan) { true }
-                measured = room.cache(allocatable(), free(), lent)
-                measuredAt = SystemClock.elapsedRealtime()
+                val lent = if (free - loan < 1_000_000_000 || room.alarms(free) || room.cache(allocatable(), free) != null) 0 else borrow(loan, visible)
+                val cache = room.cache(allocatable(), free(), lent)
+                // Yang terukur selagi ditinggal tidak dipakai lagi: ruangnya tidak jadi dipinjam.
+                if (visible()) { measured = cache; measuredAt = SystemClock.elapsedRealtime() }
+                cache
             } finally {
                 Loan.giveBack()
             }
-            measured
         }
     }
 
@@ -102,6 +103,7 @@ class CacheRelease(private val app: Context, private val prefs: Prefs) {
     /** Yang ternyata tersisa di HP ini tidak dijanjikan lagi. */
     suspend fun learn(promised: Long?, freed: Long, apps: List<AppInfo>, sizes: Boolean) {
         val left = cached(apps, sizes)
+        if (left == null && !visible()) return
         // Yang tidak terbaca dan hanya sedikit lega: bila sebelumnya pernah berhasil, berarti memang baru saja dibersihkan.
         val worked = left == null && prefs.cacheCleared > 0 && prefs.cacheStays == 0L
         prefs.cacheStays = if (worked) 0 else room.held(promised, freed, left, tight = room.stays(free()) > 0)

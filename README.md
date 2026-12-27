@@ -51,7 +51,7 @@ The groups that free up the most come first, under **Start here**. Nothing is ti
 | Old downloads | Archives you already extracted, old installers, and forgotten downloads |
 | Large files | Files over 100 MB |
 
-Below that are all your videos, photos, documents, and WhatsApp media. Sort them, search them, watch or open them first, or tick a whole month.
+Below that are all your videos, photos, documents, and WhatsApp media. Sort them, watch or open them first, or tick a whole month. Know the name already? The search icon at the top looks through every file at once.
 
 **Lots of photos? Just swipe.** Left to delete, right to keep, one picture at a time. Swiping left only selects a photo, and nothing is deleted until you confirm. Stop and continue whenever you like, or start over.
 
@@ -62,7 +62,7 @@ Below that are all your videos, photos, documents, and WhatsApp media. Sort them
 - **Apps:** the real size of each app and when you last opened it, with an Uninstall button on every row.
 - **Speed up:** the one main reason your phone feels slow, which apps are working in the background, and one button to stop them. Chat, alarm, and VPN apps are left alone unless you tick them.
 - **Trash:** every file in your phone's trash, including the ones you threw away in your gallery. Tap a photo, video, or document to look at it first. For 30 days, tap the arrow to restore a file. Open it from ⋮ or My files.
-- **History:** everything you have deleted from here. Restore it all at once while it is still in the trash.
+- **History:** everything you have deleted from here. Restore it all at once while it is still in the trash, or clear the list whenever you like.
 
 ![Apps by size, the Speed up page, and History](docs/images/en/more.png)
 
@@ -85,7 +85,11 @@ DiskPulse is not on the Play Store, so Android will ask you a few questions. Tha
 4. **Play Protect offers a scan.** Tap **Scan app**, wait, then install.
 5. **Open DiskPulse.** A short guide shows what each page is for. Then turn on **All files access**.
 
-Want to check the file first? Compare its SHA-256 with the one on the [releases page](https://github.com/nyaw216/diskpulse-mobile/releases).
+Want to check the file first? Compare its SHA-256 with the one on the [releases page](https://github.com/nyaw216/diskpulse-mobile/releases). Every version is signed with the same certificate, whose SHA-256 is:
+
+```
+43589f9fe297544eaba6c01d85a1f12b0d15d8d36cc8c54655fbbcde7135bca4
+```
 
 <details>
 <summary><b>Optional: see the size of each app</b></summary>

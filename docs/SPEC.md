@@ -31,6 +31,10 @@
 24. Lima halaman utama bisa diperiksa ulang dengan menarik ke bawah, dan selalu juga lewat tombol.
 25. Folder mana pun di dalam Isi HP bisa dimasuki, atau dicentang dan dihapus di tempat tanpa pindah halaman. Konfirmasinya menyebut nama foldernya.
 26. Yang dicentang di File saya dan Isi HP tetap tercentang setelah aplikasinya ditutup Android, selama filenya tidak berubah. Yang centangnya dilepas di Bersihkan juga tetap terlepas.
+27. File apa pun bisa dicari dari File saya menurut nama atau foldernya, tanpa menebak kelompoknya dulu. Mencentang hasilnya langsung memperlihatkan bilah pilihannya, tidak tertutup papan ketik.
+28. Daftar di Riwayat bisa dikosongkan. File dan Sampah tidak ikut berubah.
+29. Pilih otomatis hanya mencentang yang salinan atau versi lebih baiknya dibiarkan. Klip pendek dipilih lewat tombolnya sendiri.
+30. Yang terdengar dari pembaca layar cukup untuk membedakan setiap centang, juga dua file yang bernama dan berukuran sama.
 
 **Tidak termasuk.** Pembersih RAM palsu, antivirus, pendingin, pembersihan terjadwal, unggah ke cloud, fitur root, izin aksesibilitas.
 

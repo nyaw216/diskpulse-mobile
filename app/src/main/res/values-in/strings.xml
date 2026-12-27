@@ -118,6 +118,7 @@
     <string name="clean_ask">Bersihkan yang dipilih?</string>
     <string name="clean_ask_amount">Bersihkan %s?</string>
     <string name="clean_forever">Dihapus permanen.</string>
+    <string name="clean_spares">Foto dan videomu tidak ikut.</string>
     <string name="app_cache">Cache aplikasi</string>
     <string name="cache_alarm">HP mungkin sebentar memperingatkan hampir penuh. Itu wajar.</string>
     <string name="app_cache_what">Simpanan sementara yang dibuat lagi saat dibutuhkan. Login dan isi aplikasi tetap.</string>
@@ -224,7 +225,7 @@
     <string name="forever">Hapus permanen</string>
     <string name="forever_sub">Ruangnya langsung lega. Tidak bisa dikembalikan.</string>
     <string name="no_trash_here">Tidak bisa dikembalikan, karena penyimpanan ini tidak punya Sampah.</string>
-    <string name="cloud_note">Kalau galeri tersinkron ke cloud, di sana bisa ikut terhapus</string>
+    <string name="cloud_note">Kalau tersimpan juga di Google Foto atau sejenisnya, di sana bisa ikut terhapus</string>
     <string name="kept_backup">Cadangan chat terbaru tetap disimpan</string>
     <plurals name="skipped">
         <item quantity="other">%s file dilindungi, tidak ikut dihapus</item>
@@ -377,7 +378,7 @@
     <string name="wa_voice">Pesan suara dan video singkat</string>
     <string name="wa_audio">Audio</string>
     <string name="wa_sticker">Stiker</string>
-    <string name="wa_note">Filenya hilang juga dari chat. Tulisan pesannya tetap.</string>
+    <string name="wa_note">File WhatsApp hilang juga dari chat. Tulisan pesannya tetap.</string>
 
     <!-- Pratinjau -->
     <string name="swipe_open">Geser untuk hapus atau simpan</string>
@@ -463,6 +464,9 @@
     <!-- Riwayat -->
     <string name="empty_history">Belum ada riwayat</string>
     <string name="empty_history_text">Yang kamu hapus akan tercatat di sini.</string>
+    <string name="clear_history">Kosongkan</string>
+    <string name="clear_history_ask">Kosongkan Riwayat?</string>
+    <string name="clear_history_text">Yang hilang hanya catatannya. File dan isi Sampah tidak berubah.</string>
     <string name="was_deleted">Dihapus permanen</string>
     <string name="was_trashed">Masuk Sampah</string>
     <string name="was_emptied">Sampah dikosongkan</string>

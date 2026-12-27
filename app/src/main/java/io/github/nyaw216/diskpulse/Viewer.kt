@@ -41,6 +41,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -140,14 +141,15 @@ private fun Pulse.restoreSeen(path: String, view: Over.View) {
 @Composable
 fun ComparePage(group: Group) {
     val pulse = LocalPulse.current
-    var other by remember { mutableStateOf(1) }
+    var other by remember { mutableIntStateOf(1) }
+    val zoom = remember { Zoom() }
     val tall = LocalConfiguration.current.let { it.screenHeightDp > it.screenWidthDp }
     val side: @Composable (Int, Modifier) -> Unit = { at, modifier ->
         val entry = group[at.coerceIn(group.indices)]
         val file = entry.file
         val on = file.path in pulse.picked
         Column(modifier) {
-            Box(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color.Black)) { key(file.path) { if (file.kind == Kind.VIDEO) Film(file, active = true) else Photo(file) } }
+            Box(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color.Black)) { key(file.path) { if (file.kind == Kind.VIDEO) Film(file, active = true) else Photo(file, zoom) } }
             Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f).padding(start = 4.dp)) {
                     Why(entry, kept = Color(0xFF56D38C), color = Color.White, maxLines = 2)
@@ -170,14 +172,18 @@ fun ComparePage(group: Group) {
     }
 }
 
+/** Perbesaran sebuah foto. Di Bandingkan dipakai berdua, supaya bagian yang sama terlihat di keduanya. */
+class Zoom {
+    var zoom by mutableFloatStateOf(1f)
+    var shift by mutableStateOf(Offset.Zero)
+}
+
 @Composable
-fun Photo(file: FileRec) {
+fun Photo(file: FileRec, view: Zoom = remember { Zoom() }) {
     val config = LocalConfiguration.current
     val side = (maxOf(config.screenWidthDp, config.screenHeightDp) * config.densityDpi / 160).coerceAtMost(2400)
     val image by produceState<Result<androidx.compose.ui.graphics.ImageBitmap?>?>(null, file.path) { value = Result.success(withContext(Dispatchers.IO) { picture(file.path, side)?.asImageBitmap() }) }
-    var zoom by remember { mutableFloatStateOf(1f) }
-    var shift by remember { mutableStateOf(Offset.Zero) }
-    Box(Modifier.fillMaxSize().clip(RoundedCornerShape(0.dp)).pointerInput(Unit) {
+    Box(Modifier.fillMaxSize().clip(RoundedCornerShape(0.dp)).pointerInput(view) { with(view) {
         var last: PointerInputChange? = null
         // Satu jari dibiarkan untuk berpindah foto selama belum diperbesar.
         awaitEachGesture {
@@ -203,11 +209,11 @@ fun Photo(file: FileRec) {
                 shift = if (zoom > 1f) (Offset(size.width / 2f, size.height / 2f) - down.position) * (zoom - 1) else Offset.Zero
             }
         }
-    }, Alignment.Center) {
+    } }, Alignment.Center) {
         when (val made = image) {
             // Gambar kecilnya sudah ada di memori, jadi tidak perlu menatap layar kosong.
             null -> Thumbs.peek(Thumbs.key(file))?.let { Image(it, file.name, Modifier.fillMaxSize(), contentScale = ContentScale.Fit) } ?: CircularProgressIndicator(color = Color.White)
-            else -> made.getOrNull()?.let { Image(it, file.name, Modifier.fillMaxSize().graphicsLayer { scaleX = zoom; scaleY = zoom; translationX = shift.x; translationY = shift.y }, contentScale = ContentScale.Fit) } ?: Unshown()
+            else -> made.getOrNull()?.let { Image(it, file.name, Modifier.fillMaxSize().graphicsLayer { scaleX = view.zoom; scaleY = view.zoom; translationX = view.shift.x; translationY = view.shift.y }, contentScale = ContentScale.Fit) } ?: Unshown()
         }
     }
 }
@@ -239,15 +245,17 @@ fun Film(file: FileRec, active: Boolean) {
     var length by remember { mutableLongStateOf(pulse.found?.library?.media?.get(file.path)?.durationMs ?: 0) }
     var ratio by remember { mutableFloatStateOf(16f / 9) }
     var player by remember { mutableStateOf<MediaPlayer?>(null) }
-    val stop = { player?.release(); player = null; playing = false; started = false }
+    /** Sebelum siap, pemutarnya menolak semua perintah dan menganggapnya kegagalan. */
+    var ready by remember { mutableStateOf(false) }
+    val stop = { player?.release(); player = null; ready = false; playing = false; started = false }
     if (!active || pulse.working != null || pulse.nav.asking != null) LaunchedEffect(Unit) { stop() }
     DisposableEffect(Unit) { onDispose { stop() } }
-    LifecycleResumeEffect(Unit) { onPauseOrDispose { if (playing) { player?.pause(); playing = false } } }
+    LifecycleResumeEffect(Unit) { onPauseOrDispose { if (!ready) stop() else if (playing) { player?.pause(); playing = false } } }
     LaunchedEffect(playing) { while (playing) { player?.let { at = it.currentPosition.toLong() }; delay(200) } }
 
     val press = {
         val now = player
-        if (now == null) started = true else if (playing) { now.pause(); playing = false } else { now.start(); playing = true }
+        if (now == null) started = true else if (!ready) Unit else if (playing) { now.pause(); playing = false } else { now.start(); playing = true }
     }
     Box(Modifier.fillMaxSize(), Alignment.Center) {
         if (failed) return@Box Unshown()
@@ -262,7 +270,7 @@ fun Film(file: FileRec, active: Boolean) {
                             FileInputStream(file.path).use { made.setDataSource(it.fd) }
                             made.setSurface(Surface(texture))
                             made.setOnVideoSizeChangedListener { _, w, h -> if (w > 0 && h > 0) ratio = w.toFloat() / h }
-                            made.setOnPreparedListener { length = it.duration.toLong(); if (at in 1 until length) it.seekTo(at.toInt()); it.start(); playing = true }
+                            made.setOnPreparedListener { ready = true; length = it.duration.toLong(); if (muted) it.setVolume(0f, 0f); if (at in 1 until length) it.seekTo(at.toInt()); it.start(); playing = true }
                             made.setOnCompletionListener { playing = false; at = length }
                             made.setOnErrorListener { _, _, _ -> stop(); failed = true; true }
                             made.prepareAsync()
@@ -278,13 +286,13 @@ fun Film(file: FileRec, active: Boolean) {
         }, Modifier.aspectRatio(ratio)) else Poster(file)
         val says = t(if (playing) R.string.pause else R.string.play)
         Box(Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, null, role = Role.Button, onClick = press).semantics { contentDescription = says }, Alignment.Center) {
-            if (!playing) Box(Modifier.size(72.dp).background(Color(0xB30E1114), CircleShape), Alignment.Center) { Glyph(R.drawable.ic_play, Color.White, 34.dp) }
+            if (!playing && (ready || !started)) Box(Modifier.size(72.dp).background(Color(0xB30E1114), CircleShape), Alignment.Center) { Glyph(R.drawable.ic_play, Color.White, 34.dp) }
         }
         if (started) Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Color(0x990E1114)).padding(horizontal = 12.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
             Text(duration(at), color = Color.White, style = MaterialTheme.typography.bodySmall)
             val where = t(R.string.position)
             Slider(
-                if (length > 0) (at.toFloat() / length).coerceIn(0f, 1f) else 0f, { at = (it * length).toLong(); player?.seekTo(at, MediaPlayer.SEEK_CLOSEST) }, Modifier.weight(1f).semantics { contentDescription = where },
+                if (length > 0) (at.toFloat() / length).coerceIn(0f, 1f) else 0f, { at = (it * length).toLong(); if (ready) player?.seekTo(at, MediaPlayer.SEEK_CLOSEST) }, Modifier.weight(1f).semantics { contentDescription = where },
                 colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = Color.White, inactiveTrackColor = Color(0x66FFFFFF)),
             )
             Text(duration(length), color = Color.White, style = MaterialTheme.typography.bodySmall)

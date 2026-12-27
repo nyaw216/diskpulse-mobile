@@ -38,6 +38,8 @@ enum class FilesTab(@param:StringRes val label: Int, @param:DrawableRes val icon
     PHOTO(R.string.files_photo, R.drawable.ic_file_image, false),
     DOCUMENT(R.string.files_document, R.drawable.ic_file_text, false),
     WHATSAPP(R.string.files_whatsapp, R.drawable.ic_message_circle, false),
+    /** Pencarian di semua file, dibuka dari judul File saya. */
+    SEARCH(R.string.files_all, R.drawable.ic_search, false),
 }
 
 enum class Topic { CLEAN, DISK, FILES, APPS, SPEED, CACHE, USAGE, HISTORY }
@@ -72,7 +74,11 @@ sealed interface Over {
         /** Yang gagal, untuk ditulis di barisnya sendiri. */
         var problem by mutableStateOf<Pair<Trashed, Restored>?>(null)
 
+        /** Baris yang belum tentu terlihat, karena dijawab dari layar pratinjau. */
+        var look: String? = null
+
         fun answer(file: Trashed, result: Restored) {
+            look = file.path
             problem = if (result is Restored.Back) null else file to result
             if (result is Restored.Back) back += file to result.path
         }

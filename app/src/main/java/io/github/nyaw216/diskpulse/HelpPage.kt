@@ -329,11 +329,14 @@ fun Welcome() {
             Text(t(if (asking) R.string.welcome_ask_title else R.string.welcome_title), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineLarge)
             if (asking) {
                 Text(t(R.string.welcome_ask_why), style = MaterialTheme.typography.bodyLarge)
-                Text(t(R.string.welcome_ask_text), color = ink.muted, style = MaterialTheme.typography.bodyLarge)
+                val ask = t(R.string.welcome_ask_text)
+                val switch = android(R.string.android_all_files)
+                // Gambarnya tidak dibacakan, jadi nama tombolnya disebut di sini.
+                Text(ask, Modifier.semantics { contentDescription = "$ask $switch" }, color = ink.muted, style = MaterialTheme.typography.bodyLarge)
                 Picture(grant) {
                     Sheet {
                         Row(Modifier.fillMaxWidth().padding(16.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-                            Text(android(R.string.android_all_files), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                            Text(switch, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
                             Switch(true, null, colors = SwitchDefaults.colors(checkedThumbColor = ink.onGreen, checkedTrackColor = ink.green))
                         }
                     }

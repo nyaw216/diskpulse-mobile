@@ -11,6 +11,12 @@ class GuardTest {
         assertEquals(null, guard.refuses("$ROOT/.trash-storage/DCIM/Lain/.trashed-1800000000-a.jpg", false))
     }
 
+    @Test fun `folder bernama sama di dalam salinan cadangan tetap bisa dikunci`() {
+        val guard = Guard(listOf(ROOT), locked = listOf("$ROOT/BackupHP/.trash-storage"))
+        assertEquals(Refusal.LOCKED, guard.refuses("$ROOT/BackupHP/.trash-storage/DCIM/a.jpg", false))
+        assertEquals("yang bukan isinya tidak ikut terkunci", null, guard.refuses("$ROOT/BackupHP/DCIM/a.jpg", false))
+    }
+
     private val sd = "/storage/1234-ABCD"
     private val guard = Guard(listOf(ROOT, sd), locked = setOf("$ROOT/Documents/Skripsi"), latestBackups = setOf("$ROOT/Android/media/com.whatsapp/WhatsApp/Databases/msgstore-2026-12-24.1.db.crypt15"))
 

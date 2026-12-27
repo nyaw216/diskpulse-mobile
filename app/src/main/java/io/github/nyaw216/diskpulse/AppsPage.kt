@@ -78,6 +78,7 @@ fun AppsPage() {
             },
         )
         val grid = rememberLazyGridState()
+        KeysAway(grid)
         Fresh({ pulse.counting }, pulse::loadApps) { LazyVerticalGrid(GridCells.Adaptive(360.dp), Modifier.fillMaxSize().bar(grid), grid, PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             if (!usage) item(span = { GridItemSpan(maxLineSpan) }) {
                 UsageAsk(t(R.string.need_usage_title))

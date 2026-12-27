@@ -35,6 +35,8 @@ class Prefs(context: Context) {
     var cacheCleared: Long by number("cacheCleared")
     /** Cache yang tersisa setelah terakhir dibersihkan. Jumlah itu tidak dijanjikan lagi. */
     var cacheStays: Long by number("cacheStays")
+    /** Pekerjaan yang selesai selagi ditinggal dan hasilnya belum dilihat. */
+    var unseen: Long by number("unseen")
     var locked: Set<String> by names("locked")
     /** Yang centangnya dilepas di Bersihkan. */
     var skipped: Set<String> by names("skipped")

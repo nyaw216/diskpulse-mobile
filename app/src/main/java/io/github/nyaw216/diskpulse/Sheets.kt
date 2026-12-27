@@ -91,9 +91,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import io.github.nyaw216.diskpulse.core.CleanItem
+import io.github.nyaw216.diskpulse.core.Doomed
 import io.github.nyaw216.diskpulse.core.FileRec
-import io.github.nyaw216.diskpulse.core.Group
-import io.github.nyaw216.diskpulse.core.Guard
 import io.github.nyaw216.diskpulse.core.Item
 import io.github.nyaw216.diskpulse.core.Kind
 import io.github.nyaw216.diskpulse.core.Mode
@@ -101,19 +100,15 @@ import io.github.nyaw216.diskpulse.core.Outcome
 import io.github.nyaw216.diskpulse.core.Refusal
 import io.github.nyaw216.diskpulse.core.Restored
 import io.github.nyaw216.diskpulse.core.Rule
-import io.github.nyaw216.diskpulse.core.Target
-import io.github.nyaw216.diskpulse.core.emptied
-import io.github.nyaw216.diskpulse.core.everyFile
 import io.github.nyaw216.diskpulse.core.freedBy
-import io.github.nyaw216.diskpulse.core.spare
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
-/** Lembar dari bawah. Tombolnya selalu terlihat, isinya yang bergulir. `title` kosong bila isinya sudah memuat judulnya sendiri. */
+/** Lembar dari bawah. Tombolnya selalu terlihat, isinya yang bergulir. `title` kosong bila isinya sudah memuat judulnya sendiri. `beside`: di kanan judulnya. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun BottomSheet(title: String?, close: () -> Unit, lead: String? = null, main: @Composable (Modifier, hide: (() -> Unit) -> Unit) -> Unit, other: @Composable (Modifier, hide: (() -> Unit) -> Unit) -> Unit, scroll: ScrollState = rememberScrollState(), content: @Composable ColumnScope.() -> Unit) {
+fun BottomSheet(title: String?, close: () -> Unit, lead: String? = null, main: @Composable (Modifier, hide: (() -> Unit) -> Unit) -> Unit, other: @Composable (Modifier, hide: (() -> Unit) -> Unit) -> Unit, scroll: ScrollState = rememberScrollState(), beside: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
     // Ketukan kedua dari ketuk ganda jatuh di tombol yang baru muncul. Ketukan baru dianggap sungguhan setelah jari berhenti sejenak.
@@ -129,10 +124,13 @@ fun BottomSheet(title: String?, close: () -> Unit, lead: String? = null, main: @
         if (meant && !leaving) { leaving = true; scope.launch { state.hide() }.invokeOnCompletion { then() } }
     }
     ModalBottomSheet(close, sheetState = state, contentWindowInsets = { BottomSheetDefaults.modalWindowInsets.union(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)) }, containerColor = ink.sheet, contentColor = ink.text, sheetMaxWidth = 600.dp) {
-        Column(Modifier.padding(horizontal = 20.dp)) {
-            if (title != null) Text(title, Modifier.semantics { heading() }.padding(bottom = if (lead == null) 12.dp else 4.dp), style = MaterialTheme.typography.headlineMedium)
-            if (lead != null) Muted(lead, Modifier.padding(bottom = 8.dp))
-            Column(Modifier.weight(1f, fill = false).fades(scroll, ink.sheet).bar(scroll).verticalScroll(scroll), content = content)
+        Column {
+            if (title != null) Row(Modifier.padding(start = 20.dp, end = 20.dp, bottom = if (lead == null) 12.dp else 4.dp), Arrangement.spacedBy(12.dp)) {
+                Text(title, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
+                beside?.invoke()
+            }
+            if (lead != null) Muted(lead, Modifier.padding(start = 20.dp, end = 20.dp, bottom = 8.dp))
+            Column(Modifier.weight(1f, fill = false).fades(scroll, ink.sheet).bar(scroll).verticalScroll(scroll).padding(horizontal = 20.dp), content = content)
             Foot({ main(it, hide) }, { other(it, hide) })
         }
     }
@@ -141,7 +139,7 @@ fun BottomSheet(title: String?, close: () -> Unit, lead: String? = null, main: @
 /** Dua tombol lembar, urutannya selalu sama. "Batal" ada di atas, di tempat tombol halaman yang baru ditekan. */
 @Composable
 private fun Foot(main: @Composable (Modifier) -> Unit, other: @Composable (Modifier) -> Unit) {
-    val padding = Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 12.dp)
+    val padding = Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 12.dp)
     if (LocalConfiguration.current.screenHeightDp < 480) return Row(padding, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { other(Modifier.weight(1f)); main(Modifier.weight(1.6f)) }
     Column(padding, Arrangement.spacedBy(4.dp)) {
         other(Modifier.fillMaxWidth())
@@ -160,7 +158,7 @@ fun CleanSheet(cleaning: Cleaning) {
     val alarm = if (remember { cache && pulse.cacheAlarms() }) t(R.string.cache_alarm) else null
     BottomSheet(
         if (trash) t(R.string.empty_trash_ask) else if (label.isEmpty()) t(R.string.clean_ask) else t(R.string.clean_ask_amount, label.replaceFirstChar(Char::lowercase)), close,
-        lead = if (items.isNotEmpty() && !trash) listOfNotNull(t(R.string.clean_forever), alarm).joinToString(" ") else null,
+        lead = if (items.isNotEmpty() && !trash) listOfNotNull(t(R.string.clean_forever), if (items.all { it.rule.safe }) t(R.string.clean_spares) else null, alarm).joinToString(" ") else null,
         // Yang ada akibatnya memakai tombol merah.
         main = { modifier, hide -> Primary(if (trash) t(R.string.empty_trash_amount, label) else cleaning.action(), modifier, red = items.any { !it.rule.safe }) { hide { close(); pulse.clean(cleaning.items, cache) } } },
         other = { modifier, hide -> Quiet(t(R.string.cancel), modifier, ink.text) { hide(close) } },
@@ -216,37 +214,11 @@ fun things(names: List<String>): String {
     }
 }
 
-/** Yang akan dihapus dan yang disisakan, dipastikan sekali saat lembarnya terbuka: yang dihapus persis yang tertulis di sana. */
-private class Doomed(private val asking: Asking, private val guard: Guard, groups: List<Group>) {
-    /** Yang tetap tinggal di folder yang dicentang, menurut alasannya. */
-    val refused: Map<Refusal, Int> = asking.folders.flatMap { it.everyFile() }.distinct().mapNotNull { guard.refuses(it.path, false) }.groupingBy { it }.eachCount()
-    private val keep = spare(groups, asking.files.mapTo(HashSet()) { it.path })
-
-    // Video paling sayang kalau salah, jadi paling atas walaupun ukurannya kecil.
-    val files = asking.files.filter { it.path in keep }.sortedWith(compareBy<FileRec> { it.kind != Kind.VIDEO }.thenByDescending { it.size })
-    val spared = asking.files.size - files.size
-
-    /** Semua salinan dari tiap file, supaya satu selalu tinggal. */
-    private val twins = HashMap<String, Map<String, Long>>().apply {
-        for (group in groups) group.associate { it.file.path to it.file.modified }.let { same -> same.keys.forEach { put(it, same) } }
-    }
-
-    /** Bila yang dihapus persis satu folder yang dicentang, namanya lebih dikenali daripada isinya. */
-    val folder = asking.folders.filter { at -> files.all { it.path.startsWith(at.path + "/") } }.minByOrNull { it.path.length }?.takeIf { at -> emptied(at, files.mapTo(HashSet()) { it.path }, guard).any { it.path == at.path } }
-
-    fun targets(mode: Mode): List<Target> {
-        val wanted = files.map { Target(it.path, it.size, it.modified, twins = twins[it.path].orEmpty()) }
-        if (mode == Mode.TRASH) return wanted
-        val gone = files.mapTo(HashSet()) { it.path }
-        return wanted + asking.folders.flatMap { emptied(it, gone, guard) }.distinctBy { it.path }
-    }
-}
-
 @Composable
 fun DeleteSheet(asking: Asking) {
     val pulse = LocalPulse.current
     val guard = pulse.found?.guard ?: return
-    val doomed = remember(asking) { Doomed(asking, guard, pulse.twins ?: pulse.knownTwins) }
+    val doomed = remember(asking) { Doomed(asking.files, asking.folders, guard, pulse.twins ?: pulse.knownTwins) }
     val files = doomed.files
     val size = files.sumOf { it.size }
     val hasTrash = pulse.volumes.filter { v -> files.any { it.path.startsWith(v.root + "/") } }.all { it.hasTrash }
@@ -277,6 +249,8 @@ fun DeleteSheet(asking: Asking) {
         },
         other = { modifier, hide -> Quiet(t(R.string.cancel), modifier, ink.text) { hide(close) } },
         scroll = scroll,
+        // Barisnya ada di bawah lipatan, tetapi apa yang dihapus tetap harus terlihat.
+        beside = files.firstOrNull()?.takeIf { rows == 0 && it.visual }?.let { { Thumb(it, pulse.found?.library?.media?.get(it.path), Modifier.size(56.dp).clip(RoundedCornerShape(10.dp))) } },
     ) {
         // Yang dihapus terlihat lebih dulu, lalu akibatnya. Daftar lengkapnya punya layar sendiri, jadi tidak ada yang tampil dua kali.
         val few = if (rows == 0) 2 else rows
@@ -443,7 +417,7 @@ fun ReportSheet(report: Report) {
             if (report.interrupted) Muted(t(R.string.interrupted))
             // Angka sebelum dan sesudah hanya ditampilkan bila memang berubah.
             if (freed && sz(report.before) != sz(report.after)) Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Freed(report, gained)
+                if (report.space > 0) Freed(report, gained) // Laporan susulan tidak tahu ukuran seluruhnya.
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Muted(t(R.string.free_from, sz(report.before)), Modifier.alignByBaseline())
                     Text("→ " + sz(report.after), Modifier.alignByBaseline(), color = ink.greenText, style = MaterialTheme.typography.titleSmall)

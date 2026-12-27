@@ -134,6 +134,7 @@
     <string name="clean_ask">Clean up the selected items?</string>
     <string name="clean_ask_amount">Clean up %s?</string>
     <string name="clean_forever">Deleted permanently.</string>
+    <string name="clean_spares">Your photos and videos stay.</string>
     <string name="app_cache">App cache</string>
     <string name="cache_alarm">Your phone may briefly warn that it’s almost full. That’s normal.</string>
     <string name="app_cache_what">Temporary files that apps make again when needed. Logins and content stay.</string>
@@ -246,7 +247,7 @@
     <string name="forever">Delete permanently</string>
     <string name="forever_sub">Frees the space right away. This can’t be undone.</string>
     <string name="no_trash_here">This can’t be undone, because this storage has no trash.</string>
-    <string name="cloud_note">If your gallery syncs to the cloud, it may be deleted there too</string>
+    <string name="cloud_note">If they’re also in Google Photos or similar, they may be deleted there too</string>
     <string name="kept_backup">The latest chat backup is kept</string>
     <plurals name="skipped">
         <item quantity="one">%s protected file is kept</item>
@@ -407,7 +408,7 @@
     <string name="wa_voice">Voice and video messages</string>
     <string name="wa_audio">Audio</string>
     <string name="wa_sticker">Stickers</string>
-    <string name="wa_note">The files disappear from the chat too. Messages stay.</string>
+    <string name="wa_note">WhatsApp files disappear from the chat too. Messages stay.</string>
 
     <!-- Pratinjau -->
     <string name="swipe_open">Swipe to delete or keep</string>
@@ -497,6 +498,9 @@
     <!-- Riwayat -->
     <string name="empty_history">No history yet</string>
     <string name="empty_history_text">Everything you delete is listed here.</string>
+    <string name="clear_history">Clear</string>
+    <string name="clear_history_ask">Clear history?</string>
+    <string name="clear_history_text">Only the list goes away. Your files and the trash stay as they are.</string>
     <string name="was_deleted">Deleted permanently</string>
     <string name="was_trashed">Moved to trash</string>
     <string name="was_emptied">Trash emptied</string>

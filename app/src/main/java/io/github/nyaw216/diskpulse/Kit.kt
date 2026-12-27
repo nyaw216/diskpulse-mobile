@@ -13,6 +13,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.ScrollableState
+import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -30,6 +31,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.triStateToggleable
@@ -76,6 +78,7 @@ import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -97,7 +100,10 @@ import io.github.nyaw216.diskpulse.core.Media
 import java.text.NumberFormat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 
 /** Tanpa isian, teksnya dibaca apa adanya, jadi "10%" tidak dikira penanda isian. */
@@ -310,6 +316,16 @@ fun Modifier.bar(state: ScrollableState): Modifier {
 /** Daftar dua kolom yang berjudul ditaksir terlalu pendek, sehingga batangnya hilang padahal masih ada lanjutannya. */
 private class Length(private val guess: ScrollIndicatorState, private val list: ScrollableState) : ScrollIndicatorState by guess {
     override val contentSize: Int get() = maxOf(guess.contentSize, guess.scrollOffset + guess.viewportSize + if (list.canScrollForward) guess.viewportSize / 4 else 0)
+}
+
+/** Papan ketik menutupi bilah pilihan di bawah. Ia menyingkir begitu daftarnya digeser atau ada yang dicentang. */
+@Composable
+fun KeysAway(list: LazyGridState) {
+    val pulse = LocalPulse.current
+    val focus = LocalFocusManager.current
+    LaunchedEffect(list) {
+        merge(snapshotFlow { pulse.picked.size }.drop(1), list.interactionSource.interactions.filter { it is DragInteraction.Start }).collect { focus.clearFocus() }
+    }
 }
 
 /** Tarik ke bawah untuk memeriksa ulang. `busy`: yang ditunggu sebelum tandanya hilang. */

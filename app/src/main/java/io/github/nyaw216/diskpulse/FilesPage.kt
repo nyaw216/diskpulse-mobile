@@ -69,6 +69,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.ImeAction
@@ -121,7 +122,10 @@ fun FilesPage() {
         when {
             inside != null -> TitleBar(waPartName(inside.second) + if (found?.whatsApps.orEmpty().count { it.value.isNotEmpty() } > 1) " · " + whatsAppName(inside.first) else "", back = true, help = Topic.FILES)
             tab != null -> TitleBar(t(tab.label), back = true, help = Topic.FILES)
-            else -> TitleBar(t(R.string.tab_files), help = Topic.FILES) { Refresh() }
+            else -> TitleBar(t(R.string.tab_files), help = Topic.FILES) {
+                if (found != null) IconTap(R.drawable.ic_search, t(R.string.search)) { pulse.show(FilesTab.SEARCH) }
+                Refresh()
+            }
         }
         if (inside == null) VolumeTabs()
         Fresh({ pulse.checking }, pulse::check, Modifier.weight(1f).fillMaxWidth()) {
@@ -141,6 +145,7 @@ fun FilesPage() {
                         FilesTab.MOMENTS -> Moments()
                         FilesTab.DOWNLOADS -> Groups(found.downloads, flat = true, empty = R.string.empty_downloads)
                         FilesTab.TWINS -> Twins()
+                        FilesTab.SEARCH -> Files(found.library.files, rows = true, find = true)
                     }
                 }
             }
@@ -164,7 +169,7 @@ private fun Home(found: Found) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = maxWidth >= 600.dp
         val large = LocalDensity.current.fontScale >= 1.3f
-        val (quick, rest) = FilesTab.entries.partition { it.quick }
+        val (quick, rest) = (FilesTab.entries - FilesTab.SEARCH).partition { it.quick }
         Column(Modifier.fillMaxSize().bar(scroll).verticalScroll(scroll).padding(start = 16.dp, end = 16.dp, bottom = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Column(Modifier.widthIn(max = 720.dp).fillMaxWidth()) {
                 Heading(t(R.string.files_start), Modifier.padding(start = 4.dp))
@@ -204,6 +209,7 @@ private fun Pulse.filesIn(found: Found, tab: FilesTab): List<FileRec>? = when (t
     FilesTab.PHOTO -> found.photos
     FilesTab.DOCUMENT -> found.documents
     FilesTab.WHATSAPP -> found.whatsApps.values.flatMap { parts -> parts.values.flatten() }
+    FilesTab.SEARCH -> found.library.files
 }
 
 /** Null selama masih dihitung. */
@@ -213,7 +219,8 @@ private fun amount(found: Found, tab: FilesTab): Amount? {
     return remember(found, pulse.twins, pulse.moments, tab) {
         val files = pulse.filesIn(found, tab) ?: return@remember null
         // Yang ada sarannya: sama dengan "Pilih otomatis" di dalamnya. Tanpa saran, semua yang bukan salinan utama.
-        val entries = pulse.groupsIn(found, tab)?.flatten()
+        // Klip pendek punya tombolnya sendiri, jadi baru dihitung bila tidak ada yang mirip.
+        val entries = (pulse.moments?.moments?.takeIf { tab == FilesTab.MOMENTS && it.isNotEmpty() } ?: pulse.groupsIn(found, tab))?.flatten()
         val spare = entries?.let { all -> all.filter { it.suggested }.map { it.file }.ifEmpty { all.extras() } } ?: files
         Amount(spare.sumOf { it.size }, files.isEmpty())
     }
@@ -301,8 +308,11 @@ private fun byMonth(files: List<FileRec>, media: Map<String, Media>, sort: Sort)
 /** Di atas ini batang gulirnya bisa ditarik. */
 private const val LONG = 90
 
-private fun arrange(files: List<FileRec>, media: Map<String, Media>, sort: Sort, query: String): List<FileRec> {
-    val shown = if (query.isBlank()) files else files.filter { it.name.contains(query.trim(), ignoreCase = true) || it.folder.name.contains(query.trim(), ignoreCase = true) }
+private fun arrange(files: List<FileRec>, media: Map<String, Media>, sort: Sort, query: String, volumes: List<Volume>): List<FileRec> {
+    val words = query.trim()
+    // Yang dicocokkan letaknya persis seperti tertulis di barisnya, sekali untuk tiap folder.
+    val places = HashMap<String, Boolean>()
+    val shown = if (words.isEmpty()) files else files.filter { it.name.contains(words, ignoreCase = true) || places.getOrPut(it.folder.path) { shortPath(it.folder.path, volumes).contains(words, ignoreCase = true) } }
     fun by(key: (FileRec) -> Long) = shown.map { it to key(it) }.sortedByDescending { it.second }.map { it.first }
     return when (sort) {
         Sort.BIGGEST -> by { it.size }
@@ -313,20 +323,21 @@ private fun arrange(files: List<FileRec>, media: Map<String, Media>, sort: Sort,
     }
 }
 
-/** Daftar satu jenis: kotak bergambar, atau baris untuk file campuran. Bisa diurutkan, dicari, dan dipilih semua. */
+/** Daftar satu jenis: kotak bergambar, atau baris untuk file campuran. Bisa diurutkan, dicari, dan dipilih semua. `find`: dibuka untuk mencari, jadi menutup pencariannya menutup daftarnya. */
 @Composable
-private fun Files(files: List<FileRec>, rows: Boolean = files.none { it.visual }, note: String? = null) {
+private fun Files(files: List<FileRec>, rows: Boolean = files.none { it.visual }, note: String? = null, find: Boolean = false) {
     val pulse = LocalPulse.current
     val media = pulse.found!!.library.media
     var sort by rememberSaveable { mutableStateOf(Sort.BIGGEST) }
     var query by rememberSaveable { mutableStateOf("") }
-    var searching by rememberSaveable { mutableStateOf(false) }
-    val unsearch = { query = ""; searching = false }
+    var searching by rememberSaveable { mutableStateOf(find) }
+    val unsearch = { query = ""; if (find) pulse.back() else searching = false }
     // Kembali menutup pencarian dulu, supaya daftarnya tidak diam-diam tetap tersaring.
     BackHandler(searching) { unsearch() }
-    val now by produceState(Arranged(files, Sort.BIGGEST, null), files, sort, query) { value = withContext(Dispatchers.Default) { arrange(files, media, sort, query).let { Arranged(it, sort, byMonth(it, media, sort)) } } }
+    val now by produceState(Arranged(files, Sort.BIGGEST, null), files, sort, query) { value = withContext(Dispatchers.Default) { arrange(files, media, sort, query, pulse.volumes).let { Arranged(it, sort, byMonth(it, media, sort)) } } }
     val shown = now.files
     val grid = rememberLazyGridState()
+    if (searching) KeysAway(grid)
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     if (files.isEmpty()) return BlankPage(R.drawable.ic_circle_check, t(R.string.empty_list), tint = ink.greenText)
@@ -339,7 +350,8 @@ private fun Files(files: List<FileRec>, rows: Boolean = files.none { it.visual }
         full {
             Column {
                 if (searching) SearchBox(query, { query = it }, unsearch)
-                Tools(files, shown, sort, { sort = it }, if (searching) null else ({ searching = true }))
+                // Sebelum ada yang dicari, "pilih semua" berarti seisi HP.
+                Tools(files, if (find && query.isBlank()) emptyList() else shown, sort, { sort = it }, if (searching) null else ({ searching = true }))
             }
         }
         if (note != null) full { Muted(note, Modifier.padding(bottom = 8.dp)) }
@@ -413,14 +425,14 @@ private fun Tools(files: List<FileRec>, shown: List<FileRec>, sort: Sort, setSor
 @Composable
 fun SortMenu(labels: List<Int>, at: Int, choose: (Int) -> Unit) = Box {
     var open by remember { mutableStateOf(false) }
-    Row(Modifier.clip(RoundedCornerShape(10.dp)).clickable(onClickLabel = t(R.string.sort)) { open = true }.heightIn(min = 48.dp).padding(horizontal = 4.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
+    Row(Modifier.clip(RoundedCornerShape(10.dp)).clickable(onClickLabel = t(R.string.sort), role = Role.DropdownList) { open = true }.heightIn(min = 48.dp).padding(horizontal = 4.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
         Glyph(R.drawable.ic_arrow_down_wide_narrow, ink.text, 20.dp)
         Text(t(labels[at]), style = MaterialTheme.typography.titleSmall)
         Glyph(R.drawable.ic_chevron_down, size = 18.dp)
     }
     DropdownMenu(open, { open = false }, shape = MaterialTheme.shapes.medium, containerColor = if (ink.dark) ink.raised else ink.sheet) {
         labels.forEachIndexed { n, label ->
-            DropdownMenuItem({ Text(t(label), style = MaterialTheme.typography.bodyLarge) }, { open = false; choose(n) }, trailingIcon = if (n == at) ({ Glyph(R.drawable.ic_check, ink.text, 20.dp) }) else null)
+            DropdownMenuItem({ Text(t(label), style = MaterialTheme.typography.bodyLarge) }, { open = false; choose(n) }, Modifier.semantics { selected = n == at }, trailingIcon = if (n == at) ({ Glyph(R.drawable.ic_check, ink.text, 20.dp) }) else null)
         }
     }
 }
@@ -466,9 +478,16 @@ private val Reason.copy: Boolean get() = this == Reason.KeptMain || this == Reas
 /** Alasan sebuah file ada di kelompoknya. "Disimpan" hanya selama filenya memang tidak dicentang. */
 @Composable
 fun Why(entry: Entry, modifier: Modifier = Modifier, kept: Color = ink.greenText, color: Color = ink.text, maxLines: Int = Int.MAX_VALUE) {
-    val why = reasonText(entry.reason ?: return)
-    val stays = entry.keep && entry.file.path !in LocalPulse.current.picked
-    Muted(if (stays) t(R.string.kept_as, why.replaceFirstChar(Char::lowercase)) else why, modifier, maxLines, if (stays) kept else color)
+    Muted(entry.why() ?: return, modifier, maxLines, if (entry.stays()) kept else color)
+}
+
+@Composable
+private fun Entry.stays() = keep && file.path !in LocalPulse.current.picked
+
+@Composable
+fun Entry.why(): String? {
+    val why = reasonText(reason ?: return null)
+    return if (stays()) t(R.string.kept_as, why.replaceFirstChar(Char::lowercase)) else why
 }
 
 @Composable
@@ -511,11 +530,12 @@ private fun Moments() {
     val (moments, clips) = all.moments to all.shortClips
     if (moments.isEmpty() && clips.isEmpty()) return BlankPage(R.drawable.ic_circle_check, t(R.string.empty_moments), tint = ink.greenText)
     GroupGrid {
-        full { PickSuggested(moments.flatten() + clips) }
+        full { PickSuggested(moments.flatten()) }
         if (moments.isNotEmpty()) full { Heading(t(R.string.same_moment)) }
         items(moments, { it[0].file.path }) { GroupCard(it) }
         if (clips.isNotEmpty()) {
-            full { Heading(t(R.string.short_clips)) }
+            // Tidak ada salinan yang disimpan, jadi dipilih terpisah dari yang mirip.
+            full { Column { Heading(t(R.string.short_clips)); PickSuggested(clips) } }
             full { Sheet { Entries(clips, Modifier.padding(14.dp)) } }
         }
     }

@@ -61,6 +61,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -281,7 +282,9 @@ private fun Cards(sort: Over.Sort, deck: Deck, cards: List<FileRec>, at: Int, un
     Row(Modifier.align(Alignment.CenterHorizontally).widthIn(max = 560.dp).fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 12.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
         // Huruf yang sangat besar tidak muat bersama ikonnya.
         val icons = density.fontScale < 1.5f
-        Secondary(t(R.string.delete), Modifier.weight(1f).heightIn(min = 56.dp), R.drawable.ic_trash_2.takeIf { icons }, ink.red) { go(Choice.DELETE) }
+        val picks = t(R.string.select)
+        // Belum menghapus apa pun, dan yang tidak melihat capnya harus tahu itu.
+        Secondary(t(R.string.delete), Modifier.weight(1f).heightIn(min = 56.dp).semantics { onClick(picks, null) }, R.drawable.ic_trash_2.takeIf { icons }, ink.red) { go(Choice.DELETE) }
         IconTap(R.drawable.ic_undo_2, t(R.string.undo), enabled = at > 0) { if (!hand.top.leaving) { gone.clear(); undo(); hand.top = Swing(sort.from * far) } }
         Secondary(t(R.string.keep), Modifier.weight(1f).heightIn(min = 56.dp), R.drawable.ic_check.takeIf { icons }, ink.greenText) { go(Choice.KEEP) }
     }

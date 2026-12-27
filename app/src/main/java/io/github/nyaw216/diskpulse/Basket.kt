@@ -2,6 +2,7 @@ package io.github.nyaw216.diskpulse
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -11,6 +12,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -87,6 +90,8 @@ fun PickBar(look: Boolean = true, here: () -> Boolean = { true }) {
     BottomBar {
         if (large) Text("$n · $sub", Modifier.padding(bottom = 6.dp), style = MaterialTheme.typography.titleSmall)
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+            // Lebih sempit dari sasaran sentuhnya, karena di kirinya hanya tepi layar.
+            if (look) Box(Modifier.width(32.dp).wrapContentWidth(unbounded = true)) { IconTap(R.drawable.ic_x, t(R.string.unpick), ink.muted) { pulse.clearPicks() } }
             if (!large) PickCount(n, sub, Modifier.weight(1f))
             val wide = if (large) Modifier.weight(1f) else Modifier
             if (look) Secondary(t(R.string.look), wide.heightIn(min = 56.dp)) { pulse.nav.open(Over.Picked) }
@@ -162,7 +167,8 @@ fun FileRow(file: FileRec, entry: Entry? = null, last: Boolean = false, place: B
     val scope = rememberCoroutineScope()
     Column {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Check(on, file.name + ", " + sz(file.size), color = ink.red, onColor = ink.onRed) { pulse.toggle(file, it) }
+            // Salinan bisa bernama dan berukuran sama, jadi yang terdengar harus menyebut letak dan alasannya juga.
+            Check(on, listOfNotNull(file.name, sz(file.size), shortPath(file.folder.path, pulse.volumes).takeIf { place }, entry?.why()).joinToString(), color = ink.red, onColor = ink.onRed) { pulse.toggle(file, it) }
             Row(
                 Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).clickable(onClickLabel = t(if (file.visual || file.readable) R.string.preview else R.string.select)) { if (file.visual) open() else if (file.readable) scope.launch { context.read(file) } else pulse.toggle(file, !on) }.heightIn(min = 64.dp).padding(vertical = 8.dp),
                 Arrangement.spacedBy(12.dp), Alignment.CenterVertically,

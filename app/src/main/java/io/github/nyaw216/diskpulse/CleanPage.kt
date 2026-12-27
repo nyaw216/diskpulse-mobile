@@ -36,10 +36,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -195,6 +197,16 @@ fun cleanAmount(total: Long, unknownCache: Boolean): String = when {
 
 /** Penanda hijau di depan keterangannya sekaligus menjelaskan bagian hijau di batangnya. */
 @Composable
+private fun Amount(big: String, small: String, green: Long) {
+    Big(big)
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        // Bila ukurannya belum diketahui, di batangnya juga tidak ada yang hijau.
+        if (green > 0) Box(Modifier.size(12.dp).alignBy { it.measuredHeight }.background(ink.green, RoundedCornerShape(3.dp)))
+        Text(small, Modifier.alignByBaseline(), style = MaterialTheme.typography.bodyLarge)
+    }
+}
+
+@Composable
 private fun Head(ready: Boolean, big: String, small: String?, green: Long, volumes: List<Volume>) {
     val pulse = LocalPulse.current
     Column(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 16.dp), Arrangement.spacedBy(14.dp)) {
@@ -207,14 +219,11 @@ private fun Head(ready: Boolean, big: String, small: String?, green: Long, volum
             return@Column
         }
         Column(Modifier.semantics(mergeDescendants = true) { heading() }) {
-            if (small == null) Text(big, style = MaterialTheme.typography.headlineLarge) else {
-                Big(big)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    // Bila ukurannya belum diketahui, di batangnya juga tidak ada yang hijau.
-                    if (green > 0) Box(Modifier.size(12.dp).alignBy { it.measuredHeight }.background(ink.green, RoundedCornerShape(3.dp)))
-                    Text(small, Modifier.alignByBaseline(), style = MaterialTheme.typography.bodyLarge)
-                }
-            }
+            // Setinggi angkanya, supaya baris di bawahnya tidak bergeser saat dicentang dan ketukan berikutnya tidak meleset.
+            if (small == null) Box(contentAlignment = Alignment.BottomStart) {
+                Column(Modifier.alpha(0f).clearAndSetSemantics {}) { Amount(sz(0), t(R.string.cleanable), 0) }
+                Text(big, style = MaterialTheme.typography.headlineLarge)
+            } else Amount(big, small, green)
         }
         val (all, free) = volumes.sumOf { it.total } to volumes.sumOf { it.free }
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -268,7 +277,7 @@ private fun Row(id: String, name: String, size: String?, icon: Int, checked: Boo
     val state = t(if (open) R.string.expanded else R.string.collapsed)
     Column {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Check(checked, name, Modifier.padding(start = 6.dp), change = set)
+            Check(checked, listOfNotNull(name, sub).joinToString(), Modifier.padding(start = 6.dp), change = set)
             Row(Modifier.weight(1f).clickable(onClickLabel = t(R.string.details)) { open = !open; if (open) reveal.soon() }.semantics { stateDescription = state }.heightIn(min = 64.dp).padding(start = 6.dp, end = 12.dp, top = 10.dp, bottom = 10.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                 if (LocalDensity.current.fontScale < 1.6f && LocalConfiguration.current.screenWidthDp >= 380) Tile(icon) // Di layar sempit dan huruf terbesar, ruangnya dipakai untuk tulisan.
                 Words(name, sub, size)

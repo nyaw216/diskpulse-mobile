@@ -31,9 +31,11 @@ class Guard(roots: List<String>, locked: Collection<String> = emptySet(), latest
 
     /** Null bila boleh. `automatic`: ditawarkan sebagai aman, bukan dipilih sendiri oleh pengguna. */
     fun refuses(path: String, automatic: Boolean): Refusal? {
-        val at = path.lowercase().replaceFirst("/$TRASH_FOLDER/", "/")
-        val root = roots.firstOrNull { at.startsWith("$it/") } ?: return Refusal.OUTSIDE
-        val relative = at.substring(root.length + 1)
+        val asked = path.lowercase()
+        val root = roots.firstOrNull { asked.startsWith("$it/") } ?: return Refusal.OUTSIDE
+        // Folder Sampah Android 17 ada tepat di bawah penyimpanan, dan menyimpan alamat asal filenya.
+        val relative = asked.substring(root.length + 1).removePrefix("$TRASH_FOLDER/")
+        val at = "$root/$relative"
         val parts = relative.split('/')
         if ('\u0000' in at || parts.any { it.isEmpty() || it == "." || it == ".." }) return Refusal.OUTSIDE
         if (locked.any { at == it || at.startsWith("$it/") || it.startsWith("$at/") }) return Refusal.LOCKED

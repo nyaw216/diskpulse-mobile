@@ -193,7 +193,7 @@ class Pulse(private val app: Application) {
     var askCache by mutableStateOf(false)
         private set
     private var answer = CompletableDeferred<Boolean>()
-    private val release = CacheRelease(app, prefs)
+    private val release = CacheRelease(app, prefs) { shown.value }
     /** Layarnya sedang terlihat. Ruang hanya dipinjam selama itu, karena aplikasi yang ditinggal bisa dibekukan Android kapan saja. */
     private val shown = MutableStateFlow(false)
     /** Naik setiap riwayat berubah, supaya halamannya ikut. */
@@ -248,6 +248,8 @@ class Pulse(private val app: Application) {
             historyVersion++
             // Aplikasinya tertutup di tengah jalan, jadi hasilnya belum pernah dilihat.
             if (working == null && report == null) settled.firstOrNull { it.items.isNotEmpty() }?.let { report = Report(it, it.freeBefore, it.freeBefore, 0, interrupted = true) }
+                ?: history.jobs.firstOrNull { it.id == prefs.unseen && it.items.none(Item::restored) }?.let { report = Report(it, it.freeBefore, it.freeAfter ?: it.freeBefore, 0) }
+            if (working == null) prefs.unseen = 0
         }
     }
 
@@ -407,10 +409,18 @@ class Pulse(private val app: Application) {
         }
     }
 
+    private fun keepBasket() {
+        if (basketBack) picked.values.toList().let { scope.launch(Dispatchers.IO) { basket.set(it); basket.save() } }
+    }
+
     fun shown(now: Boolean) {
         shown.value = now
+        // Jatah tiga menitnya dihitung dari saat ditinggal, bukan dari saat pekerjaannya dimulai.
+        if (!now && busyWith != 0) Awake.start(app, busyWith)
+        // Laporan yang belum ditutup saat ditinggal belum tentu sempat terbaca.
+        report?.let { prefs.unseen = if (now) 0 else it.job?.id ?: 0 }
         if (!now) prefs.skipped = cleanOff.toSet()
-        if (!now && basketBack) picked.values.toList().let { scope.launch(Dispatchers.IO) { basket.set(it); basket.save() } }
+        if (!now) keepBasket()
         // Ditinggal di tengah jalan: ruang pinjamannya dikembalikan, dan yang sudah lega dilaporkan begitu dibuka lagi.
         if (!now) working?.takeIf { it.doing == Doing.CACHE }?.stopping = true
     }
@@ -437,12 +447,17 @@ class Pulse(private val app: Application) {
     private fun Found.free() = volumes.sumOf { freeSpace(it.root) }
     private val Found.space get() = volumes.sumOf { it.total }
 
+    /** Judul pekerjaan yang harus tetap berjalan bila ditinggal, atau 0. */
+    @StringRes private var busyWith = 0
+
     /** Tetap berjalan sampai selesai walaupun ditinggal. Yang selesai sekejap tidak perlu pemberitahuan. */
     private suspend fun <T> awake(@StringRes title: Int, work: () -> T): T = coroutineScope {
+        busyWith = title
         val start = launch { delay(800); Awake.start(app, title) }
         try {
             withContext(Dispatchers.IO) { work() }
         } finally {
+            busyWith = 0
             start.cancel()
             Awake.stop(app)
         }
@@ -482,9 +497,13 @@ class Pulse(private val app: Application) {
             val before = withContext(Dispatchers.IO) { free() }
             val targets = items.flatMap { it.targets }
             val job = if (from == null || targets.isEmpty()) null else delete(from, targets, Mode.PERMANENT, Page.CLEAN)
-            val begun = job?.freeAfter ?: before
+            val deleted = job?.freeAfter ?: before
             if (cache && working?.stopping != true) {
                 val promised = cacheReady
+                // Ditinggal saat filenya masih dihapus: dilanjutkan begitu layarnya dibuka lagi. Yang berubah selama itu bukan hasil dari sini.
+                if (!shown.value) prefs.unseen = job?.id ?: 0
+                shown.first { it }
+                val begun = withContext(Dispatchers.IO) { free() }
                 val allowed = releaseCache() || androidClears()
                 val now = withContext(Dispatchers.IO) { free() }
                 val freed = (now - begun).coerceAtLeast(0)
@@ -495,8 +514,8 @@ class Pulse(private val app: Application) {
                     withContext(Dispatchers.IO) { release.learn(promised, freed, apps(app), canReadUsage(app)) }
                     prefs.cacheCleared = System.currentTimeMillis()
                 }
-                finish(Report(job, before, now, look.sumOf { it.total }, freed.takeIf { whole || it >= 1_000_000 }, declined = !allowed && freed < 1_000_000))
-            } else finish(Report(job, before, begun, look.sumOf { it.total }))
+                finish(Report(job, before + begun - deleted, now, look.sumOf { it.total }, freed.takeIf { whole || it >= 1_000_000 }, declined = !allowed && freed < 1_000_000))
+            } else finish(Report(job, before, deleted, look.sumOf { it.total }))
         }
     }
 
@@ -505,8 +524,6 @@ class Pulse(private val app: Application) {
         val expected = cacheReady ?: 0
         val now = Working(Doing.CACHE, expected)
         working = now
-        // Ditinggal saat filenya masih dihapus: dilanjutkan begitu layarnya dibuka lagi.
-        shown.first { it }
         val freed = release.run({ !now.stopping }) { now.done = it }
         now.done = freed
         // Dihentikan, atau ditinggal di tengah jalan: yang sudah lega dilaporkan, tanpa membuka jendela apa pun.
@@ -581,6 +598,9 @@ class Pulse(private val app: Application) {
         nav.cleaning = null
         settling = filesAllowed
         report = result
+        // Bila Android menutup aplikasinya sebelum dibuka lagi, hasilnya tetap harus sampai.
+        prefs.unseen = if (shown.value) 0 else result.job?.id ?: 0
+        if (!shown.value) keepBasket() // Yang tersimpan saat ditinggal masih berisi yang baru saja selesai dihapus.
         check()
     }
 
@@ -616,6 +636,14 @@ class Pulse(private val app: Application) {
             working = null
             done(results.count { it is Restored.Back }, results.lastOrNull { it !is Restored.Back })
             check()
+        }
+    }
+
+    fun clearHistory() {
+        if (working != null || restoring) return
+        scope.launch {
+            withContext(Dispatchers.IO) { history.forget(Long.MAX_VALUE) }
+            historyVersion++
         }
     }
 

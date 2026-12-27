@@ -51,7 +51,7 @@ Kelompok yang paling melegakan ada di atas, di bawah tulisan **Mulai dari sini**
 | Unduhan lama | Arsip yang sudah diekstrak, file pemasang lama, dan unduhan yang terlupakan |
 | File besar | File di atas 100 MB |
 
-Di bawahnya ada semua video, foto, dokumen, dan media WhatsApp. Bisa diurutkan, dicari, ditonton atau dibuka dulu, dan dicentang satu bulan penuh.
+Di bawahnya ada semua video, foto, dokumen, dan media WhatsApp. Bisa diurutkan, ditonton atau dibuka dulu, dan dicentang satu bulan penuh. Sudah tahu namanya? Ikon cari di atas memeriksa semua file sekaligus.
 
 **Banyak foto? Geser saja.** Kiri untuk hapus, kanan untuk simpan, satu gambar sekali lihat. Yang digeser ke kiri baru dipilih, dan tidak ada yang dihapus sebelum kamu mengonfirmasinya. Bisa berhenti dan dilanjutkan kapan saja, atau diulangi dari awal.
 
@@ -62,7 +62,7 @@ Di bawahnya ada semua video, foto, dokumen, dan media WhatsApp. Bisa diurutkan, 
 - **Aplikasi:** ukuran sebenarnya dan kapan terakhir dibuka, dengan tombol Uninstall di tiap baris.
 - **Percepat:** satu penyebab utama kalau HP terasa lambat, aplikasi apa saja yang bekerja di belakang layar, dan satu tombol untuk menghentikannya. Aplikasi chat, alarm, dan VPN dibiarkan, kecuali kamu yang mencentangnya.
 - **Sampah:** semua file di Sampah HP-mu, termasuk yang kamu buang lewat Galeri. Tekan foto, video, atau dokumen untuk melihatnya dulu. Selama 30 hari, tekan panahnya untuk mengembalikan satu file. Buka dari ⋮ atau File saya.
-- **Riwayat:** semua yang pernah kamu hapus dari sini, dan bisa dikembalikan sekaligus selama masih di Sampah.
+- **Riwayat:** semua yang pernah kamu hapus dari sini, dan bisa dikembalikan sekaligus selama masih di Sampah. Daftarnya bisa dikosongkan kapan saja.
 
 ![Daftar aplikasi menurut ukuran, halaman Percepat, dan Riwayat](docs/images/id/more.png)
 
@@ -85,7 +85,11 @@ DiskPulse belum ada di Play Store, jadi Android akan bertanya beberapa kali. Itu
 4. **Play Protect menawarkan pemindaian.** Tekan **Scan app**, tunggu, lalu pasang.
 5. **Buka DiskPulse.** Panduan singkat menjelaskan kegunaan tiap halaman. Setelah itu, nyalakan **Akses semua file**.
 
-Ingin memeriksa filenya dulu? Cocokkan SHA-256-nya dengan yang tertulis di [halaman rilis](https://github.com/nyaw216/diskpulse-mobile/releases).
+Ingin memeriksa filenya dulu? Cocokkan SHA-256-nya dengan yang tertulis di [halaman rilis](https://github.com/nyaw216/diskpulse-mobile/releases). Setiap versi ditandatangani dengan sertifikat yang sama, dengan SHA-256:
+
+```
+43589f9fe297544eaba6c01d85a1f12b0d15d8d36cc8c54655fbbcde7135bca4
+```
 
 <details>
 <summary><b>Tambahan: melihat ukuran tiap aplikasi</b></summary>

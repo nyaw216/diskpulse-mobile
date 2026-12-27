@@ -37,4 +37,41 @@ class BasketTest {
         assertEquals("satu file dibatalkan pilihannya", emptyList<String>(), emptied(folder, setOf(a.path, b.path), guard).map { it.path })
         assertEquals("subfoldernya habis, induknya tidak", listOf("$ROOT/Lama/Dalam"), emptied(folder, setOf(b.path, c.path), guard).map { it.path })
     }
+
+    private fun Doomed.gone(mode: Mode) = targets(mode).map { (if (it.folder) "folder " else "") + it.path.removePrefix("$ROOT/") }
+
+    @Test fun `satu folder utuh disebut namanya dan ikut dihapus, kecuali ke Sampah`() {
+        val tree = Tree()
+        val files = listOf(tree.file("Lama/a.jpg", 5), tree.file("Lama/Dalam/b.jpg", 4))
+        val doomed = Doomed(files, listOf(tree.roots[0].find("Lama")!!), Guard(listOf(ROOT)), emptyList())
+        assertEquals("$ROOT/Lama", doomed.folder?.path)
+        assertEquals(listOf("Lama/a.jpg", "Lama/Dalam/b.jpg", "folder Lama/Dalam", "folder Lama"), doomed.gone(Mode.PERMANENT))
+        assertEquals("foldernya masih dibutuhkan untuk mengembalikan", listOf("Lama/a.jpg", "Lama/Dalam/b.jpg"), doomed.gone(Mode.TRASH))
+    }
+
+    @Test fun `folder yang masih berisi file terkunci tidak disebut dan tidak dihapus`() {
+        val tree = Tree()
+        val file = tree.file("Lama/a.jpg", 5)
+        tree.file("Lama/Kunci/b.jpg", 4)
+        val doomed = Doomed(listOf(file), listOf(tree.roots[0].find("Lama")!!), Guard(listOf(ROOT), locked = setOf("$ROOT/Lama/Kunci")), emptyList())
+        assertEquals(null, doomed.folder)
+        assertEquals(mapOf(Refusal.LOCKED to 1), doomed.refused)
+        assertEquals(listOf("Lama/a.jpg"), doomed.gone(Mode.PERMANENT))
+    }
+
+    @Test fun `file di luar folder yang dicentang membuat judulnya bukan nama folder`() {
+        val tree = Tree()
+        val files = listOf(tree.file("Lama/a.jpg", 5), tree.file("Lain/b.jpg", 4))
+        assertEquals(null, Doomed(files, listOf(tree.roots[0].find("Lama")!!), Guard(listOf(ROOT)), emptyList()).folder)
+    }
+
+    @Test fun `bila semua kembaran dicentang, satu tetap tinggal beserta foldernya`() {
+        val tree = Tree()
+        val (a, b) = listOf(tree.file("A/x.jpg", 5, modified = 1), tree.file("B/x.jpg", 5, modified = 2))
+        val folders = listOf(tree.roots[0].find("A")!!, tree.roots[0].find("B")!!)
+        val doomed = Doomed(listOf(a, b), folders, Guard(listOf(ROOT)), listOf(listOf(Entry(a, keep = true), Entry(b, suggested = true))))
+        assertEquals(1, doomed.spared)
+        assertEquals(listOf("B/x.jpg", "folder B"), doomed.gone(Mode.PERMANENT))
+        assertEquals("kembarannya dibawa, supaya diperiksa lagi tepat sebelum dihapus", mapOf(a.path to 1L, b.path to 2L), doomed.targets(Mode.TRASH).single().twins)
+    }
 }
