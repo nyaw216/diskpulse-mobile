@@ -109,7 +109,7 @@ fun PickedPage() {
     val kinds = remember(pulse.found, pulse.settling) { pulse.picked.values.groupBy { it.kind }.toSortedMap().mapValues { (_, files) -> files.sortedByDescending { it.size } } }
     val visual = remember(kinds) { kinds.values.flatten().filter { it.visual } }
     Column(Modifier.fillMaxSize()) {
-        TitleBar(t(R.string.picked_title), back = true) { if (pulse.picked.isNotEmpty()) Quiet(t(R.string.unpick), color = ink.text) { pulse.clearPicks() } }
+        TitleBar(t(if (kinds.isNotEmpty() && pulse.picked.isEmpty()) R.string.picked_none else R.string.picked_title), back = true) { if (pulse.picked.isNotEmpty()) Quiet(t(R.string.unpick), color = ink.text) { pulse.clearPicks() } }
         if (kinds.isEmpty()) return@Column Blank(R.drawable.ic_list_checks, t(R.string.picked_none))
         val grid = rememberLazyGridState()
         LazyVerticalGrid(GridCells.Adaptive(340.dp), Modifier.weight(1f).bar(grid), grid, contentPadding = PaddingValues(start = 8.dp, end = 16.dp, bottom = 24.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -117,7 +117,7 @@ fun PickedPage() {
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     val name = kindName(kind, files.size)
                     Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Check(files.all { it.path in pulse.picked }, name, color = ink.red, onColor = ink.onRed) { pulse.toggle(files, it) }
+                        Check(files.all { it.path in pulse.picked }, name, part = files.any { it.path in pulse.picked }, color = ink.red, onColor = ink.onRed) { pulse.toggle(files, it) }
                         Heading(name, Modifier.weight(1f)) { Muted(sz(files.sumOf { it.size })) }
                     }
                 }

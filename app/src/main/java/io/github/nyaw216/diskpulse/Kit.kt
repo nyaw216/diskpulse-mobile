@@ -32,7 +32,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.selection.triStateToggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
@@ -85,6 +85,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -191,15 +192,16 @@ fun Line(
     trailing?.invoke(this)
 }
 
+/** `part`: baru sebagian isinya yang tercentang. */
 @Composable
-fun Check(checked: Boolean, says: String, modifier: Modifier = Modifier, color: Color = ink.green, onColor: Color = ink.onGreen, change: (Boolean) -> Unit) = Box(
-    modifier.size(48.dp).toggleable(checked, role = Role.Checkbox, onValueChange = change).semantics { contentDescription = says }, Alignment.Center,
-) { CheckMark(checked, color, onColor) }
+fun Check(checked: Boolean, says: String, modifier: Modifier = Modifier, part: Boolean = false, color: Color = ink.green, onColor: Color = ink.onGreen, change: (Boolean) -> Unit) = Box(
+    modifier.size(48.dp).triStateToggleable(if (checked) ToggleableState.On else if (part) ToggleableState.Indeterminate else ToggleableState.Off, role = Role.Checkbox) { change(!checked) }.semantics { contentDescription = says }, Alignment.Center,
+) { CheckMark(checked, color, onColor, part = part) }
 
 @Composable
-fun CheckMark(checked: Boolean, color: Color = ink.green, onColor: Color = ink.onGreen, edge: Color = ink.muted) = Box(
-    Modifier.size(24.dp).background(if (checked) color else Color.Transparent, RoundedCornerShape(7.dp)).border(2.dp, if (checked) color else edge, RoundedCornerShape(7.dp)), Alignment.Center,
-) { if (checked) Glyph(R.drawable.ic_check, onColor, 18.dp) }
+fun CheckMark(checked: Boolean, color: Color = ink.green, onColor: Color = ink.onGreen, edge: Color = ink.muted, part: Boolean = false) = Box(
+    Modifier.size(24.dp).background(if (checked || part) color else Color.Transparent, RoundedCornerShape(7.dp)).border(2.dp, if (checked || part) color else edge, RoundedCornerShape(7.dp)), Alignment.Center,
+) { if (checked || part) Glyph(if (checked) R.drawable.ic_check else R.drawable.ic_minus, onColor, 18.dp) }
 
 /** Tombol utama. Paling banyak satu per layar; merah hanya untuk menghapus file pribadi. */
 @Composable

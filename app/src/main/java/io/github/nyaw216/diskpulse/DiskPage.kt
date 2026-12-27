@@ -117,7 +117,7 @@ private class Node(
 private fun List<AppInfo>?.mediaOwner(pkg: String, words: Resources) = this?.firstOrNull { it.pkg == pkg }?.label ?: nameWithoutApp(pkg).let { if (it == pkg && this != null) words.getString(R.string.clean_leftover) else it }
 
 /** Nama yang sama di barisnya dan di judul halamannya. */
-private fun Pulse.nameOf(path: String, words: Resources): String {
+fun Pulse.nameOf(path: String, words: Resources): String {
     val roots = found?.library?.roots.orEmpty()
     val name = path.substringAfterLast('/')
     val parent = path.substringBeforeLast('/')
@@ -165,7 +165,7 @@ private fun Pulse.nodes(words: Resources): List<Node> {
     val loose = found.library.roots.sumOf { root -> root.files.sumOf { it.size } }
     if (loose > 0) nodes += Node(LOOSE, words.getString(R.string.loose_files), loose, Zone.MINE, R.drawable.ic_file)
     val trash = found.trash.sumOf { it.size }
-    if (trash > 0) nodes += Node("trash", words.getString(R.string.clean_trash), trash, Zone.MINE, R.drawable.ic_trash_2) { nav.open(Over.Trash) }
+    if (trash > 0) nodes += Node("trash", words.getString(R.string.clean_trash), trash, Zone.MINE, R.drawable.ic_trash_2) { nav.open(Over.Trash()) }
     val primary = found.volumes.any { it.primary }
     val apps = if (primary) sizedApps() else emptyList()
     if (apps.isNotEmpty()) nodes += Node("apps", words.getString(R.string.tab_apps), apps.sumOf { it.size!!.total }, Zone.APP, R.drawable.ic_layout_grid)
@@ -464,10 +464,7 @@ private fun stateOf(picked: Int, allowed: Int, every: Int) = when {
 }
 
 @Composable
-private fun TriMark(state: ToggleableState) {
-    if (state != ToggleableState.Indeterminate) CheckMark(state == ToggleableState.On, ink.red, ink.onRed)
-    else Box(Modifier.size(24.dp).background(ink.red, RoundedCornerShape(7.dp)), Alignment.Center) { Glyph(R.drawable.ic_minus, ink.onRed, 18.dp) }
-}
+private fun TriMark(state: ToggleableState) = CheckMark(state == ToggleableState.On, ink.red, ink.onRed, part = state == ToggleableState.Indeterminate)
 
 /** Semua yang boleh sudah dipilih, tapi ada yang dilindungi: disebut, supaya tidak disangka ikut. */
 @Composable

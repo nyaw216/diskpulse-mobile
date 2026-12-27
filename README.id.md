@@ -61,7 +61,7 @@ Di bawahnya ada semua video, foto, dokumen, dan media WhatsApp. Bisa diurutkan, 
 
 - **Aplikasi:** ukuran sebenarnya dan kapan terakhir dibuka, dengan tombol Uninstall di tiap baris.
 - **Percepat:** satu penyebab utama kalau HP terasa lambat, aplikasi apa saja yang bekerja di belakang layar, dan satu tombol untuk menghentikannya. Aplikasi chat, alarm, dan VPN dibiarkan, kecuali kamu yang mencentangnya.
-- **Sampah:** semua file di Sampah HP-mu, termasuk yang kamu buang lewat Galeri. Selama 30 hari, tekan panahnya untuk mengembalikan satu file. Buka dari ⋮ atau File saya.
+- **Sampah:** semua file di Sampah HP-mu, termasuk yang kamu buang lewat Galeri. Tekan foto, video, atau dokumen untuk melihatnya dulu. Selama 30 hari, tekan panahnya untuk mengembalikan satu file. Buka dari ⋮ atau File saya.
 - **Riwayat:** semua yang pernah kamu hapus dari sini, dan bisa dikembalikan sekaligus selama masih di Sampah.
 
 ![Daftar aplikasi menurut ukuran, halaman Percepat, dan Riwayat](docs/images/id/more.png)
@@ -95,7 +95,7 @@ Untuk ini, Android meminta izin **Akses penggunaan**. Izin yang sama membuat **P
 Di DiskPulse, buka **Aplikasi**, lalu tekan **Izinkan**. Sejak Android 15, izin ini terkunci dulu untuk aplikasi dari luar Play Store. DiskPulse membukakan tiga halamannya berurutan:
 
 1. **Tekan sakelarnya.** Android menolak. Memang begitu, dan langkah berikutnya baru muncul setelah ini. Lalu kembali.
-2. **Tekan ⋮ di kanan atas**, lalu **Izinkan setelan terbatas** (*Allow restricted settings*). Lalu kembali.
+2. **Tekan ⋮ di kanan atas**, lalu **Izinkan setelan terbatas** (*Allow restricted settings*). HP bisa meminta sidik jari atau PIN. Lalu kembali.
 3. **Nyalakan sakelarnya.** Halamannya tertutup sendiri.
 
 </details>
@@ -142,7 +142,7 @@ Kotlin dan Jetpack Compose, tanpa pustaka pihak ketiga selain AndroidX dan kotli
 <summary>Cara cache aplikasi lain dibersihkan</summary>
 
 - Aplikasi biasa tidak bisa membuka folder aplikasi lain. DiskPulse meminta ruang lewat `StorageManager.allocateBytes`, dan Android melepas cache aplikasi sampai ruangnya cukup.
-- Android selalu menahan sebagian cache. Karena itu, ruang kosong dipinjam sebentar dengan satu file sementara di folder cache DiskPulse sendiri. Android menghitungnya sebagai cache yang ditahan, sehingga cache aplikasi lain dilepas semua. Pinjamannya langsung dikembalikan. File itu tidak punya nama, jadi ruangnya kembali sendiri walaupun aplikasinya mati di tengah jalan.
+- Android selalu menahan sebagian cache. Karena itu, ruang kosong dipinjam sebentar dengan satu file sementara di folder cache DiskPulse sendiri. Android menghitungnya sebagai cache yang ditahan, sehingga cache aplikasi lain dilepas semua. Besarnya dijaga supaya HP-mu tidak memperingatkan penyimpanan penuh, dan langsung dikembalikan. File itu tidak punya nama, jadi ruangnya kembali sendiri walaupun aplikasinya mati di tengah jalan.
 - Contoh di OPPO Find X9: 6,38 GB lega dalam sekitar 30 detik, sekali tekan.
 - Yang dilaporkan adalah selisih ruang kosong yang diukur, bukan perkiraan.
 

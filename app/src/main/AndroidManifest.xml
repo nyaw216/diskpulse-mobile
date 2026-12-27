@@ -45,7 +45,7 @@
             android:permission="android.permission.BIND_JOB_SERVICE" />
 
         <service
-            android:name=".RoundsService"
+            android:name=".Awake"
             android:exported="false"
             android:foregroundServiceType="shortService" />
     </application>

@@ -57,7 +57,7 @@ object Loan {
  */
 class CacheRelease(private val app: Context, private val prefs: Prefs) {
     private val storage = app.getSystemService(StorageManager::class.java)
-    private val room = CacheRoom(Environment.getDataDirectory().totalSpace, Build.VERSION.SDK_INT)
+    private val room = CacheRoom(Environment.getDataDirectory().totalSpace, Build.VERSION.SDK_INT, isOplus)
 
     /** Mengukur dan membersihkan sama-sama meminjam, jadi bergantian. */
     private val lending = Mutex()
@@ -75,8 +75,8 @@ class CacheRelease(private val app: Context, private val prefs: Prefs) {
             val free = free()
             val loan = room.loan(free)
             try {
-                // Selagi ruangnya sempit, sekejap pun tidak dipinjam hanya untuk mengukur.
-                val lent = if (free - loan < 1_000_000_000 || room.cache(allocatable(), free) != null) 0 else borrow(loan) { true }
+                // Hanya untuk mengukur, jangan sampai HP-nya memperingatkan hampir penuh.
+                val lent = if (free - loan < 1_000_000_000 || room.alarms(free) || room.cache(allocatable(), free) != null) 0 else borrow(loan) { true }
                 measured = room.cache(allocatable(), free(), lent)
                 measuredAt = SystemClock.elapsedRealtime()
             } finally {
@@ -92,16 +92,19 @@ class CacheRelease(private val app: Context, private val prefs: Prefs) {
         val free = free()
         // Sebulan kemudian dicoba lagi, karena pembaruan sistem bisa mengubahnya.
         val held = if (System.currentTimeMillis() - prefs.cacheCleared < 30 * DAY) prefs.cacheStays else 0
-        if (cache == null) return if (held > 0 || room.stays(free) > 0) 0 else null
+        if (cache == null) return if (held > 0 || room.stays(free) > 0 && !room.alarms(free)) 0 else null
         return room.freed(cache, free, held).let { if (it < LITTLE) 0 else it }
     }
+
+    /** Selagi dibersihkan, HP-nya bisa sebentar memperingatkan bahwa penyimpanannya hampir penuh. */
+    fun alarms() = room.alarms(free())
 
     /** Yang ternyata tersisa di HP ini tidak dijanjikan lagi. */
     suspend fun learn(promised: Long?, freed: Long, apps: List<AppInfo>, sizes: Boolean) {
         val left = cached(apps, sizes)
         // Yang tidak terbaca dan hanya sedikit lega: bila sebelumnya pernah berhasil, berarti memang baru saja dibersihkan.
         val worked = left == null && prefs.cacheCleared > 0 && prefs.cacheStays == 0L
-        prefs.cacheStays = if (worked) 0 else room.held(promised, freed, left)
+        prefs.cacheStays = if (worked) 0 else room.held(promised, freed, left, tight = room.stays(free()) > 0)
     }
 
     /** Meminta semuanya dilepas. `progress` menerima yang sudah lega, `stay` false bila pengguna berhenti atau pergi. Hasilnya diukur dari ruang kosong, bukan diperkirakan. */
@@ -139,7 +142,7 @@ class CacheRelease(private val app: Context, private val prefs: Prefs) {
                 // Setelah pinjamannya kembali, selisihnya bukan lagi cache.
                 if (Loan.held == (lent > 0)) progress(now - start)
                 // Ada aplikasi lain yang sedang menulis banyak: pinjamannya langsung dikembalikan.
-                if (now < room.low) Loan.giveBack()
+                if (now < room.least) Loan.giveBack()
             }
         } finally {
             Loan.giveBack()
@@ -152,7 +155,7 @@ class CacheRelease(private val app: Context, private val prefs: Prefs) {
         try {
             Loan.open(File(app.cacheDir, "loan"))
             // Sepotong demi sepotong: di HP besar bisa beberapa detik, dan aplikasi lain mungkin sedang menulis.
-            while (Loan.bytes < bytes && stay() && free() > room.low) Loan.add(minOf(4_000_000_000, bytes - Loan.bytes))
+            while (Loan.bytes < bytes && stay() && free() > room.least) Loan.add(minOf(4_000_000_000, bytes - Loan.bytes))
             if (Loan.bytes >= bytes) return bytes
         } catch (_: ErrnoException) {
         }

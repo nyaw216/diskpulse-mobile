@@ -51,4 +51,20 @@ class HistoryTest {
         assertEquals("tidak sempat diukur", 0, late(null))
         assertEquals("di Sampah memang belum lega", 0, late(1_000 * mb, Mode.TRASH))
     }
+
+    @Test
+    fun `ruang yang bertambah sendiri tidak diakui sebagai hasil menghapus file`() {
+        // Terukur di HP: 3.007 file kecil, 56 MB, tetapi ruang kosongnya bertambah 75 MB.
+        assertEquals(56_000_000, freedBy(removed = 56_000_000, measured = 75_000_000))
+        // Hanya folder kosong yang dihapus.
+        assertEquals(0, freedBy(removed = 0, measured = 5_000_000))
+        // Selisih kecil: aplikasi lain selalu menulis sesuatu.
+        assertEquals(56_000_000, freedBy(removed = 56_000_000, measured = 55_000_000))
+        // Jauh di bawahnya berarti ruangnya memang belum kembali.
+        assertEquals(10_000_000, freedBy(removed = 56_000_000, measured = 10_000_000))
+        assertEquals(0, freedBy(removed = 1_500_000, measured = 0))
+        // Cache tidak punya daftar file, jadi diukur sendiri. Kelebihan dari filenya tidak ikut masuk ke sana.
+        assertEquals(1_806_000_000, freedBy(removed = 16_000_000, measured = 1_810_000_000, cache = 1_790_000_000))
+        assertEquals(1_790_000_000, freedBy(removed = 0, measured = 1_790_000_000, cache = 1_790_000_000))
+    }
 }

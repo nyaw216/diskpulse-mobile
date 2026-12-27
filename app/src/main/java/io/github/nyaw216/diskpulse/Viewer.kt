@@ -71,6 +71,7 @@ import io.github.nyaw216.diskpulse.core.Group
 import io.github.nyaw216.diskpulse.core.Kind
 import io.github.nyaw216.diskpulse.core.Page
 import io.github.nyaw216.diskpulse.core.duration
+import io.github.nyaw216.diskpulse.core.trashedName
 import java.io.FileInputStream
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
@@ -87,11 +88,19 @@ fun Viewer(view: Over.View) {
     val pager = rememberPagerState(view.start.coerceIn(view.files.indices)) { view.files.size }
     val file = view.files[pager.currentPage]
     val on = file.path in pulse.picked
+    // Yang di Sampah memakai namanya yang asli, dan bisa langsung dikembalikan.
+    val trashed = trashedName(file.name)?.first
     // Yang dilindungi hanya bisa dilihat, disertai alasannya.
     val why = remember(file, pulse.found) { pulse.found?.guard?.refuses(file.path, false) }
     val short = LocalConfiguration.current.let { it.screenWidthDp > it.screenHeightDp && it.screenHeightDp < 480 }
     val action: @Composable (Modifier) -> Unit = { modifier ->
-        if (why != null) Row(modifier.padding(horizontal = 12.dp, vertical = 8.dp), Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) {
+        if (trashed != null) Row(
+            modifier.clip(RoundedCornerShape(14.dp)).background(Color(0xFF262D35)).clickable(!pulse.restoring, role = Role.Button) { pulse.restoreSeen(file.path, view) }.heightIn(min = if (short) 48.dp else 56.dp).padding(horizontal = 16.dp),
+            Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally), Alignment.CenterVertically,
+        ) {
+            Glyph(R.drawable.ic_undo_2, Color.White, 20.dp)
+            Text(t(R.string.restore), color = Color.White, style = MaterialTheme.typography.labelLarge)
+        } else if (why != null) Row(modifier.padding(horizontal = 12.dp, vertical = 8.dp), Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) {
             Glyph(R.drawable.ic_lock, Color(0xFFB9C2CB), 20.dp)
             Muted(t(refusalText(why)), color = Color(0xFFB9C2CB))
         } else Row(
@@ -106,10 +115,10 @@ fun Viewer(view: Over.View) {
         Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconTap(R.drawable.ic_arrow_left, t(R.string.back), Color.White) { pulse.back() }
             Column(Modifier.weight(1f).padding(start = 4.dp)) {
-                Text(file.name, color = Color.White, maxLines = 1, overflow = TextOverflow.MiddleEllipsis, style = MaterialTheme.typography.titleSmall)
+                Text(trashed ?: file.name, color = Color.White, maxLines = 1, overflow = TextOverflow.MiddleEllipsis, style = MaterialTheme.typography.titleSmall)
                 Muted(sz(file.size) + " · " + date(file.taken), color = Color(0xFFB9C2CB), maxLines = 1)
             }
-            if (why == null) IconTap(R.drawable.ic_trash_2, t(R.string.delete_x, file.name), Color.White) { pulse.ask(Asking(listOf(file), emptyList(), if (pulse.nav.tab == Tab.DISK) Page.DISK else Page.FILES)) }
+            if (why == null && trashed == null) IconTap(R.drawable.ic_trash_2, t(R.string.delete_x, file.name), Color.White) { pulse.ask(Asking(listOf(file), emptyList(), if (pulse.nav.tab == Tab.DISK) Page.DISK else Page.FILES)) }
             if (short) action(Modifier.padding(horizontal = 8.dp))
         }
         HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth(), key = { view.files[it].path }) { page ->
@@ -118,6 +127,13 @@ fun Viewer(view: Over.View) {
         }
         if (!short) action(Modifier.fillMaxWidth().padding(12.dp))
     }
+}
+
+/** Hasilnya terbaca di barisnya di halaman Sampah, jadi layarnya kembali ke sana. */
+private fun Pulse.restoreSeen(path: String, view: Over.View) {
+    val file = found?.trash?.firstOrNull { it.path == path } ?: return back()
+    val screen = nav.over.filterIsInstance<Over.Trash>().lastOrNull() ?: return
+    restore(file) { screen.answer(file, it); if (nav.over.lastOrNull() === view) back() }
 }
 
 /** Dua atau lebih berdampingan, untuk memilih yang disimpan. */
@@ -135,7 +151,8 @@ fun ComparePage(group: Group) {
             Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f).padding(start = 4.dp)) {
                     Why(entry, kept = Color(0xFF56D38C), color = Color.White, maxLines = 2)
-                    Muted(listOfNotNull(sz(file.size), pulse.found?.library?.media?.get(file.path)?.durationMs?.let { duration(it) }).joinToString(" · "), color = Color(0xFFB9C2CB), maxLines = 1)
+                    // Tanpa urutannya, tidak ketahuan kapan semuanya sudah dibandingkan.
+                    Muted(listOfNotNull(if (at > 0 && group.size > 2) t(R.string.n_of_m, count(at), count(group.size - 1)) else null, sz(file.size), pulse.found?.library?.media?.get(file.path)?.durationMs?.let { duration(it) }).joinToString(" · "), color = Color(0xFFB9C2CB), maxLines = 2)
                 }
                 // Yang disarankan untuk disimpan tetap di tempatnya, jadi yang lain selalu dibandingkan dengannya.
                 if (at > 0 && group.size > 2) Quiet(t(R.string.show_another), color = Color.White) { other = if (at >= group.lastIndex) 1 else at + 1 }

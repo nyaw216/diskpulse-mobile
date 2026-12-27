@@ -224,7 +224,7 @@ private fun amount(found: Found, tab: FilesTab): Amount? {
 private fun TrashDoor(files: List<Trashed>) {
     val nav = LocalPulse.current.nav
     val size = sz(remember(files) { files.sumOf { it.size } })
-    Sheet(Modifier.padding(top = 10.dp)) { Door(R.drawable.ic_trash_2, R.string.clean_trash, Modifier.clickable(role = Role.Button) { nav.open(Over.Trash) }) { Text(size, it, maxLines = 1, textAlign = TextAlign.End, style = MaterialTheme.typography.titleMedium) } }
+    Sheet(Modifier.padding(top = 10.dp)) { Door(R.drawable.ic_trash_2, R.string.clean_trash, Modifier.clickable(role = Role.Button) { nav.open(Over.Trash()) }) { Text(size, it, maxLines = 1, textAlign = TextAlign.End, style = MaterialTheme.typography.titleMedium) } }
 }
 
 @Composable
@@ -381,7 +381,7 @@ private fun PickAll(files: List<FileRec>, says: String) {
     val pulse = LocalPulse.current
     val all = files.isNotEmpty() && pulse.picked.size >= files.size && files.all { it.path in pulse.picked }
     if (LocalDensity.current.fontScale < 1.3f) Muted(many(R.plurals.files, files.size), Modifier.padding(start = 8.dp).clearAndSetSemantics {})
-    Check(all, says, color = ink.red, onColor = ink.onRed) { pulse.toggle(files, it) }
+    Check(all, says, part = pulse.picked.isNotEmpty() && files.any { it.path in pulse.picked }, color = ink.red, onColor = ink.onRed) { pulse.toggle(files, it) }
 }
 
 private fun LazyGridScope.full(content: @Composable () -> Unit) = item(span = { GridItemSpan(maxLineSpan) }) { content() }

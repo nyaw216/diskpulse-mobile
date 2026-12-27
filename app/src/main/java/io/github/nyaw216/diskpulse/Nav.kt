@@ -13,6 +13,8 @@ import io.github.nyaw216.diskpulse.core.FileRec
 import io.github.nyaw216.diskpulse.core.Folder
 import io.github.nyaw216.diskpulse.core.Group
 import io.github.nyaw216.diskpulse.core.Page
+import io.github.nyaw216.diskpulse.core.Restored
+import io.github.nyaw216.diskpulse.core.Trashed
 import io.github.nyaw216.diskpulse.core.WaPart
 import io.github.nyaw216.diskpulse.core.find
 import io.github.nyaw216.diskpulse.core.landing
@@ -64,7 +66,17 @@ sealed interface Over {
     /** Semua yang dicentang. */
     data object Picked : Over
     /** Isi Sampah Android, juga yang dibuang dari Galeri. */
-    data object Trash : Over
+    class Trash : Over {
+        /** Yang baru dikembalikan dan ke mana. Disimpan di sini, supaya tetap ada setelah isi yang lain dilihat. */
+        var back by mutableStateOf(emptyMap<Trashed, String>())
+        /** Yang gagal, untuk ditulis di barisnya sendiri. */
+        var problem by mutableStateOf<Pair<Trashed, Restored>?>(null)
+
+        fun answer(file: Trashed, result: Restored) {
+            problem = if (result is Restored.Back) null else file to result
+            if (result is Restored.Back) back += file to result.path
+        }
+    }
 }
 
 /** Foto dan video memenuhi layar: selalu gelap dan tanpa menu. */

@@ -37,6 +37,15 @@ class Job(val id: Long, val time: Long, val mode: Mode, val page: Page, val free
 }
 
 /**
+ * Ruang yang diakui lega, dari yang terhapus, seluruh yang terukur, dan bagian cache di dalamnya. Dari file tidak pernah lebih dari ukurannya:
+ * ruang kosong juga bertambah karena sisa blok dan aplikasi lain, dan itu bukan hasil tombol ini.
+ */
+fun freedBy(removed: Long, measured: Long, cache: Long = 0): Long {
+    val files = measured - cache
+    return cache + if (files >= 1_000_000 && files > removed - maxOf(2_000_000, removed / 100)) removed else files
+}
+
+/**
  * Riwayat di satu file teks yang hanya ditambah, satu kejadian per baris, supaya aplikasi yang mati kapan pun tidak merusaknya.
  * J pekerjaan, I rencana per file, D hasil per file, E selesai, B dikembalikan.
  */

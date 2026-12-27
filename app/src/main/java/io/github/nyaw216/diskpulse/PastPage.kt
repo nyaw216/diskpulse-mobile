@@ -16,14 +16,17 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import io.github.nyaw216.diskpulse.core.FileRec
 import io.github.nyaw216.diskpulse.core.Folder
@@ -40,6 +43,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
@@ -110,15 +114,18 @@ fun PastPage() {
 
 /** Isi Sampah, juga yang dibuang dari Galeri. Melihat dan mengembalikannya tidak boleh harus lewat tombol yang mengosongkan. */
 @Composable
-fun TrashPage() {
+fun TrashPage(screen: Over.Trash) {
     val pulse = LocalPulse.current
     val found = pulse.found
-    // Yang baru dikembalikan tetap di tempatnya, supaya jelas ke mana perginya.
-    var back by remember { mutableStateOf(emptyMap<Trashed, String>()) }
-    val files = remember(found, back) { (found?.trash.orEmpty() + back.keys).distinctBy { it.path }.sortedByDescending { it.expires } }
+    // Yang baru dikembalikan tetap di tempatnya, supaya jelas ke mana perginya dan baris lain tidak pindah ke bawah jari.
+    val back = screen.back
+    val files = remember(found, back) { (found?.trash.orEmpty() + back.keys).distinctBy { it.path }.sortedWith(compareByDescending<Trashed> { it.expires }.thenBy { it.path }) }
     val gone = remember(back) { back.keys.mapTo(HashSet()) { it.path } }
-    var problem by remember { mutableStateOf<Restored?>(null) }
     val here = files.filter { it.path !in gone }
+    val inside = remember(files) { files.associate { it.path to FileRec(it.folder, it.file, it.size, it.modified) } }
+    val visual = remember(files, gone) { here.map { inside.getValue(it.path) }.filter { it.visual } }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val all = found?.clean.orEmpty().filter { it.rule == Rule.TRASH }
     Column(Modifier.fillMaxSize()) {
         TitleBar(t(R.string.clean_trash), back = true)
@@ -130,19 +137,22 @@ fun TrashPage() {
                 Column(Modifier.padding(bottom = 12.dp), Arrangement.spacedBy(6.dp)) {
                     Text(if (here.isEmpty()) t(R.string.trash_empty) else sz(here.sumOf { it.size }), style = MaterialTheme.typography.headlineMedium)
                     if (here.isNotEmpty()) Muted(t(R.string.trash_what))
-                    restoreProblem(problem)?.let { Muted(it, color = ink.warn) }
                 }
             }
-            items(files.take(1000), { it.path }) { file ->
+            items(files, { it.path }) { file ->
                 val now = back.entries.firstOrNull { it.key.path == file.path }?.value
+                val seen = inside.getValue(file.path)
+                val failed = restoreProblem(screen.problem?.takeIf { it.first.path == file.path }?.second)
                 Line(
-                    file.name, Modifier.animateItem(), file = true, inset = 0.dp, answer = now != null, subColor = if (now != null) ink.greenText else ink.muted,
-                    sub = if (now != null) t(R.string.back_in, shortPath(now.substringBeforeLast('/'), pulse.volumes)) else sz(file.size) + " · " + shortPath(file.home.substringBeforeLast('/'), pulse.volumes),
-                    leading = { Thumb(remember(file) { FileRec(file.folder, file.file, file.size, file.modified) }, null, Modifier.size(44.dp).clip(RoundedCornerShape(8.dp)), 22.dp) },
+                    file.name, Modifier.animateItem(), file = true, inset = 0.dp, answer = now != null || failed != null, subColor = if (now != null) ink.greenText else if (failed != null) ink.warn else ink.muted,
+                    sub = if (now != null) t(R.string.back_in, shortPath(now.substringBeforeLast('/'), pulse.volumes)) else failed ?: (sz(file.size) + " · " + shortPath(file.home.substringBeforeLast('/'), pulse.volumes)),
+                    leading = { Thumb(seen, null, Modifier.size(44.dp).clip(RoundedCornerShape(8.dp)), 22.dp) },
                     trailing = {
                         if (now != null) Box(Modifier.size(48.dp), Alignment.Center) { Glyph(R.drawable.ic_check, ink.greenText) }
-                        else IconTap(R.drawable.ic_undo_2, t(R.string.restore_x, file.name), enabled = !pulse.restoring) { pulse.restore(file) { problem = it; if (it is Restored.Back) back = back + (file to it.path) } }
+                        else IconTap(R.drawable.ic_undo_2, t(R.string.restore_x, file.name), enabled = !pulse.restoring) { pulse.restore(file) { screen.answer(file, it) } }
                     },
+                    onClickLabel = t(R.string.preview),
+                    onClick = if (now != null) null else if (seen.visual) ({ pulse.nav.open(Over.View(visual, visual.indexOf(seen))) }) else if (seen.readable) ({ scope.launch { context.read(seen) } }) else null,
                 )
                 Split(58.dp)
             }
@@ -157,40 +167,44 @@ fun PastJobPage(id: Long) {
     val job = remember(pulse.historyVersion) { pulse.history.jobs.firstOrNull { it.id == id } } ?: return
     // Sampah bisa dikosongkan dari Galeri atau oleh Android, jadi keadaannya dibaca dari disk.
     val there by produceState<Set<Int>?>(null, pulse.historyVersion) { value = withContext(Dispatchers.IO) { job.items.filter { !it.restored && it.trashed?.let(PhoneDisk::stat) != null }.mapTo(HashSet()) { it.n } } }
-    var problem by remember { mutableStateOf<Restored?>(null) }
-    val answer = { _: Int, why: Restored? -> problem = why }
+    val listed = remember(job) { job.items.filter { !it.folder }.ifEmpty { job.items }.sortedByDescending { it.size } }
+    // Yang gagal satu per satu ditulis di barisnya, yang gagal sekaligus di atas daftarnya.
+    var problem by remember { mutableStateOf<Pair<Item?, Restored>?>(null) }
+    fun answer(item: Item?) = { _: Int, why: Restored? -> problem = why?.let { item to it } }
     val roots = pulse.volumes.map { it.root }
     Column(Modifier.fillMaxSize()) {
         TitleBar(name(job), back = true)
         val list = rememberLazyListState()
+        LaunchedEffect(problem) { if (problem != null && problem?.first == null) list.animateScrollToItem(0) }
         LazyColumn(Modifier.weight(1f).bar(list), list, PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
             item {
                 Column(Modifier.padding(bottom = 12.dp), Arrangement.spacedBy(6.dp)) {
                     if (job.removed > 0) Text(sz(job.removed), style = MaterialTheme.typography.headlineMedium)
                     Muted(state(job, there != null && there.orEmpty().isEmpty() && job.mode == Mode.TRASH && roots.any { job.items.firstOrNull()?.path?.startsWith("$it/") == true }) + " · " + day(job.time) + ", " + clock(job.time))
-                    restoreProblem(problem)?.let { Muted(it, color = ink.warn) }
+                    restoreProblem(problem?.takeIf { it.first == null }?.second)?.let { Muted(it, color = ink.warn) }
                 }
             }
             // Folder kosong hanya disebut bila memang itu yang dihapus.
-            items(job.items.filter { !it.folder }.ifEmpty { job.items }.sortedByDescending { it.size }.take(1000), { it.n }) { item ->
+            items(listed, { it.n }) { item ->
+                val failed = restoreProblem(problem?.takeIf { it.first === item }?.second)
                 Line(
-                    item.name, file = !item.folder, inset = 0.dp, leading = {
+                    item.name, file = !item.folder, inset = 0.dp, answer = failed != null, leading = {
                         val kept = item.trashed.takeIf { item.n in there.orEmpty() }?.let { FileRec(Folder(it.substringBeforeLast('/'), null), it.substringAfterLast('/'), item.size, item.modified) }
                         // Yang masih di Sampah dikenali dari gambarnya, bukan dari nama dari kamera.
                         if (kept?.visual == true) Thumb(kept, null, Modifier.size(44.dp).clip(RoundedCornerShape(8.dp)), 22.dp)
                         else Box(Modifier.size(44.dp), Alignment.Center) { Glyph(if (item.folder) R.drawable.ic_folder else iconOf(io.github.nyaw216.diskpulse.core.kindOf(item.name)), size = 26.dp) }
                     },
-                    sub = (if (item.folder) "" else sz(item.size) + " · ") + when {
+                    sub = failed ?: (if (item.folder) "" else sz(item.size) + " · ") + when {
                         item.restored -> t(R.string.was_restored)
                         item.outcome != null && item.outcome != Outcome.DONE -> outcomeText(item.outcome!!)
                         else -> shortPath(item.path.substringBeforeLast('/'), pulse.volumes)
                     },
-                    subColor = if (item.restored) ink.greenText else ink.muted,
-                    trailing = if (item.n in there.orEmpty()) ({ IconTap(R.drawable.ic_undo_2, t(R.string.restore_x, item.name), enabled = !pulse.restoring) { pulse.restore(job, listOf(item), answer) } }) else null,
+                    subColor = if (item.restored) ink.greenText else if (failed != null) ink.warn else ink.muted,
+                    trailing = if (item.n in there.orEmpty()) ({ IconTap(R.drawable.ic_undo_2, t(R.string.restore_x, item.name), enabled = !pulse.restoring) { pulse.restore(job, listOf(item), answer(item)) } }) else null,
                 )
                 Split(58.dp)
             }
         }
-        if (there.orEmpty().size > 1) BottomBar { Secondary(t(R.string.restore_all), Modifier.fillMaxWidth(), R.drawable.ic_undo_2, enabled = !pulse.restoring) { pulse.restore(job, job.items.filter { it.n in there.orEmpty() }, answer) } }
+        if (there.orEmpty().size > 1) BottomBar { Secondary(t(R.string.restore_all), Modifier.fillMaxWidth(), R.drawable.ic_undo_2, enabled = !pulse.restoring) { pulse.restore(job, job.items.filter { it.n in there.orEmpty() }, answer(null)) } }
     }
 }

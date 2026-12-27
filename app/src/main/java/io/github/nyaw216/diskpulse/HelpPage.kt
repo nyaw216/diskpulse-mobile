@@ -124,14 +124,17 @@ fun HelpPage(start: Topic?) {
     val pulse = LocalPulse.current
     // Yang tidak berlaku di HP ini tidak ditampilkan.
     val topics = Topic.entries.filter { (it != Topic.USAGE || !pulse.usageAllowed) && (it != Topic.CACHE || pulse.usageAllowed) }
-    var topic by rememberSaveable { mutableStateOf(start?.takeIf { it in topics } ?: topics[0]) }
+    var picked by rememberSaveable { mutableStateOf(start ?: topics[0]) }
+    // Begitu izinnya menyala, langkahnya tidak ditawarkan lagi. Halaman yang khusus untuk itu tertutup sendiri.
+    val topic = picked.takeIf { it in topics || start == Topic.USAGE } ?: topics[0]
     Column(Modifier.fillMaxSize()) {
         // Yang datang untuk menyalakan izinnya hanya butuh langkahnya.
         TitleBar(t(if (start == Topic.USAGE) R.string.usage_access else R.string.guide), back = true)
-        if (start != Topic.USAGE) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup().padding(horizontal = 16.dp), Arrangement.spacedBy(8.dp)) { for (it in topics) Chip(topicName(it), null, it == topic, follow = true) { topic = it } }
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 16.dp), Arrangement.spacedBy(20.dp)) {
+        if (start != Topic.USAGE) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup().padding(horizontal = 16.dp), Arrangement.spacedBy(8.dp)) { for (it in topics) Chip(topicName(it), null, it == topic, follow = true) { picked = it } }
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 16.dp), Arrangement.spacedBy(20.dp)) {
             TopicHelp(topic)
         }
+        if (topic == Topic.USAGE) UsageStart()
     }
 }
 
@@ -265,7 +268,6 @@ private fun AppsHelp() {
 private fun UsageHelp() {
     val pulse = LocalPulse.current
     val context = LocalContext.current
-    val activity = LocalActivity.current as MainActivity
     val locked = pulse.usageLocked
     Text(t(R.string.usage_why), color = ink.muted, style = MaterialTheme.typography.bodyLarge)
     Picture {
@@ -282,7 +284,15 @@ private fun UsageHelp() {
     }
     Steps(*(if (locked) 0..2 else 2..2).map { context.unlockStep(it) }.toTypedArray())
     if (locked) Muted(t(R.string.unlock_why))
-    Primary(t(R.string.rounds_start), Modifier.fillMaxWidth()) { if (locked) activity.unlockUsage() else activity.askUsage() }
+}
+
+/** Selalu terlihat, juga bila langkahnya harus digulir di huruf besar. */
+@Composable
+private fun UsageStart() = BottomBar {
+    val pulse = LocalPulse.current
+    val activity = LocalActivity.current as MainActivity
+    if (pulse.stillLocked && !pulse.usageAllowed) Muted(t(R.string.still_locked), Modifier.padding(bottom = 8.dp).semantics { liveRegion = LiveRegionMode.Polite }, color = ink.warn)
+    Primary(t(R.string.rounds_start), Modifier.fillMaxWidth()) { if (pulse.usageLocked) activity.unlockUsage() else activity.askUsage() }
 }
 
 @Composable

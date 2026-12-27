@@ -76,6 +76,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -103,8 +104,8 @@ import io.github.nyaw216.diskpulse.core.Rule
 import io.github.nyaw216.diskpulse.core.Target
 import io.github.nyaw216.diskpulse.core.emptied
 import io.github.nyaw216.diskpulse.core.everyFile
+import io.github.nyaw216.diskpulse.core.freedBy
 import io.github.nyaw216.diskpulse.core.spare
-import kotlin.math.abs
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -156,15 +157,16 @@ fun CleanSheet(cleaning: Cleaning) {
     val label = cleaning.label()
     val close = { pulse.nav.cleaning = null }
     val trash = !cache && items.isNotEmpty() && items.all { it.rule == Rule.TRASH }
+    val alarm = if (remember { cache && pulse.cacheAlarms() }) t(R.string.cache_alarm) else null
     BottomSheet(
         if (trash) t(R.string.empty_trash_ask) else if (label.isEmpty()) t(R.string.clean_ask) else t(R.string.clean_ask_amount, label.replaceFirstChar(Char::lowercase)), close,
-        lead = if (items.isNotEmpty() && !trash) t(R.string.clean_forever) else null,
+        lead = if (items.isNotEmpty() && !trash) listOfNotNull(t(R.string.clean_forever), alarm).joinToString(" ") else null,
         // Yang ada akibatnya memakai tombol merah.
         main = { modifier, hide -> Primary(if (trash) t(R.string.empty_trash_amount, label) else cleaning.action(), modifier, red = items.any { !it.rule.safe }) { hide { close(); pulse.clean(cleaning.items, cache) } } },
         other = { modifier, hide -> Quiet(t(R.string.cancel), modifier, ink.text) { hide(close) } },
     ) {
         // Hanya cache: namanya sudah di judul, jadi yang ditulis akibatnya.
-        if (items.isEmpty()) return@BottomSheet Muted(t(R.string.app_cache_what))
+        if (items.isEmpty()) return@BottomSheet Muted(listOfNotNull(t(R.string.app_cache_what), alarm).joinToString(" "))
         // Sampah juga berisi yang dibuang dari Galeri, jadi isinya langsung diperlihatkan.
         if (trash) return@BottomSheet items.forEach { Muted(ruleText(it), Modifier.padding(bottom = 8.dp)); Names(it) }
         val rows = (items.map { it to it.size } + if (cache) listOf(null to (cleaning.cacheSize ?: 0)) else emptyList()).sortedByDescending { it.second }
@@ -229,6 +231,9 @@ private class Doomed(private val asking: Asking, private val guard: Guard, group
         for (group in groups) group.associate { it.file.path to it.file.modified }.let { same -> same.keys.forEach { put(it, same) } }
     }
 
+    /** Bila yang dihapus persis satu folder yang dicentang, namanya lebih dikenali daripada isinya. */
+    val folder = asking.folders.filter { at -> files.all { it.path.startsWith(at.path + "/") } }.minByOrNull { it.path.length }?.takeIf { at -> emptied(at, files.mapTo(HashSet()) { it.path }, guard).any { it.path == at.path } }
+
     fun targets(mode: Mode): List<Target> {
         val wanted = files.map { Target(it.path, it.size, it.modified, twins = twins[it.path].orEmpty()) }
         if (mode == Mode.TRASH) return wanted
@@ -248,6 +253,7 @@ fun DeleteSheet(asking: Asking) {
     var forever by rememberSaveable { mutableStateOf(pulse.prefs.permanent || !hasTrash) }
     val close = { pulse.nav.asking = null }
     val over = pulse.nav.over
+    val words = LocalResources.current
     // Akibatnya harus terbaca tanpa menggulir. Selama belum muat, baris filenya dikurangi satu per satu, dan kalau satu pun tidak muat, akibatnya yang didahulukan.
     val scroll = rememberScrollState()
     val pictures = files.size > 3 && files.take(5).all { it.visual }
@@ -258,7 +264,7 @@ fun DeleteSheet(asking: Asking) {
         repeat(16) { repeat(2) { withFrameNanos { } }; if (rows > 0 && scroll.maxValue > 0) rows-- }
     }
     BottomSheet(
-        t(R.string.delete_ask, things(files.map { it.name })), close,
+        things(files.map { it.name }).let { what -> doomed.folder?.let { t(if (forever) R.string.delete_folder_ask else R.string.trash_folder_ask, pulse.nameOf(it.path, words), what) } ?: t(R.string.delete_ask, what) }, close,
         main = { modifier, hide ->
             Primary(t(if (forever) R.string.delete_forever_amount else R.string.move_to_trash_amount, sz(size)), modifier, red = true, enabled = files.isNotEmpty()) {
                 hide {
@@ -394,11 +400,11 @@ fun ReportSheet(report: Report) {
     val activity = LocalActivity.current as MainActivity
     val job = report.job
     val close = { pulse.report = null }
-    val measured = report.after - report.before
     val removed = job?.removed ?: 0
-    // Tanpa cache, angkanya sama dengan yang tadi disetujui selama ruang kosongnya memang bertambah sebanyak itu.
-    val gained = if (measured >= 1_000_000 && report.cache == null && abs(measured - removed) < maxOf(2_000_000, removed / 100)) removed else measured
-    val left = job?.items.orEmpty().filter { it.outcome != Outcome.DONE }
+    val cache = report.cache ?: 0
+    val gained = freedBy(removed, report.after - report.before, cache)
+    // Folder yang tertinggal hanya karena masih ada file di dalamnya tidak dihitung sendiri.
+    val left = job?.items.orEmpty().filter { it.outcome != Outcome.DONE }.let { all -> all.filter { !it.folder }.ifEmpty { all } }
     val done = job?.items.orEmpty().filter { it.outcome == Outcome.DONE }
     val trashed = job?.mode == Mode.TRASH
     var restored by remember(report) { mutableStateOf<Int?>(null) }
@@ -433,7 +439,7 @@ fun ReportSheet(report: Report) {
                 }
             }
             // Dari mana ruangnya datang, bila dari dua-duanya.
-            if (freed && removed >= 1_000_000 && gained - removed >= 1_000_000) Muted(t(R.string.freed_parts, sz(removed), sz(gained - removed)))
+            if (freed && gained - cache >= 1_000_000 && cache >= 1_000_000) Muted(t(R.string.freed_parts, sz(gained - cache), sz(cache)))
             if (report.interrupted) Muted(t(R.string.interrupted))
             // Angka sebelum dan sesudah hanya ditampilkan bila memang berubah.
             if (freed && sz(report.before) != sz(report.after)) Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -452,7 +458,7 @@ fun ReportSheet(report: Report) {
                 val full = if (pulse.checking) emptyList() else pulse.found?.clean.orEmpty().filter { it.rule == Rule.TRASH }
                 val size = full.sumOf { it.size }
                 Secondary(t(R.string.empty_trash) + if (size > 0) " · " + sz(size) else "", Modifier.fillMaxWidth(), R.drawable.ic_trash_2, ink.red, full.isNotEmpty() && !pulse.restoring) { close(); pulse.nav.cleaning = Cleaning(full, false, null) }
-                Quiet(t(R.string.open_trash), Modifier.fillMaxWidth(), enabled = full.isNotEmpty() && !pulse.restoring) { close(); pulse.nav.open(Over.Trash) }
+                Quiet(t(R.string.open_trash), Modifier.fillMaxWidth(), enabled = full.isNotEmpty() && !pulse.restoring) { close(); pulse.nav.open(Over.Trash()) }
             }
             restoreProblem(problem)?.let { Muted(it, color = ink.warn) }
             restored?.let { n -> if (problem == null && n < done.size) Muted(many(R.plurals.rest_in_trash, done.size - n)) }

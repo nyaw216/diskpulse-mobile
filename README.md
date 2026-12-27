@@ -61,7 +61,7 @@ Below that are all your videos, photos, documents, and WhatsApp media. Sort them
 
 - **Apps:** the real size of each app and when you last opened it, with an Uninstall button on every row.
 - **Speed up:** the one main reason your phone feels slow, which apps are working in the background, and one button to stop them. Chat, alarm, and VPN apps are left alone unless you tick them.
-- **Trash:** every file in your phone's trash, including the ones you threw away in your gallery. For 30 days, tap the arrow to restore a file. Open it from ⋮ or My files.
+- **Trash:** every file in your phone's trash, including the ones you threw away in your gallery. Tap a photo, video, or document to look at it first. For 30 days, tap the arrow to restore a file. Open it from ⋮ or My files.
 - **History:** everything you have deleted from here. Restore it all at once while it is still in the trash.
 
 ![Apps by size, the Speed up page, and History](docs/images/en/more.png)
@@ -95,7 +95,7 @@ Android asks for **Usage access** for this. It also lets **Speed up** see which 
 In DiskPulse, open **Apps** and tap **Allow**. Since Android 15, this permission is locked at first for apps from outside the Play Store. DiskPulse opens the three pages for you, one after another:
 
 1. **Tap the switch.** Android refuses. That is expected, and the next step only appears after it. Then go back.
-2. **Tap ⋮ at the top right**, then **Allow restricted settings**. Then go back.
+2. **Tap ⋮ at the top right**, then **Allow restricted settings**. Your phone may ask for your fingerprint or PIN. Then go back.
 3. **Turn on the switch.** The page closes by itself.
 
 </details>
@@ -142,7 +142,7 @@ Kotlin and Jetpack Compose, with no third-party libraries beyond AndroidX and ko
 <summary>How the cache of other apps is cleared</summary>
 
 - An ordinary app can't open another app's folders. DiskPulse asks for space with `StorageManager.allocateBytes`, and Android clears app caches until there is enough.
-- Android always holds part of the cache back. So free space is borrowed for a moment with one temporary file in DiskPulse's own cache folder. Android counts it as the part it holds back, and releases the cache of every other app. The space is returned right away. That file has no name, so the space comes back by itself even if the app dies halfway.
+- Android always holds part of the cache back. So free space is borrowed for a moment with one temporary file in DiskPulse's own cache folder. Android counts it as the part it holds back, and releases the cache of every other app. The amount is kept small enough that your phone doesn't warn about full storage, and the space is returned right away. That file has no name, so the space comes back by itself even if the app dies halfway.
 - Example on an OPPO Find X9: 6.38 GB freed in about 30 seconds, with one tap.
 - The reported amount is the measured difference in free space, never an estimate.
 

@@ -148,7 +148,7 @@ fun CleanPage() {
     }
     val list: LazyListScope.() -> Unit = {
         if (ready) {
-            if (!pulse.filesAllowed) item { FilesAsk() } else if (pulse.failed) item { Failed() }
+            if (!pulse.filesAllowed) item { FilesAsk(alone = action == null) } else if (pulse.failed) item { Failed() }
             item { SafeList(items.filter { it.rule.safe }, if (primary) pulse.cacheReady else 0) }
             items.filter { !it.rule.safe }.let { own -> if (own.isNotEmpty()) item { OwnChoice(own) } }
             // HP yang tidak melepas cache-nya sekaligus masih punya jalan lain, dan jalan itu butuh akses penggunaan.
@@ -235,7 +235,7 @@ private fun SafeList(items: List<CleanItem>, cacheSize: Long?) {
     val ids = items.map { it.id } + if (showCache) listOf(CACHE) else emptyList()
     val all = ids.none { it in pulse.cleanOff }
     Heading(t(R.string.safe_to_clean), Modifier.padding(start = 4.dp)) {
-        if (ids.size > 1) Check(all, t(R.string.select_all)) { on -> if (on) pulse.cleanOff.removeAll(ids.toSet()) else pulse.cleanOff.addAll(ids) }
+        if (ids.size > 1) Check(all, t(R.string.select_all), part = ids.any { it !in pulse.cleanOff }) { on -> if (on) pulse.cleanOff.removeAll(ids.toSet()) else pulse.cleanOff.addAll(ids) }
     }
     Sheet {
         val rows = (items.map { it to it.size } + if (showCache) listOf(null to (cacheSize ?: Long.MAX_VALUE)) else emptyList()).sortedByDescending { it.second }
@@ -285,7 +285,7 @@ private fun CleanRow(item: CleanItem, checked: Boolean, set: (Boolean) -> Unit) 
         val pulse = LocalPulse.current
         Muted(ruleText(item))
         Names(item)
-        if (item.rule == Rule.TRASH) Quiet(t(R.string.see_trash), Modifier.offset(x = (-12).dp)) { pulse.nav.open(Over.Trash) }
+        if (item.rule == Rule.TRASH) Quiet(t(R.string.see_trash), Modifier.offset(x = (-12).dp)) { pulse.nav.open(Over.Trash()) }
     }
 
 @Composable fun itemSize(item: CleanItem): String = if (item.rule == Rule.EMPTY) many(R.plurals.folders, item.targets.size) else sz(item.size)
@@ -333,8 +333,11 @@ private fun CacheRow(size: Long?, checked: Boolean, set: (Boolean) -> Unit) {
         }
         // Tanpa ini, jumlah aplikasinya tampak tidak cocok dengan ukuran di barisnya.
         val held = pulse.cached().sumOf { it.size!!.cache } - (size ?: 0)
-        if (size != null && held >= 100_000_000) Muted(t(R.string.cache_held, sz(held)), Modifier.padding(top = 4.dp))
-        Quiet(t(if (pulse.usageAllowed) R.string.pick_apps else R.string.see_size), Modifier.offset(x = (-12).dp)) { if (pulse.usageAllowed) pulse.nav.open(Over.AppCache) else activity.askUsage() }
+        val more = size != null && held >= 100_000_000
+        if (more) Muted(t(R.string.cache_held, sz(held)), Modifier.padding(top = 4.dp))
+        // Selama sekali tekan sudah cukup, cara satu per satu tidak ditawarkan.
+        if (!pulse.usageAllowed) Quiet(t(R.string.see_size), Modifier.offset(x = (-12).dp)) { activity.askUsage() }
+        else if (more) Quiet(t(R.string.pick_apps), Modifier.offset(x = (-12).dp)) { pulse.nav.open(Over.AppCache) }
     }
 }
 
@@ -353,14 +356,15 @@ private fun Doors(cache: Boolean, files: Boolean) {
     }
 }
 
+/** `alone`: belum ada tombol lain di halamannya, jadi yang ini tombol utamanya. */
 @Composable
-private fun FilesAsk() {
+private fun FilesAsk(alone: Boolean) {
     val activity = LocalActivity.current as MainActivity
     Sheet(Modifier.padding(bottom = 12.dp)) {
         Column(Modifier.padding(16.dp), Arrangement.spacedBy(10.dp)) {
             Text(t(R.string.need_files_title), style = MaterialTheme.typography.titleMedium)
             Muted(t(R.string.need_files_text))
-            Secondary(t(R.string.allow)) { activity.askFiles() }
+            if (alone) Primary(t(R.string.allow)) { activity.askFiles() } else Secondary(t(R.string.allow)) { activity.askFiles() }
         }
     }
 }

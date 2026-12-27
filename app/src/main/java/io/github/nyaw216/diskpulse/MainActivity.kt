@@ -130,7 +130,7 @@ class MainActivity : ComponentActivity() {
                     rounds.skipped = false
                 }
             } finally {
-                stopService(Intent(this@MainActivity, RoundsService::class.java))
+                Awake.stop(this@MainActivity)
                 rounds.running = false
                 // Juga bila layarnya ditutup di tengah jalan, supaya yang sudah lega tetap dilaporkan.
                 pulse.finish(rounds)
@@ -156,7 +156,7 @@ class MainActivity : ComponentActivity() {
             try {
                 block()
             } finally {
-                stopService(Intent(this@MainActivity, RoundsService::class.java))
+                Awake.stop(this@MainActivity)
                 asking = false
             }
         }
@@ -187,11 +187,13 @@ class MainActivity : ComponentActivity() {
 
     /** Pilihan untuk membuka kuncinya baru muncul di info aplikasi setelah sakelarnya sekali ditolak, jadi urutannya harus begini. */
     fun unlockUsage() = ask {
+        pulse.stillLocked = false
         try {
             for ((n, pages) in listOf(usagePages(), arrayOf(appDetails(packageName)), usagePages()).withIndex()) {
                 pulse.unlocking = n
                 if (n > 0) pause(4000) { pulse.unlocking == null }
-                if (pulse.unlocking == null || !resumed || grant(pages, unlockStep(n)) { canReadUsage(this) }) break
+                if (pulse.unlocking == null || !resumed || grant(pages, unlockHint(n)) { canReadUsage(this) }) break
+                pulse.stillLocked = n == 2
             }
         } finally {
             pulse.unlocking = null
@@ -211,7 +213,7 @@ class MainActivity : ComponentActivity() {
     @Suppress("DEPRECATION") // Hanya cara lama ini yang bisa menutup lagi halaman yang dibuka.
     private suspend fun visit(pages: Array<Intent>, hint: String, done: suspend () -> Boolean): Boolean {
         // Tiap halaman memulai lagi batas waktunya.
-        startService(Intent(this, RoundsService::class.java))
+        Awake.start(this, R.string.rounds_channel, R.string.rounds_how)
         if (pages.none { page -> try { startActivityForResult(page, VISIT); true } catch (_: RuntimeException) { false } }) return false
         val toast = Toast.makeText(this, hint, Toast.LENGTH_LONG).apply { show() }
         // Halaman yang ditinggal begitu saja tidak diawasi terus, dan ditutup.
@@ -321,7 +323,7 @@ private fun Root() {
                             is Over.Sort -> SortPage(top)
                             Over.AppCache -> AppCachePage()
                             Over.Picked -> PickedPage()
-                            Over.Trash -> TrashPage()
+                            is Over.Trash -> TrashPage(top)
                         }
                     }
                 }
@@ -428,7 +430,7 @@ private fun MoreMenu(help: Topic?) {
         DropdownMenu(open, { open = false }, shape = MaterialTheme.shapes.medium, containerColor = if (ink.dark) ink.raised else ink.sheet) {
             for ((icon, label, to) in listOf(
                 Triple(R.drawable.ic_history, R.string.history, Over.Past),
-                Triple(R.drawable.ic_trash_2, R.string.clean_trash, Over.Trash),
+                Triple(R.drawable.ic_trash_2, R.string.clean_trash, Over.Trash()),
                 Triple(R.drawable.ic_settings, R.string.settings, Over.Options),
                 Triple(R.drawable.ic_circle_help, R.string.guide, Over.Help(help)),
             )) DropdownMenuItem({ Text(t(label), style = MaterialTheme.typography.bodyLarge) }, { open = false; nav.open(to) }, leadingIcon = { Glyph(icon) })

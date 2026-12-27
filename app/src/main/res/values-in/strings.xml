@@ -119,6 +119,7 @@
     <string name="clean_ask_amount">Bersihkan %s?</string>
     <string name="clean_forever">Dihapus permanen.</string>
     <string name="app_cache">Cache aplikasi</string>
+    <string name="cache_alarm">HP mungkin sebentar memperingatkan hampir penuh. Itu wajar.</string>
     <string name="app_cache_what">Simpanan sementara yang dibuat lagi saat dibutuhkan. Login dan isi aplikasi tetap.</string>
     <string name="cache_held">Android masih menahan %s. Bagian itu dibersihkan per aplikasi.</string>
     <string name="see_size">Lihat tiap aplikasi</string>
@@ -157,6 +158,7 @@
     <string name="rounds_soon">%s, terbuka sebentar lagi</string>
     <string name="rounds_enough">Cukup</string>
     <string name="rounds_channel">Membuka halaman Android</string>
+    <string name="awake_channel">Sedang bekerja</string>
     <string name="twice">%s dua kali</string>
 
     <!-- Hasil -->
@@ -210,6 +212,8 @@
 
     <!-- Hapus -->
     <string name="delete_ask">Hapus %s?</string>
+    <string name="trash_folder_ask">Hapus isi folder %1$s (%2$s)?</string>
+    <string name="delete_folder_ask">Hapus folder %1$s (%2$s)?</string>
     <string name="show_list">Lihat semua (%s)</string>
     <string name="delete_dots">Hapus…</string>
     <string name="delete_x">Hapus %s</string>
@@ -411,7 +415,7 @@
     <plurals name="slow_busy">
         <item quantity="other">%s aplikasi bekerja di belakang layar</item>
     </plurals>
-    <string name="slow_hot">HP sedang kepanasan</string>
+    <string name="slow_hot">HP sedang panas</string>
     <string name="slow_hot_text">Android melambatkannya sampai dingin. Lepas charger dan casing, lalu istirahatkan sebentar.</string>
     <string name="slow_saver">Hemat baterai menyala</string>
     <string name="slow_saver_text">Mode ini sengaja melambatkan HP.</string>
@@ -428,7 +432,7 @@
     <string name="stat_saver">Hemat baterai</string>
     <string name="stat_since">Menyala sejak</string>
     <string name="ram_of">%1$s dari %2$s GB</string>
-    <string name="sign_hot">Kepanasan</string>
+    <string name="sign_hot">Panas</string>
     <string name="sign_warm">Agak hangat</string>
     <string name="sign_normal">Normal</string>
     <string name="speed_working">Bekerja di belakang layar</string>
@@ -464,14 +468,15 @@
     <string name="was_emptied">Sampah dikosongkan</string>
     <string name="was_restored">Sudah dikembalikan</string>
     <string name="partly_restored">Sebagian dikembalikan</string>
+    <string name="restore">Kembalikan</string>
     <string name="restore_all">Kembalikan semua</string>
     <string name="restore_x">Kembalikan %s</string>
     <string name="trash_what">Tekan panah untuk mengembalikan. Setelah 30 hari, Android menghapusnya sendiri.</string>
     <string name="back_in">Kembali ke %s</string>
     <string name="trash_empty">Sampah kosong</string>
-    <string name="restore_occupied">Sudah ada file lain dengan nama yang sama di tempat semula. Ganti namanya dulu, lalu coba lagi.</string>
-    <string name="restore_gone">Sudah tidak ada di Sampah. Mungkin dikosongkan dari Galeri, atau sudah lewat 30 hari.</string>
-    <string name="restore_failed">Android menolak mengembalikannya. Coba lagi, atau kembalikan dari Sampah di Galeri.</string>
+    <string name="restore_occupied">Nama yang sama sudah ada di tempat semula. Ganti namanya dulu.</string>
+    <string name="restore_gone">Sudah tidak ada di Sampah: dikosongkan dari Galeri, atau lewat 30 hari.</string>
+    <string name="restore_failed">Android menolak. Coba lagi, atau kembalikan lewat Galeri.</string>
 
     <!-- Setelan -->
     <string name="language">Bahasa</string>
@@ -550,10 +555,13 @@
     <string name="help_apps_2">Uninstall menghapus aplikasi beserta datanya.</string>
     <string name="usage_why">Izin ini untuk melihat ukuran dan cache tiap aplikasi, dan yang bekerja di belakang layar.</string>
     <string name="unlock_1">Tekan sakelarnya. Android menolak dulu, itu wajar. Lalu kembali.</string>
-    <string name="unlock_2">Tekan ⋮ di kanan atas, lalu %1$s. Kalau sudah, kembali.</string>
+    <string name="unlock_2">Tekan ⋮ di kanan atas, lalu %1$s. Bila diminta, pakai sidik jari atau PIN. Lalu kembali.</string>
     <string name="unlock_3">Nyalakan sakelarnya. Halamannya tertutup sendiri.</string>
     <string name="unlock_why">Android mengunci izin ini dulu untuk aplikasi yang tidak dipasang dari Play Store.</string>
-    <string name="turn_on">Nyalakan sakelar DiskPulse. Halamannya tertutup sendiri.</string>
+    <string name="turn_on">Nyalakan sakelar DiskPulse</string>
+    <string name="unlock_1_short">Tekan sakelarnya, lalu kembali</string>
+    <string name="unlock_2_short">⋮ → %1$s, lalu kembali</string>
+    <string name="still_locked">Belum menyala. Ulangi dari langkah 1.</string>
     <string name="help_history_1">Tekan ⋮ di kanan atas, lalu Riwayat.</string>
     <string name="help_history_2">Buka catatannya, lalu tekan panah di file yang mau dikembalikan.</string>
     <string name="help_history_note">Yang kamu buang dari Galeri ada di File saya, Sampah. Yang dihapus permanen tidak bisa dikembalikan.</string>

@@ -5,6 +5,7 @@ import android.app.Application
 import android.os.Build
 import android.os.storage.StorageManager
 import android.os.storage.StorageVolume
+import androidx.annotation.StringRes
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -58,6 +59,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -177,6 +179,8 @@ class Pulse(private val app: Application) {
     var usageLocked by mutableStateOf(isUsageLocked(app))
     /** Halaman keberapa dari tiga itu, atau null bila tidak sedang berjalan. */
     var unlocking by mutableStateOf<Int?>(null)
+    /** Ketiga halamannya sudah dilewati, tetapi izinnya tetap belum menyala. */
+    var stillLocked by mutableStateOf(false)
     /** Yang bekerja di belakang layar menurut pemeriksaan terakhir, supaya Percepat tidak kosong dulu tiap dibuka. */
     var busy by mutableStateOf<List<Busy>?>(null)
     /** Hasil menghentikan aplikasi, sampai halamannya ditinggal. */
@@ -320,6 +324,7 @@ class Pulse(private val app: Application) {
     /** Ketukan beruntun jangan sampai membuka konfirmasi kedua untuk file yang sedang dihapus. */
     private val idle get() = working == null && !askCache && !settling && report == null && rounds == null && !easing
     fun ask(what: Asking) { if (idle) nav.asking = what }
+    fun cacheAlarms() = release.alarms()
     fun ask(what: Cleaning) { if (idle) nav.cleaning = what }
 
     fun check() {
@@ -432,13 +437,24 @@ class Pulse(private val app: Application) {
     private fun Found.free() = volumes.sumOf { freeSpace(it.root) }
     private val Found.space get() = volumes.sumOf { it.total }
 
+    /** Tetap berjalan sampai selesai walaupun ditinggal. Yang selesai sekejap tidak perlu pemberitahuan. */
+    private suspend fun <T> awake(@StringRes title: Int, work: () -> T): T = coroutineScope {
+        val start = launch { delay(800); Awake.start(app, title) }
+        try {
+            withContext(Dispatchers.IO) { work() }
+        } finally {
+            start.cancel()
+            Awake.stop(app)
+        }
+    }
+
     private suspend fun delete(from: Found, targets: List<Target>, mode: Mode, page: Page): Job {
         val now = Working(if (mode == Mode.TRASH) Doing.TRASH else Doing.DELETE, targets.size.toLong())
         working = now
         // Pemutar video melepas filenya saat `working` terisi; tanpa itu ruangnya baru kembali setelah pratinjau ditutup.
         kotlinx.coroutines.yield()
         catchUp?.join()
-        return withContext(Dispatchers.IO) {
+        return awake(if (mode == Mode.TRASH) R.string.moving else R.string.deleting) {
             // Folder yang dikunci setelah pemeriksaan pun harus berlaku.
             Remover(PhoneDisk, PhoneTrash(app), history, volumes.map { it.root }, { from.free() }, lanes = 4).run(from.guard.with(prefs.locked), mode, page, targets, { now.stopping }) { done, _ -> now.done = done.toLong() }
         }
@@ -594,7 +610,7 @@ class Pulse(private val app: Application) {
         if (wanted.size > 1) working = now
         scope.launch {
             val remover = Remover(PhoneDisk, PhoneTrash(app), history, volumes.map { it.root }, { 0 }, lanes = 4)
-            val results = withContext(Dispatchers.IO) { remover.restore(job, wanted, { now.stopping }) { now.done = it.toLong() } }
+            val results = awake(R.string.restoring) { remover.restore(job, wanted, { now.stopping }) { now.done = it.toLong() } }
             historyVersion++
             restoring = false
             working = null

@@ -39,6 +39,19 @@ class CacheTest {
         assertEquals(100_000_000, CacheRoom(6 * gb, 30).loan(500_000_000))
     }
 
+    /** Find X9 berisi 487,8 GB: ColorOS memperingatkan di bawah 10.000 MiB dan menyebutnya penuh di bawah 1.500 MiB. */
+    @Test fun `di ColorOS pinjamannya tidak pernah membuat HP-nya disebut penuh`() =
+        assertEquals(9_327_136_000, CacheRoom(487_837_368_320, 36, oplus = true).loan(11 * gb))  // 11.000 − 1.572,864 − 100
+
+    @Test fun `ketahuan kapan pinjamannya bisa memunculkan peringatan hampir penuh`() {
+        val phone = CacheRoom(487_837_368_320, 36, oplus = true)
+        assertEquals("ruangnya lega", false, phone.alarms(303 * gb))
+        assertEquals("pinjam 14,04 GB, sisa 10,96 GB", false, phone.alarms(25 * gb))
+        assertEquals("pinjam 13,75 GB, sisa 10,25 GB", true, phone.alarms(24 * gb))
+        assertEquals("peringatannya memang sudah ada", false, phone.alarms(10 * gb))
+        assertEquals("batas Android biasa selalu dihindari", false, CacheRoom(487_837_368_320, 36).alarms(24 * gb))
+    }
+
     /** Tiap permintaan menyisakan 32 MB. */
     @Test fun `semua cache lega walaupun jauh di bawah yang ditahan Android`() {
         near(6.089, CacheRoom(487_837_368_320, 37).freed(6_121_000_000, 303 * gb))   // terukur di Find X9: tanpa pinjaman 0
@@ -74,11 +87,12 @@ class CacheTest {
 
     @Test fun `sisanya dicatat hanya bila memang tidak bisa dilepas`() {
         val room = CacheRoom(500 * gb, 36)
-        assertEquals("sisa kecil setelah semuanya dilepas", 84_000_000, room.held(promised = 6 * gb, freed = 6 * gb, left = 84_000_000))
-        assertEquals("sisa kecil dari cache yang memang sedikit pun tidak ditawarkan lagi", 84_000_000, room.held(promised = 468_000_000, freed = 416_000_000, left = 84_000_000))
-        assertEquals("HP ini menahan jauh lebih banyak dari hitungannya", 5 * gb, room.held(promised = 6 * gb, freed = gb, left = 5 * gb))
-        assertEquals("ruangnya kurang untuk meminjam, lain kali bisa", 0, room.held(promised = 2 * gb, freed = 2 * gb, left = 3 * gb))
-        assertEquals("ukurannya tidak terbaca, tetapi ada hasilnya", 0, room.held(promised = null, freed = 50_000_000, left = null))
-        assertTrue("ukurannya tidak terbaca dan tidak ada hasilnya", room.held(promised = null, freed = 0, left = null) > 0)
+        assertEquals("sisa kecil setelah semuanya dilepas", 84_000_000, room.held(promised = 6 * gb, freed = 6 * gb, left = 84_000_000, tight = false))
+        assertEquals("terukur di Find X9: ditekan sekali lagi pun tidak lega", 346_000_000, room.held(promised = 1_710_000_000, freed = 1_810_000_000, left = 346_000_000, tight = false))
+        assertEquals("HP ini menahan jauh lebih banyak dari hitungannya", 5 * gb, room.held(promised = 6 * gb, freed = gb, left = 5 * gb, tight = false))
+        assertEquals("begitu juga saat ruangnya kurang", 3 * gb, room.held(promised = 2 * gb, freed = 100_000_000, left = 3 * gb, tight = true))
+        assertEquals("ruangnya kurang untuk meminjam, lain kali bisa", 0, room.held(promised = 2 * gb, freed = 2 * gb, left = 3 * gb, tight = true))
+        assertEquals("ukurannya tidak terbaca, tetapi ada hasilnya", 0, room.held(promised = null, freed = 50_000_000, left = null, tight = false))
+        assertTrue("ukurannya tidak terbaca dan tidak ada hasilnya", room.held(promised = null, freed = 0, left = null, tight = false) > 0)
     }
 }

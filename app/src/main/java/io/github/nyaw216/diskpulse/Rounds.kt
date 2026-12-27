@@ -1,15 +1,10 @@
 package io.github.nyaw216.diskpulse
 
-import android.app.Notification
-import android.app.NotificationChannel
-import android.app.NotificationManager
-import android.app.Service
 import android.app.usage.StorageStatsManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
-import android.content.pm.ServiceInfo
 import android.content.res.Resources
 import android.net.Uri
 import android.os.Build
@@ -66,34 +61,6 @@ class Rounds(val errand: Errand, val apps: List<AppInfo>, val before: Long, priv
     }
 }
 
-/**
- * Berjalan selama halaman Setelan terbuka. Tanpa ini DiskPulse dibekukan sekitar sepuluh detik setelah tidak terlihat,
- * jadi tombol yang ditekan sesudahnya tidak ketahuan dan halamannya tidak tertutup.
- */
-class RoundsService : Service() {
-    override fun onBind(intent: Intent?) = null
-
-    override fun onStartCommand(intent: Intent?, flags: Int, id: Int): Int {
-        val words = inLanguage(Prefs(this).locale)
-        getSystemService(NotificationManager::class.java).createNotificationChannel(NotificationChannel(CHANNEL, words.getString(R.string.rounds_channel), NotificationManager.IMPORTANCE_LOW))
-        val notice = Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_notification).setContentTitle(words.getString(R.string.rounds_channel)).setContentText(words.getString(R.string.rounds_how)).build()
-        try {
-            if (Build.VERSION.SDK_INT >= 34) startForeground(NOTICE, notice, ServiceInfo.FOREGROUND_SERVICE_TYPE_SHORT_SERVICE) else startForeground(NOTICE, notice)
-        } catch (_: IllegalStateException) {
-            stopSelf() // Ditolak Android. Antreannya tetap jalan, hanya bisa berhenti bila halamannya dibiarkan lama.
-        }
-        return START_NOT_STICKY
-    }
-
-    /** Batas dari Android, sekitar tiga menit. */
-    override fun onTimeout(id: Int) = stopSelf()
-
-    private companion object {
-        const val CHANNEL = "rounds"
-        const val NOTICE = 2
-    }
-}
-
 /** Halaman yang memuat tombolnya. Halaman cache yang langsung baru ada sejak Android 12, sebelumnya lewat info aplikasi. */
 fun Context.pageOf(errand: Errand, pkg: String): Intent = if (errand == Errand.CACHE && hasCachePage()) cachePage(pkg) else appDetails(pkg)
 
@@ -128,12 +95,12 @@ fun Context.settingsWord(name: String, @StringRes own: Int): String {
 
 const val SETTINGS = "com.android.settings"
 
-/** Tombol yang dicari di tiap halaman, berurutan. */
-fun Context.buttonsOf(errand: Errand): List<String> = if (errand == Errand.STOP) settingsWord("force_stop", R.string.android_force_stop).let { listOf(it, if (Build.MANUFACTURER.lowercase() in OPPO) it else Resources.getSystem().getString(android.R.string.ok)) }
+/** Tombol yang dicari di tiap halaman, berurutan. Oplus mengulang nama tombolnya di pertanyaan sesudahnya, bukan "OK". */
+fun Context.buttonsOf(errand: Errand): List<String> = if (errand == Errand.STOP) settingsWord("force_stop", R.string.android_force_stop).let { listOf(it, if (isOplus) it else Resources.getSystem().getString(android.R.string.ok)) }
 else listOfNotNull(if (hasCachePage()) null else settingsWord("storage_settings_for_app", R.string.android_storage), settingsWord("clear_cache_btn_text", R.string.android_clear_cache))
 
-/** ColorOS, realme UI, dan OxygenOS mengulang nama tombolnya di pertanyaan sesudahnya, bukan "OK". */
-private val OPPO = setOf("oppo", "realme", "oneplus")
+/** ColorOS, realme UI, atau OxygenOS. */
+val isOplus = Build.MANUFACTURER.lowercase() in setOf("oppo", "realme", "oneplus")
 
 /** "Hapus cache", "Paksa berhenti → OK", atau "Paksa berhenti dua kali". */
 fun Context.pressing(errand: Errand): String = buttonsOf(errand).let { if (it.size > it.toSet().size) getString(R.string.twice, it[0]) else it.joinToString(" → ") }
@@ -183,6 +150,13 @@ fun Context.unlockStep(n: Int): String = when (n) {
     0 -> getString(R.string.unlock_1)
     1 -> getString(R.string.unlock_2, allowRestricted())
     else -> getString(R.string.unlock_3)
+}
+
+/** Yang sama untuk tulisan melayang, yang dipotong Android setelah dua baris. */
+fun Context.unlockHint(n: Int): String = when (n) {
+    0 -> getString(R.string.unlock_1_short)
+    1 -> getString(R.string.unlock_2_short, allowRestricted())
+    else -> getString(R.string.turn_on)
 }
 
 @Composable

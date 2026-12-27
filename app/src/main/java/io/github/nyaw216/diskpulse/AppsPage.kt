@@ -197,7 +197,7 @@ fun AppCachePage() {
                     Big(sz(rows.sumOf { it.size!!.cache }))
                     Text(t(R.string.cache_one_tap), style = MaterialTheme.typography.bodyLarge)
                     val all = picked.size == rows.size
-                    Heading(many(R.plurals.apps, rows.size), Modifier.padding(top = 8.dp, end = 4.dp)) { Check(all, t(R.string.select_all)) { chosen = if (all) HashSet() else rows.mapTo(HashSet()) { it.pkg } } }
+                    Heading(many(R.plurals.apps, rows.size), Modifier.padding(top = 8.dp, end = 4.dp)) { Check(all, t(R.string.select_all), part = picked.isNotEmpty()) { chosen = if (all) HashSet() else rows.mapTo(HashSet()) { it.pkg } } }
                 }
             }
             items(rows, { it.pkg }) { app -> AppPick(app, app.pkg in on, size = sz(app.size!!.cache)) { chosen = HashSet(on).apply { if (it) add(app.pkg) else remove(app.pkg) } } }
